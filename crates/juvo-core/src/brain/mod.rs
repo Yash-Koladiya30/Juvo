@@ -5,3 +5,4 @@ pub mod instant;
 pub mod model;
 pub mod planner;
 pub mod session;
+pub mod task;

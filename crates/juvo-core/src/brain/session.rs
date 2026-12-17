@@ -64,6 +64,18 @@ pub struct Session<'a> {
     pub scope: TreeScope,
     pub halo: Duration,
     pub use_grammar: bool,
+    /// How long to wait for a changing action's effect to show on screen.
+    pub settle: Duration,
+}
+
+fn verb(a: &Action) -> &'static str {
+    match a {
+        Action::Click { .. } => "clicking",
+        Action::Type { .. } => "typing",
+        Action::Key { .. } => "pressing keys",
+        Action::Open { .. } => "opening the app",
+        _ => "that step",
+    }
 }
 
 fn via_name(v: Via) -> &'static str {
@@ -108,6 +120,21 @@ impl Session<'_> {
         );
         // Audit failures must not break the task; they are surfaced elsewhere.
         let _ = log.record(&entry);
+    }
+
+    /// Whether the screen's element list differs from `before` within the
+    /// settle time.
+    fn changed_since(&self, before: &str) -> bool {
+        let end = Instant::now() + self.settle;
+        loop {
+            if self.snapshot().is_ok_and(|l| l.render() != before) {
+                return true;
+            }
+            if Instant::now() >= end {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
     }
 
     /// Polls fresh snapshots until an element line containing `text` shows up.
@@ -324,11 +351,33 @@ impl Session<'_> {
                     return ControlFlow::Break(());
                 }
             };
+            let before = action
+                .is_mutating()
+                .then(|| self.snapshot().map(|l| l.render()).ok())
+                .flatten();
             self.stop.set_acting(true);
             let outcome = hands.execute(&approval);
             self.stop.set_acting(false);
             match outcome {
                 Ok(o) => {
+                    if let (Some(b), Outcome::Acted(_)) = (&before, &o) {
+                        if !self.changed_since(b) {
+                            ctx.steps_taken += 1;
+                            ctx.recent.push(action.clone());
+                            self.record(
+                                &action,
+                                &list,
+                                ctx,
+                                Some(Via::Internal),
+                                AuditResult::Done,
+                            );
+                            result = Some(TurnResult::NeedsReplan(format!(
+                                "no visible change after {}",
+                                verb(&action)
+                            )));
+                            return ControlFlow::Break(());
+                        }
+                    }
                     ctx.steps_taken += 1;
                     ctx.recent.push(action.clone());
                     let via = match &o {

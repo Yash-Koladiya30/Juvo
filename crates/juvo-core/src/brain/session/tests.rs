@@ -50,6 +50,7 @@ fn session<'a>(
         scope: TreeScope::FocusedWindow,
         halo: Duration::ZERO,
         use_grammar: true,
+        settle: Duration::from_millis(150),
     }
 }
 
@@ -272,4 +273,19 @@ fn spoken_stop_stops() {
         Some(TurnResult::Stopped)
     );
     assert_eq!(stop.run_state(), RunState::Stopped);
+}
+
+#[test]
+fn no_visible_change_requests_replan() {
+    // Pressing "Remember me" changes nothing on the scripted screen.
+    let p = fixture::platform();
+    let remember = id(&p, "Remember me");
+    let m = ScriptedModel::new([format!("{{\"act\":\"click\",\"target\":{{\"id\":{remember}}}}}\n{{\"act\":\"done\",\"summary\":\"x\"}}\n")]);
+    let c = Answer(true, RefCell::new(0));
+    let s = session(&p, &m, &c, None, switch());
+    let r = s.run_turn(PlanInput::new("x", ""), &mut ctx(Mode::Assist), &mut |_| {});
+    assert_eq!(
+        r,
+        TurnResult::NeedsReplan("no visible change after clicking".into())
+    );
 }
