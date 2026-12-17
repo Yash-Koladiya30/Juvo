@@ -41,6 +41,32 @@ pub fn mouse_lparam(x: i32, y: i32) -> isize {
     (((y as u32 & 0xFFFF) << 16) | (x as u32 & 0xFFFF)) as i32 as isize
 }
 
+/// Order of key events for a chord: modifiers down, key down, key up,
+/// modifiers up in reverse. `true` means key down.
+pub fn chord_sequence(vks: &[u16]) -> Vec<(u16, bool)> {
+    let Some((last, mods)) = vks.split_last() else {
+        return Vec::new();
+    };
+    let mut seq: Vec<(u16, bool)> = mods.iter().map(|&m| (m, true)).collect();
+    seq.push((*last, true));
+    seq.push((*last, false));
+    seq.extend(mods.iter().rev().map(|&m| (m, false)));
+    seq
+}
+
+/// Maps a desktop coordinate to SendInput's 0–65535 absolute range across
+/// the virtual desktop that starts at `origin` and spans `extent` pixels.
+pub fn to_absolute(v: f64, origin: i32, extent: i32) -> i32 {
+    if extent <= 1 {
+        return 0;
+    }
+    let rel = (v - f64::from(origin)).clamp(0.0, f64::from(extent - 1));
+    (rel * 65535.0 / f64::from(extent - 1)).round() as i32
+}
+
+/// Longest text typed key by key; longer text must use SetValue.
+pub const MAX_TYPED_CHARS: usize = 1000;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -59,5 +85,30 @@ mod tests {
     fn lparam_packs_signed_coordinates() {
         assert_eq!(mouse_lparam(10, 20), (20 << 16) | 10);
         assert_eq!(mouse_lparam(-1, 0) & 0xFFFF, 0xFFFF);
+    }
+
+    #[test]
+    fn chord_order() {
+        assert_eq!(
+            chord_sequence(&[VK_CONTROL, VK_SHIFT, 0x53]),
+            vec![
+                (VK_CONTROL, true),
+                (VK_SHIFT, true),
+                (0x53, true),
+                (0x53, false),
+                (VK_SHIFT, false),
+                (VK_CONTROL, false)
+            ]
+        );
+        assert!(chord_sequence(&[]).is_empty());
+    }
+
+    #[test]
+    fn absolute_mapping() {
+        assert_eq!(to_absolute(0.0, 0, 1920), 0);
+        assert_eq!(to_absolute(1919.0, 0, 1920), 65535);
+        assert_eq!(to_absolute(-1920.0, -1920, 3840), 0);
+        assert_eq!(to_absolute(5000.0, 0, 1920), 65535);
+        assert_eq!(to_absolute(10.0, 0, 1), 0);
     }
 }
