@@ -8,6 +8,7 @@ pub mod eyes;
 pub mod guard;
 pub mod hands;
 pub mod mode;
+pub mod models;
 pub mod platform;
 pub mod settings;
 pub mod skills;

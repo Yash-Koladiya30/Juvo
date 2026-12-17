@@ -34,7 +34,7 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 ## M2 Brain
 
 - [x] llama.cpp integration (Rust bindings), GPU/Metal/CPU backends
-- [ ] Model manifest + download manager: resumable, SHA-256 checksums, disk-space check, progress events
+- [x] Model manifest + download manager: resumable, SHA-256 checksums, disk-space check, progress events
 - [ ] Hardware tier detection (T1 8 GB / T2 16 GB / T3 32 GB+ or GPU)
 - [ ] Planner prompt (original) + streaming JSON-lines parsing with one repair attempt
 - [ ] Streaming execution: validate → guard → hands per action as it arrives
@@ -118,3 +118,4 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - 2026-12-17 · M1 · Fixture: `fixture.html` (name, password pre-filled with a known secret, checkbox, Save, risky Delete account + confirm dialog, list) opened by the app with `--fixture`; Vitest checks; matching scripted model `fake::fixture::platform()` with transitions.
 - 2026-12-17 · M1 · E2E (FakePlatform fixture): Preview highlights every target and changes nothing; Assist fills and saves via accessibility only; risky button asks and cancel leaves the app unchanged; dialog controls listed first and Cancel needs no confirmation; the known secret never reaches element lists, frames (masked) or the audit log. Added `Hands::show` for Preview. Real-OS fixture smoke runs are manual (docs/TESTING.md) until CI can run.
 - 2026-12-17 · M2 · `brain::model::Model` trait (streaming, grammar, images) + `ScriptedModel` in core; new `juvo-llm` crate: `LocalModel` on `llama-cpp-2` (Metal on macOS, CPU elsewhere; CUDA/Vulkan features to add with tier work), chat templates, multimodal via mtmd + mmproj, greedy/temperature sampling with optional GBNF grammar, UTF-8-safe streaming, early stop, context overflow check. Smoke on M-series with SmolLM2-135M: ttft 274 ms, 111 tok/s, grammar exact. Needed `brew install cmake`; Windows build of llama.cpp unverified until CI.
+- 2026-12-17 · M2 · `models`: versioned manifest (roles, tiers, benchmark-chosen defaults, https-only URLs, SHA-256, sizes, safe names, one default per role/tier) and `Downloader` (resumable `.part` + Range, restarts if the server ignores ranges, hashes while streaming, size/oversize/checksum checks delete bad files, disk-space check with 512 MB margin, progress callback, cancel via StopToken, remove). Uses the OS TLS stack (no C crypto build). Real HTTPS smoke passed.

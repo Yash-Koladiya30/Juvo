@@ -1,0 +1,214 @@
+use super::*;
+use crate::models::manifest::ModelRole;
+use crate::settings::HardwareTier;
+use std::io::{BufRead, BufReader};
+use std::net::TcpListener;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+
+/// Minimal HTTP/1.1 file server with Range support. Returns base URL and a
+/// request counter. `ignore_range` makes it answer 200 to range requests.
+fn serve(body: Vec<u8>, ignore_range: bool) -> (String, Arc<AtomicUsize>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let hits = Arc::new(AtomicUsize::new(0));
+    let h = hits.clone();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { continue };
+            h.fetch_add(1, Ordering::SeqCst);
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut range_start = 0usize;
+            loop {
+                let mut line = String::new();
+                if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+                    break;
+                }
+                if let Some(r) = line.to_ascii_lowercase().strip_prefix("range: bytes=") {
+                    range_start = r.trim().trim_end_matches('-').parse().unwrap_or(0);
+                }
+            }
+            let (status, start) = if range_start > 0 && !ignore_range {
+                ("206 Partial Content", range_start)
+            } else {
+                ("200 OK", 0)
+            };
+            let part = &body[start.min(body.len())..];
+            let head = format!(
+                "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                part.len()
+            );
+            let _ = stream.write_all(head.as_bytes());
+            let _ = stream.write_all(part);
+        }
+    });
+    (format!("http://127.0.0.1:{}", addr.port()), hits)
+}
+
+fn sha(data: &[u8]) -> String {
+    hex(&Sha256::digest(data))
+}
+
+fn model(url: &str, data: &[u8], sha256: String) -> ModelEntry {
+    ModelEntry {
+        id: "test-model".into(),
+        name: "Test".into(),
+        role: ModelRole::Planner,
+        license: "MIT".into(),
+        default_for: vec![],
+        tiers: vec![HardwareTier::T1],
+        vision: false,
+        context_tokens: None,
+        files: vec![ModelFile {
+            name: "m.gguf".into(),
+            url: format!("{url}/m.gguf"),
+            sha256,
+            size: data.len() as u64,
+        }],
+    }
+}
+
+fn data() -> Vec<u8> {
+    (0..1_000_000u32).map(|i| (i % 251) as u8).collect()
+}
+
+#[test]
+fn downloads_and_verifies() {
+    let d = data();
+    let (url, _) = serve(d.clone(), false);
+    let dir = tempfile::tempdir().unwrap();
+    let dl = Downloader::new(dir.path(), StopToken::new());
+    let m = model(&url, &d, sha(&d));
+    assert!(!dl.is_installed(&m));
+    let mut last = None;
+    dl.download(&m, &mut |p| last = Some(p)).unwrap();
+    assert!(dl.is_installed(&m));
+    assert_eq!(last.unwrap().downloaded, d.len() as u64);
+    assert_eq!(
+        std::fs::read(dir.path().join("test-model/m.gguf")).unwrap(),
+        d
+    );
+    assert_eq!(dl.remaining(&m), 0);
+    // Already installed: nothing to do.
+    dl.download(&m, &mut |_| {}).unwrap();
+    dl.remove(&m).unwrap();
+    assert!(!dl.is_installed(&m));
+}
+
+#[test]
+fn resumes_partial_downloads() {
+    let d = data();
+    let (url, _) = serve(d.clone(), false);
+    let dir = tempfile::tempdir().unwrap();
+    let dl = Downloader::new(dir.path(), StopToken::new());
+    let m = model(&url, &d, sha(&d));
+    std::fs::create_dir_all(dir.path().join("test-model")).unwrap();
+    std::fs::write(dir.path().join("test-model/m.gguf.part"), &d[..400_000]).unwrap();
+    assert_eq!(dl.remaining(&m), 600_000);
+    dl.download(&m, &mut |_| {}).unwrap();
+    assert_eq!(
+        std::fs::read(dir.path().join("test-model/m.gguf")).unwrap(),
+        d
+    );
+}
+
+#[test]
+fn restarts_when_server_ignores_range() {
+    let d = data();
+    let (url, _) = serve(d.clone(), true);
+    let dir = tempfile::tempdir().unwrap();
+    let dl = Downloader::new(dir.path(), StopToken::new());
+    let m = model(&url, &d, sha(&d));
+    std::fs::create_dir_all(dir.path().join("test-model")).unwrap();
+    std::fs::write(dir.path().join("test-model/m.gguf.part"), &d[..1000]).unwrap();
+    dl.download(&m, &mut |_| {}).unwrap();
+    assert_eq!(
+        std::fs::read(dir.path().join("test-model/m.gguf")).unwrap(),
+        d
+    );
+}
+
+#[test]
+fn bad_checksum_deletes_file() {
+    let d = data();
+    let (url, _) = serve(d.clone(), false);
+    let dir = tempfile::tempdir().unwrap();
+    let dl = Downloader::new(dir.path(), StopToken::new());
+    let m = model(&url, &d, "f".repeat(64));
+    assert!(matches!(
+        dl.download(&m, &mut |_| {}),
+        Err(DownloadError::Checksum { .. })
+    ));
+    assert!(!dir.path().join("test-model/m.gguf").exists());
+    assert!(!dir.path().join("test-model/m.gguf.part").exists());
+}
+
+#[test]
+fn oversized_response_is_rejected() {
+    let d = data();
+    let (url, _) = serve(d.clone(), false);
+    let dir = tempfile::tempdir().unwrap();
+    let dl = Downloader::new(dir.path(), StopToken::new());
+    let mut m = model(&url, &d, sha(&d));
+    m.files[0].size = 1000;
+    assert!(matches!(
+        dl.download(&m, &mut |_| {}),
+        Err(DownloadError::Size { .. })
+    ));
+}
+
+#[test]
+fn cancel_stops_download() {
+    let d = data();
+    let (url, _) = serve(d.clone(), false);
+    let dir = tempfile::tempdir().unwrap();
+    let stop = StopToken::new();
+    stop.stop();
+    let dl = Downloader::new(dir.path(), stop);
+    let m = model(&url, &d, sha(&d));
+    assert!(matches!(
+        dl.download(&m, &mut |_| {}),
+        Err(DownloadError::Cancelled)
+    ));
+}
+
+#[test]
+fn refuses_insecure_urls_and_huge_downloads() {
+    let dir = tempfile::tempdir().unwrap();
+    let dl = Downloader::new(dir.path(), StopToken::new());
+    let mut m = model("http://example.com", b"x", sha(b"x"));
+    assert!(matches!(
+        dl.download(&m, &mut |_| {}),
+        Err(DownloadError::InsecureUrl)
+    ));
+    m.files[0].url = "https://example.invalid/m".into();
+    m.files[0].size = u64::MAX / 2;
+    assert!(matches!(
+        dl.download(&m, &mut |_| {}),
+        Err(DownloadError::DiskSpace { .. })
+    ));
+}
+
+/// Real HTTPS download through the OS TLS stack. Manual:
+/// `JUVO_DL_URL=https://… JUVO_DL_SHA256=… JUVO_DL_SIZE=… cargo test -p juvo-core https_download_smoke -- --ignored`
+#[test]
+#[ignore = "uses the network; run manually"]
+fn https_download_smoke() {
+    let url = std::env::var("JUVO_DL_URL").expect("JUVO_DL_URL");
+    let sha256 = std::env::var("JUVO_DL_SHA256").expect("JUVO_DL_SHA256");
+    let size: u64 = std::env::var("JUVO_DL_SIZE")
+        .expect("JUVO_DL_SIZE")
+        .parse()
+        .unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let dl = Downloader::new(dir.path(), StopToken::new());
+    let mut m = model("https://unused", b"", String::new());
+    m.files[0] = ModelFile {
+        name: "file.bin".into(),
+        url,
+        sha256,
+        size,
+    };
+    dl.download(&m, &mut |_| {}).unwrap();
+    assert!(dl.is_installed(&m));
+}

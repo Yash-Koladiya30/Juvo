@@ -1,0 +1,230 @@
+//! The model manifest: which model files exist, their checksums, and which
+//! hardware tiers they suit. Defaults are chosen by the `bench/` suite and
+//! written here, never hard-coded elsewhere.
+
+use serde::{Deserialize, Serialize};
+
+use crate::settings::HardwareTier;
+
+pub const MANIFEST_VERSION: u32 = 1;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ModelRole {
+    Planner,
+    Decider,
+    SpeechToText,
+    WakeWord,
+    TextToSpeech,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelFile {
+    /// File name stored on disk, inside the model's folder.
+    pub name: String,
+    pub url: String,
+    /// Lowercase hex SHA-256.
+    pub sha256: String,
+    pub size: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelEntry {
+    pub id: String,
+    pub name: String,
+    pub role: ModelRole,
+    pub license: String,
+    /// Tiers this model is the default for (decided by benchmark).
+    #[serde(default)]
+    pub default_for: Vec<HardwareTier>,
+    /// Tiers that can run it at all.
+    pub tiers: Vec<HardwareTier>,
+    #[serde(default)]
+    pub vision: bool,
+    #[serde(default)]
+    pub context_tokens: Option<u32>,
+    pub files: Vec<ModelFile>,
+}
+
+impl ModelEntry {
+    pub fn total_size(&self) -> u64 {
+        self.files.iter().map(|f| f.size).sum()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Manifest {
+    pub version: u32,
+    pub models: Vec<ModelEntry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ManifestError {
+    #[error("manifest is not valid: {0}")]
+    Parse(String),
+    #[error("manifest version {0} is not supported")]
+    Version(u32),
+    #[error("{id}: {problem}")]
+    Invalid { id: String, problem: String },
+}
+
+fn is_hex64(s: &str) -> bool {
+    s.len() == 64
+        && s.bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+fn safe_name(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 128
+        && !s.starts_with('.')
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+}
+
+impl Manifest {
+    pub fn parse(json: &str) -> Result<Self, ManifestError> {
+        let m: Manifest =
+            serde_json::from_str(json).map_err(|e| ManifestError::Parse(e.to_string()))?;
+        m.validate()?;
+        Ok(m)
+    }
+
+    pub fn validate(&self) -> Result<(), ManifestError> {
+        if self.version != MANIFEST_VERSION {
+            return Err(ManifestError::Version(self.version));
+        }
+        let mut ids = std::collections::HashSet::new();
+        for m in &self.models {
+            let bad = |p: &str| ManifestError::Invalid {
+                id: m.id.clone(),
+                problem: p.into(),
+            };
+            if !safe_name(&m.id) {
+                return Err(bad("id must be a plain file-safe name"));
+            }
+            if !ids.insert(&m.id) {
+                return Err(bad("duplicate id"));
+            }
+            if m.files.is_empty() {
+                return Err(bad("no files"));
+            }
+            if m.default_for.iter().any(|t| !m.tiers.contains(t)) {
+                return Err(bad("default for a tier it cannot run on"));
+            }
+            for f in &m.files {
+                if !safe_name(&f.name) {
+                    return Err(bad("file name must be a plain file-safe name"));
+                }
+                if !f.url.starts_with("https://") {
+                    return Err(bad("file URLs must use https"));
+                }
+                if !is_hex64(&f.sha256) {
+                    return Err(bad("sha256 must be 64 lowercase hex characters"));
+                }
+                if f.size == 0 {
+                    return Err(bad("file size missing"));
+                }
+            }
+        }
+        for role in [
+            ModelRole::Planner,
+            ModelRole::Decider,
+            ModelRole::SpeechToText,
+            ModelRole::WakeWord,
+            ModelRole::TextToSpeech,
+        ] {
+            for tier in [HardwareTier::T1, HardwareTier::T2, HardwareTier::T3] {
+                let n = self
+                    .models
+                    .iter()
+                    .filter(|m| m.role == role && m.default_for.contains(&tier))
+                    .count();
+                if n > 1 {
+                    return Err(ManifestError::Invalid {
+                        id: format!("{role:?}/{tier:?}"),
+                        problem: "more than one default".into(),
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The default model for a role on a tier, if the benchmark picked one.
+    pub fn default_for(&self, role: ModelRole, tier: HardwareTier) -> Option<&ModelEntry> {
+        self.models
+            .iter()
+            .find(|m| m.role == role && m.default_for.contains(&tier))
+    }
+
+    pub fn get(&self, id: &str) -> Option<&ModelEntry> {
+        self.models.iter().find(|m| m.id == id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SHA: &str = "0000000000000000000000000000000000000000000000000000000000000000";
+
+    fn json(models: &str) -> String {
+        format!(r#"{{"version":1,"models":[{models}]}}"#)
+    }
+
+    fn entry(id: &str, default_for: &str, url: &str, sha: &str) -> String {
+        format!(
+            r#"{{"id":"{id}","name":"N","role":"planner","license":"Apache-2.0","default_for":[{default_for}],"tiers":["t1","t2"],"files":[{{"name":"m.gguf","url":"{url}","sha256":"{sha}","size":10}}]}}"#
+        )
+    }
+
+    #[test]
+    fn parses_and_finds_defaults() {
+        let m = Manifest::parse(&json(&entry(
+            "small",
+            r#""t1""#,
+            "https://x.example/m.gguf",
+            SHA,
+        )))
+        .unwrap();
+        assert_eq!(
+            m.default_for(ModelRole::Planner, HardwareTier::T1)
+                .unwrap()
+                .id,
+            "small"
+        );
+        assert!(m
+            .default_for(ModelRole::Planner, HardwareTier::T2)
+            .is_none());
+        assert_eq!(m.get("small").unwrap().total_size(), 10);
+    }
+
+    #[test]
+    fn rejects_bad_manifests() {
+        let cases = [
+            json(&entry("../evil", "", "https://x/m", SHA)),
+            json(&entry("a", "", "http://x/m", SHA)),
+            json(&entry("a", "", "https://x/m", "ABC")),
+            json(&entry("a", r#""t3""#, "https://x/m", SHA)),
+            json(&format!(
+                "{},{}",
+                entry("a", r#""t1""#, "https://x/m", SHA),
+                entry("b", r#""t1""#, "https://x/m", SHA)
+            )),
+            json(&format!(
+                "{},{}",
+                entry("a", "", "https://x/m", SHA),
+                entry("a", "", "https://x/m", SHA)
+            )),
+            r#"{"version":2,"models":[]}"#.to_string(),
+            r#"{"version":1,"models":[],"extra":1}"#.to_string(),
+        ];
+        for c in cases {
+            assert!(Manifest::parse(&c).is_err(), "{c}");
+        }
+    }
+}
