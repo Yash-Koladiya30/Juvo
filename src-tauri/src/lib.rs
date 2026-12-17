@@ -1,10 +1,26 @@
 //! Tauri shell for Juvo. Keeps OS and model logic in `juvo-core`.
 
+mod listening;
+
+use juvo_core::settings::{Hotkey, Settings, SettingsStore};
 use juvo_core::AppInfo;
+use tauri::Manager;
+
+use listening::Listening;
 
 #[tauri::command]
 fn app_info() -> AppInfo {
     juvo_core::app_info()
+}
+
+/// The user's settings, or the defaults when there are none to read.
+fn load_settings(app: &tauri::App) -> Settings {
+    app.path()
+        .app_config_dir()
+        .ok()
+        .and_then(|dir| SettingsStore::new(dir).load().ok())
+        .map(|loaded| loaded.settings)
+        .unwrap_or_default()
 }
 
 /// Starts the desktop app.
@@ -13,6 +29,10 @@ pub fn run() {
     let fixture = std::env::args().any(|a| a == "--fixture");
     tauri::Builder::default()
         .setup(move |app| {
+            let settings = load_settings(app);
+            // Loading repairs a bad hotkey, so this only fails on a bug.
+            let hotkey = Hotkey::parse(&settings.general.hotkey)?;
+            app.manage(Listening::start(app.handle(), &hotkey));
             if fixture {
                 // Test fixture window for end-to-end checks (`--fixture`).
                 tauri::WebviewWindowBuilder::new(
@@ -26,7 +46,11 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![app_info])
+        .invoke_handler(tauri::generate_handler![
+            app_info,
+            listening::listening_status,
+            listening::cancel_listening
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Juvo");
 }

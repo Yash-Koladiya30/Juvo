@@ -6,12 +6,16 @@ mod capture;
 mod input;
 mod keys;
 mod monitor;
+mod permissions;
+mod shortcuts;
 mod system;
 
 pub use ax::MacAccessibility;
 pub use capture::MacScreenSource;
 pub use input::MacInput;
 pub use monitor::MacInputMonitor;
+pub use permissions::MacPermissions;
+pub use shortcuts::system_uses_hotkey;
 pub use system::MacSystem;
 
 /// Moves a non-`Send` Objective-C object out of a completion handler.

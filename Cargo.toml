@@ -6,7 +6,7 @@ members = ["crates/juvo-core", "crates/juvo-llm", "src-tauri", "bench"]
 version = "0.1.0"
 edition = "2021"
 license = "UNLICENSED"
-rust-version = "1.85"
+rust-version = "1.87"
 
 [workspace.dependencies]
 juvo-core = { path = "crates/juvo-core" }

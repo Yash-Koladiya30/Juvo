@@ -14,6 +14,8 @@ pub enum PlatformError {
     ActionUnsupported(&'static str),
     #[error("not supported on this platform: {0}")]
     Unsupported(&'static str),
+    #[error("this hotkey is already used by the system or another app")]
+    HotkeyTaken,
     #[error("timed out")]
     Timeout,
     #[error("os error: {0}")]

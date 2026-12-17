@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
 use super::*;
+use crate::settings::Hotkey;
 
 /// A scripted screen state.
 #[derive(Debug, Clone)]
@@ -95,6 +96,8 @@ pub enum FakeOp {
     RawInput,
     Launch,
     Secret,
+    Microphone,
+    Hotkey,
 }
 
 struct Transition {
@@ -116,6 +119,8 @@ struct State {
     failures: HashMap<FakeOp, PlatformError>,
     overlay: OverlayScene,
     captures: u64,
+    hotkey: Option<Hotkey>,
+    microphone_opens: u64,
 }
 
 /// In-memory platform for tests. Cheap to clone; clones share state.
@@ -123,6 +128,9 @@ struct State {
 pub struct FakePlatform {
     state: Arc<Mutex<State>>,
     listener: Arc<Mutex<Option<UserInputListener>>>,
+    hotkey_listener: Arc<Mutex<Option<HotkeyListener>>>,
+    /// Present while the microphone is open.
+    mic_listener: Arc<Mutex<Option<MicListener>>>,
 }
 
 impl Default for FakePlatform {
@@ -154,8 +162,12 @@ impl FakePlatform {
                 failures: HashMap::new(),
                 overlay: OverlayScene::default(),
                 captures: 0,
+                hotkey: None,
+                microphone_opens: 0,
             })),
             listener: Arc::new(Mutex::new(None)),
+            hotkey_listener: Arc::new(Mutex::new(None)),
+            mic_listener: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -228,7 +240,51 @@ impl FakePlatform {
         }
     }
 
+    /// Delivers a press or release of the registered hotkey, if any.
+    pub fn simulate_hotkey(&self, event: HotkeyEvent) {
+        let guard = self
+            .hotkey_listener
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if let Some(listener) = guard.as_ref() {
+            listener(event);
+        }
+    }
+
+    /// Delivers sound to whoever has the microphone open.
+    pub fn simulate_sound(&self, samples: &[f32]) {
+        self.mic_event(MicEvent::Samples(samples.to_vec()));
+    }
+
+    /// The microphone goes away while open, e.g. unplugged.
+    pub fn simulate_microphone_lost(&self, error: PlatformError) {
+        self.mic_event(MicEvent::Lost(error));
+    }
+
+    fn mic_event(&self, event: MicEvent) {
+        let mut guard = self.mic_listener.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(listener) = guard.as_mut() {
+            listener(event);
+        }
+    }
+
     // ---- inspection ------------------------------------------------------
+
+    pub fn hotkey(&self) -> Option<Hotkey> {
+        self.lock().hotkey.clone()
+    }
+
+    pub fn is_microphone_open(&self) -> bool {
+        self.mic_listener
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_some()
+    }
+
+    /// How often the microphone was opened so far.
+    pub fn microphone_open_count(&self) -> u64 {
+        self.lock().microphone_opens
+    }
 
     pub fn actions(&self) -> Vec<RecordedAction> {
         self.lock().actions.clone()
@@ -775,6 +831,41 @@ impl Permissions for FakePlatform {
             *entry = PermissionStatus::Granted;
         }
         Ok(())
+    }
+}
+
+impl GlobalHotkey for FakePlatform {
+    fn set_hotkey(&self, hotkey: &Hotkey, listener: HotkeyListener) -> PlatformResult<()> {
+        let mut s = self.lock();
+        Self::take_failure(&mut s, FakeOp::Hotkey)?;
+        s.hotkey = Some(hotkey.clone());
+        *self
+            .hotkey_listener
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = Some(listener);
+        Ok(())
+    }
+
+    fn clear_hotkey(&self) -> PlatformResult<()> {
+        self.lock().hotkey = None;
+        *self
+            .hotkey_listener
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = None;
+        Ok(())
+    }
+}
+
+impl Microphone for FakePlatform {
+    fn open_microphone(&self, listener: MicListener) -> PlatformResult<MicSession> {
+        let mut s = self.lock();
+        Self::take_failure(&mut s, FakeOp::Microphone)?;
+        s.microphone_opens += 1;
+        *self.mic_listener.lock().unwrap_or_else(|e| e.into_inner()) = Some(listener);
+        let open = self.mic_listener.clone();
+        Ok(MicSession::new(move || {
+            *open.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        }))
     }
 }
 

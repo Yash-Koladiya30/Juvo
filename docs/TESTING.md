@@ -44,6 +44,36 @@ cargo test -p juvo-core mac_capture_smoke -- --ignored --nocapture
 Captures the primary display once and prints only its size and capture time.
 Expected: `captured WxH in …` and `1 passed`.
 
+### Microphone (`platform::os_microphone`)
+
+Allow the microphone for the terminal or IDE when asked, then:
+
+```sh
+cargo test -p juvo-core microphone_smoke -- --ignored --nocapture
+```
+
+Listens for one second in memory and prints only the number of samples and how loud it was.
+Expected: about 16,000 samples and a level above 0.00 (exactly 0.00 means the OS is
+delivering silence because permission is missing).
+
+### Push-to-talk in the app
+
+`pnpm tauri dev`, switch to another app, then:
+
+- Tap Ctrl+Space: the Juvo window comes to the front.
+- Hold it and speak: the other app keeps the focus, Juvo shows "Listening…" and the meter
+  moves. On release it shows how long it heard you.
+- Hold it and press Esc in the Juvo window: "Cancelled."
+
+### macOS reserved shortcuts (`platform::macos::shortcuts`)
+
+```sh
+cargo test -p juvo-core mac_shortcuts_smoke -- --ignored --nocapture
+```
+
+Expected: Cmd+Space is taken while Spotlight uses it. Ctrl+Space is taken only when
+"Select the previous input source" is switched on in Keyboard Shortcuts.
+
 ## Windows compile check without CI
 
 ```sh

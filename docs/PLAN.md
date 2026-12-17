@@ -27,6 +27,7 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - [x] Target-process input tier (macOS per-process events, Windows window messages) between accessibility actions and global input; stale-target re-check before each action; skip repeated identical actions
 - [x] Windows input robustness: SetValue first, paced Unicode fallback, layout-aware keys and release, UIPI/partial-send detection, tagged injected events
 - [x] Stop (Esc twice, "Juvo, stop") and pause-on-user-input
+- [ ] Real `AppControl` for macOS and Windows (open and switch apps, list windows): so far only `FakePlatform` has it
 - [x] Audit log: write, read, filter, delete; never stores screen content, typed text or audio
 - [x] Fixture test app (cross-platform) with known buttons, fields, lists and a password field
 - [x] End-to-end tests in Preview mode against fixture via FakePlatform (and opt-in real-OS smoke tests that never move the real pointer in CI)
@@ -45,7 +46,7 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 
 ## M3 Voice
 
-- [ ] Push-to-talk on configurable hotkey (default Ctrl+Space)
+- [x] Push-to-talk on configurable hotkey (default Ctrl+Space)
 - [ ] Local STT (Whisper-class) English + Hindi with VAD and streaming partials; audio never written to disk
 - [ ] "Hey Juvo" wake word with an open-source engine; sensitivity and off switch; idle CPU <2%
 - [ ] Optional local TTS for summaries and confirmations (off by default)
@@ -132,3 +133,5 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - 2026-12-17 · M2 · Planner and loop fixes found by the bench: instructions without placeholders (small models copied them); history in words by element name, not JSON with stale numbers; carrying out steps and looking again no longer uses up re-plans; "done" said before seeing a new screen must be confirmed on it; the repeat guard counts per screen, since element numbers restart (it blocked "Next" on a third page); clicking a text field uses accessibility focus; scrollable lists say so; disabled targets are reported as disabled.
 - 2026-12-17 · M2 · `juvo-llm`: the processed instructions are kept and restored on each call (first token 3–8× sooner, same output) and each model's own chat template is rendered with `minijinja`, thinking off. Downloads resume by themselves when the connection drops.
 - 2026-12-17 · M1 · Guard tightened: a back-out word only exempts a label that starts with it ("Send and close", "Pay now (no refunds)" ran without asking before), and quit/close-tab/close-window buttons always ask.
+- 2026-12-18 · M0 · First CI run: macOS green; Windows compiled (llama.cpp included) and passed 229 of 230 core tests. The failure was a real bug: Windows cannot shorten a file opened for appending, so a model download could not start over when the server ignored a resume request. Fixed; waiting for the next run.
+- 2026-12-18 · M3 · Push-to-talk: `GlobalHotkey` (one system-wide key via `global-hotkey`, needs no permission; reports a key the system or another app holds, including macOS "previous input source" on Ctrl+Space) and `Microphone` (`cpal`, CoreAudio/WASAPI, in memory only) traits with real and fake versions. `ears`: tap opens the window, hold (250 ms) talks; recording starts with the press so the first word is not lost and is dropped on a tap; 120 ms tail after release; 60 s limit in case a release is never reported; streaming resampler to 16 kHz mono; level meter. Real `Permissions` for macOS and Windows; the microphone prompt only appears when the user holds to talk. The app registers the hotkey from settings at start and shows what it hears. Not run yet: the real-microphone smoke test and the manual checks in docs/TESTING.md. MSRV raised to 1.87. Release signing (M6) must include the macOS audio-input entitlement.

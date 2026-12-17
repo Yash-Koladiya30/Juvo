@@ -26,3 +26,16 @@ body {
   font-family: "JetBrains Mono", ui-monospace, monospace;
   color: var(--juvo-teal);
 }
+
+.juvo-listening-message {
+  max-width: 32rem;
+  line-height: 1.5;
+}
+
+.juvo-listening-meter {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--juvo-violet), var(--juvo-teal));
+  transform: scaleX(var(--level, 0));
+  transform-origin: left;
+}

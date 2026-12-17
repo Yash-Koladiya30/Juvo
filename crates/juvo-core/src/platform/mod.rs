@@ -15,11 +15,17 @@ mod error;
 #[cfg(any(test, feature = "fake"))]
 pub mod fake;
 mod geometry;
+mod hotkey;
 mod input;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub mod keychain;
 #[cfg(target_os = "macos")]
 pub mod macos;
+mod microphone;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+mod os_hotkey;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+mod os_microphone;
 mod overlay;
 mod permissions;
 mod secrets;
@@ -35,14 +41,24 @@ pub(crate) mod win_keys;
 #[cfg(target_os = "windows")]
 pub mod windows;
 
+#[cfg(target_os = "windows")]
+pub use self::windows::WinPermissions as OsPermissions;
 pub use apps::{AppControl, AppId, AppInfo, AppRef, WindowId, WindowInfo};
 pub use capture::{CaptureTarget, DisplayId, DisplayInfo, Frame, ScreenSource};
 pub use error::{PlatformError, PlatformResult};
 pub use geometry::{Point, Rect, Size};
+pub use hotkey::{GlobalHotkey, HotkeyEvent, HotkeyListener, HotkeyState};
 pub use input::{
     Key, MouseButton, RawInput, ScrollDirection, TargetedInput, UserInputEvent, UserInputKind,
     UserInputListener, UserInputMonitor, JUVO_EVENT_TAG,
 };
+#[cfg(target_os = "macos")]
+pub use macos::MacPermissions as OsPermissions;
+pub use microphone::{MicEvent, MicListener, MicSession, Microphone};
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub use os_hotkey::OsHotkey;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub use os_microphone::OsMicrophone;
 pub use overlay::{Overlay, OverlayItem, OverlayScene};
 pub use permissions::{Permission, PermissionStatus, Permissions};
 pub use secrets::{Secret, SecretStore};
@@ -51,6 +67,18 @@ pub use tree::{
     AccessibilityTree, ElementAction, ElementActionKind, ElementActions, ElementHandle,
     ElementStates, ElementSummary, Role, TreeScope, UiNode,
 };
+
+/// Whether the OS keeps this shortcut for itself.
+#[cfg(target_os = "macos")]
+fn system_uses_hotkey(hotkey: &crate::settings::Hotkey) -> bool {
+    macos::system_uses_hotkey(hotkey)
+}
+
+/// Windows refuses to register its own shortcuts, so no extra check is needed.
+#[cfg(target_os = "windows")]
+fn system_uses_hotkey(_: &crate::settings::Hotkey) -> bool {
+    false
+}
 
 /// Everything Juvo needs from an operating system, as one object.
 ///
@@ -67,6 +95,8 @@ pub trait Platform:
     + SecretStore
     + SystemControl
     + Permissions
+    + GlobalHotkey
+    + Microphone
     + Send
     + Sync
 {
@@ -84,6 +114,8 @@ impl<T> Platform for T where
         + SecretStore
         + SystemControl
         + Permissions
+        + GlobalHotkey
+        + Microphone
         + Send
         + Sync
 {
@@ -107,6 +139,8 @@ mod tests {
         _: &dyn SecretStore,
         _: &dyn SystemControl,
         _: &dyn Permissions,
+        _: &dyn GlobalHotkey,
+        _: &dyn Microphone,
         _: &dyn Platform,
     ) {
     }

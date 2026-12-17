@@ -6,12 +6,14 @@
 mod capture;
 mod input;
 mod monitor;
+mod permissions;
 mod system;
 mod uia;
 
 pub use capture::WinScreenSource;
 pub use input::WinInput;
 pub use monitor::WinInputMonitor;
+pub use permissions::WinPermissions;
 pub use system::WinSystem;
 pub use uia::WinAccessibility;
 
