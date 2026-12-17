@@ -24,8 +24,8 @@ use super::ax_map::{
 };
 use super::SendBox;
 use crate::platform::{
-    AccessibilityTree, ElementAction, ElementActions, ElementHandle, ElementStates, Permission,
-    PlatformError, PlatformResult, Rect, Role, TreeScope, UiNode,
+    AccessibilityTree, ElementAction, ElementActions, ElementHandle, ElementStates, ElementSummary,
+    Permission, PlatformError, PlatformResult, Rect, Role, TreeScope, UiNode,
 };
 
 const MAX_NODES: usize = 4000;
@@ -279,6 +279,30 @@ fn app_element(bundle_id: &str) -> PlatformResult<Element> {
 }
 
 impl AccessibilityTree for MacAccessibility {
+    fn describe(&self, element: ElementHandle) -> PlatformResult<ElementSummary> {
+        ensure_trusted()?;
+        let el = {
+            let map = self.elements.lock().unwrap_or_else(|e| e.into_inner());
+            map.get(&element.0)
+                .map(|b| b.0.clone())
+                .ok_or(PlatformError::ElementGone)?
+        };
+        // A role read failing means the element is gone.
+        string_attr(&el, "AXRole").ok_or(PlatformError::ElementGone)?;
+        Ok(ElementSummary {
+            name: cap_text(
+                pick_name(
+                    string_attr(&el, "AXTitle"),
+                    string_attr(&el, "AXDescription"),
+                    string_attr(&el, "AXPlaceholderValue"),
+                ),
+                MAX_TEXT_CHARS,
+            ),
+            bounds: bounds(&el),
+            enabled: bool_attr(&el, "AXEnabled").unwrap_or(true),
+        })
+    }
+
     fn snapshot(&self, scope: &TreeScope) -> PlatformResult<UiNode> {
         ensure_trusted()?;
         let mut walk = Walk {

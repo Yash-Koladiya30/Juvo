@@ -182,6 +182,18 @@ pub trait AccessibilityTree: Send + Sync {
     /// Snapshot of the tree in scope. The root is a `Role::Window` node, or a
     /// `Role::Group` holding several windows for `TreeScope::App`.
     fn snapshot(&self, scope: &TreeScope) -> PlatformResult<UiNode>;
+
+    /// Re-reads one element from the latest snapshot, cheaply, so callers can
+    /// check it is still the same thing just before acting on it.
+    fn describe(&self, element: ElementHandle) -> PlatformResult<ElementSummary>;
+}
+
+/// The live state of one element, as read just now.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ElementSummary {
+    pub name: String,
+    pub bounds: Option<Rect>,
+    pub enabled: bool,
 }
 
 /// Acting on elements through accessibility APIs, without moving the pointer.

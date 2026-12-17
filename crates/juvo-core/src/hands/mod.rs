@@ -59,6 +59,8 @@ pub enum HandsError {
     NeedsRawInput,
     #[error("stopped")]
     Stopped,
+    #[error("the target changed since the screen was read; look again")]
+    StaleTarget,
     #[error(transparent)]
     Platform(#[from] PlatformError),
 }
@@ -116,7 +118,11 @@ impl<'p> Hands<'p> {
             return Err(HandsError::Stopped);
         }
         let raw = approval.raw_input_allowed();
-        let target = approval.target();
+        let fresh = match approval.target() {
+            Some(el) => Some(self.refresh(el)?),
+            None => None,
+        };
+        let target = fresh.as_ref();
         match approval.action() {
             Action::Say { text } => Ok(Outcome::Said(text.clone())),
             Action::Done { summary } => Ok(Outcome::Finished(summary.clone())),
@@ -232,6 +238,24 @@ impl<'p> Hands<'p> {
             let _ = self.platform.clear_overlay();
         }
         result.map(Outcome::Acted)
+    }
+
+    /// Re-reads the target just before acting. Refuses if it is gone, was
+    /// renamed or became disabled; follows it if it only moved.
+    fn refresh(&self, el: &NumberedElement) -> Result<NumberedElement, HandsError> {
+        let now = match self.platform.describe(el.handle) {
+            Ok(s) => s,
+            Err(PlatformError::ElementGone) => return Err(HandsError::StaleTarget),
+            Err(e) => return Err(e.into()),
+        };
+        if now.name.trim() != el.name.trim() || !now.enabled {
+            return Err(HandsError::StaleTarget);
+        }
+        let mut el = el.clone();
+        if let Some(b) = now.bounds.filter(|b| !b.is_empty()) {
+            el.bounds = b;
+        }
+        Ok(el)
     }
 
     fn check_stop(&self) -> Result<(), HandsError> {

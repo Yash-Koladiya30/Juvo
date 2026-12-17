@@ -243,3 +243,18 @@ fn rule_denials_and_sensitive_confirms_flow_through() {
         Verdict::Confirm(_)
     ));
 }
+
+#[test]
+fn third_identical_change_is_denied() {
+    let mut c = ctx(Mode::Assist);
+    let click = crate::action::parse_action_line(CLICK_1).unwrap();
+    c.recent = vec![click.clone()];
+    assert!(matches!(check(CLICK_1, &c), Verdict::Allow(_)));
+    c.recent = vec![click.clone(), click.clone()];
+    assert_eq!(check(CLICK_1, &c), Verdict::Deny(DenyReason::Repeated));
+    // Scrolling repeatedly is normal.
+    let scroll = r#"{"act":"scroll","target":{"id":5},"direction":"down"}"#;
+    let s = crate::action::parse_action_line(scroll).unwrap();
+    c.recent = vec![s.clone(), s];
+    assert!(matches!(check(scroll, &c), Verdict::Allow(_)));
+}

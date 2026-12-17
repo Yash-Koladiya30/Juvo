@@ -345,6 +345,22 @@ impl ScreenSource for FakePlatform {
 }
 
 impl AccessibilityTree for FakePlatform {
+    fn describe(&self, element: ElementHandle) -> PlatformResult<ElementSummary> {
+        let mut s = self.lock();
+        Self::take_failure(&mut s, FakeOp::Snapshot)?;
+        let screen = Self::screen(&s)?;
+        let n = screen
+            .tree
+            .walk()
+            .find(|n| n.handle == element)
+            .ok_or(PlatformError::ElementGone)?;
+        Ok(ElementSummary {
+            name: n.name.clone(),
+            bounds: n.bounds,
+            enabled: n.states.enabled,
+        })
+    }
+
     fn snapshot(&self, scope: &TreeScope) -> PlatformResult<UiNode> {
         let mut s = self.lock();
         Self::take_failure(&mut s, FakeOp::Snapshot)?;

@@ -44,7 +44,7 @@ pub use permissions::{Permission, PermissionStatus, Permissions};
 pub use secrets::{Secret, SecretStore};
 pub use tree::{
     AccessibilityTree, ElementAction, ElementActionKind, ElementActions, ElementHandle,
-    ElementStates, Role, TreeScope, UiNode,
+    ElementStates, ElementSummary, Role, TreeScope, UiNode,
 };
 
 /// Everything Juvo needs from an operating system, as one object.

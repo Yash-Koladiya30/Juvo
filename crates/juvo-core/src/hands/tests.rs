@@ -285,3 +285,101 @@ fn approval_is_bound_to_the_snapshot_it_was_granted_on() {
     assert_eq!(out, Outcome::Acted(Via::Accessibility));
     assert!(p.actions().iter().all(|a| !a.is_raw_input()));
 }
+
+fn approve_click(p: &FakePlatform, name: &str) -> crate::guard::Approval {
+    let tree = p
+        .snapshot(&crate::platform::TreeScope::FocusedWindow)
+        .unwrap();
+    let list = ElementList::from_tree(&tree, &ListOptions::default());
+    let id = list.elements.iter().find(|e| e.name == name).unwrap().id;
+    let ctx = GuardContext::new(Mode::Assist, Safety::default());
+    let a = parse_action_line(&format!(r#"{{"act":"click","target":{{"id":{id}}}}}"#)).unwrap();
+    match Guard::new().check(&a, &ctx, |i| list.get(i)) {
+        Verdict::Allow(a) => a,
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn stale_targets_are_refused() {
+    let p = fake();
+    let approval = approve_click(&p, "Save");
+    p.set_screen("saved");
+    let hands = Hands::new(&p, StopToken::new()).with_halo(Duration::ZERO);
+    assert_eq!(hands.execute(&approval), Err(HandsError::StaleTarget));
+    assert!(p.actions().is_empty(), "nothing may run on a stale target");
+}
+
+#[test]
+fn renamed_or_disabled_targets_are_refused() {
+    let p = fake();
+    let approval = approve_click(&p, "Save");
+    let renamed = el(1, Role::Window, "Fixture")
+        .at(0.0, 0.0, 800.0, 600.0)
+        .child(
+            el(2, Role::Button, "Delete")
+                .at(10.0, 10.0, 80.0, 24.0)
+                .can(&[Press]),
+        );
+    p.add_screen(
+        "renamed",
+        FakeScreen {
+            tree: renamed,
+            windows: vec![window(1, APP, "F", Rect::new(0.0, 0.0, 800.0, 600.0))],
+            fill: [0; 4],
+        },
+    );
+    p.set_screen("renamed");
+    let hands = Hands::new(&p, StopToken::new()).with_halo(Duration::ZERO);
+    assert_eq!(hands.execute(&approval), Err(HandsError::StaleTarget));
+
+    let disabled = el(1, Role::Window, "Fixture")
+        .at(0.0, 0.0, 800.0, 600.0)
+        .child(
+            el(2, Role::Button, "Save")
+                .at(10.0, 10.0, 80.0, 24.0)
+                .can(&[Press])
+                .disabled(),
+        );
+    p.add_screen(
+        "disabled",
+        FakeScreen {
+            tree: disabled,
+            windows: vec![window(1, APP, "F", Rect::new(0.0, 0.0, 800.0, 600.0))],
+            fill: [0; 4],
+        },
+    );
+    p.set_screen("disabled");
+    assert_eq!(hands.execute(&approval), Err(HandsError::StaleTarget));
+}
+
+#[test]
+fn moved_targets_are_followed() {
+    let p = fake();
+    let approval = approve_click(&p, "Save");
+    let moved = el(1, Role::Window, "Fixture")
+        .at(0.0, 0.0, 800.0, 600.0)
+        .child(
+            el(2, Role::Button, "Save")
+                .at(400.0, 300.0, 80.0, 24.0)
+                .can(&[Press]),
+        );
+    p.add_screen(
+        "moved",
+        FakeScreen {
+            tree: moved,
+            windows: vec![window(1, APP, "F", Rect::new(0.0, 0.0, 800.0, 600.0))],
+            fill: [0; 4],
+        },
+    );
+    p.set_screen("moved");
+    Hands::new(&p, StopToken::new())
+        .with_halo(Duration::ZERO)
+        .execute(&approval)
+        .unwrap();
+    assert!(p
+        .actions()
+        .iter()
+        .any(|a| matches!(a, RecordedAction::ShowOverlay(s)
+        if s.items[0] == OverlayItem::Halo { rect: Rect::new(400.0, 300.0, 80.0, 24.0) })));
+}

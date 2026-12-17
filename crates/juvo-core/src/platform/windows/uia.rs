@@ -32,7 +32,8 @@ use crate::platform::uia_map::{
 };
 use crate::platform::{
     AccessibilityTree, AppId, ElementAction, ElementActions, ElementHandle, ElementStates,
-    PlatformError, PlatformResult, Rect, Role, ScrollDirection, TreeScope, UiNode, WindowId,
+    ElementSummary, PlatformError, PlatformResult, Rect, Role, ScrollDirection, TreeScope, UiNode,
+    WindowId,
 };
 
 const MAX_NODES: usize = 4000;
@@ -331,6 +332,33 @@ fn hwnd(id: WindowId) -> HWND {
 }
 
 impl AccessibilityTree for WinAccessibility {
+    fn describe(&self, element: ElementHandle) -> PlatformResult<ElementSummary> {
+        com();
+        let el = {
+            let map = self.elements.lock().unwrap_or_else(|e| e.into_inner());
+            map.get(&element.0)
+                .map(|e| e.element.0.clone())
+                .ok_or(PlatformError::ElementGone)?
+        };
+        // SAFETY: live property reads; a failure means the element went away.
+        unsafe {
+            let name = el.CurrentName().map_err(|_| PlatformError::ElementGone)?;
+            let r = el.CurrentBoundingRectangle().ok();
+            Ok(ElementSummary {
+                name: cap_text(String::from_utf16_lossy(&name), MAX_TEXT_CHARS),
+                bounds: r.map(|r| {
+                    Rect::new(
+                        r.left as f64,
+                        r.top as f64,
+                        (r.right - r.left) as f64,
+                        (r.bottom - r.top) as f64,
+                    )
+                }),
+                enabled: el.CurrentIsEnabled().map(|b| b.as_bool()).unwrap_or(true),
+            })
+        }
+    }
+
     fn snapshot(&self, scope: &TreeScope) -> PlatformResult<UiNode> {
         let a = automation()?;
         let req = cache_request(&a)?;

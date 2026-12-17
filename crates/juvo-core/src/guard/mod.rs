@@ -45,6 +45,8 @@ pub struct GuardContext {
     pub steps_taken: u32,
     pub task_started: Instant,
     pub limits: Safety,
+    /// Actions already carried out in this task, oldest first.
+    pub recent: Vec<Action>,
 }
 
 impl GuardContext {
@@ -59,6 +61,7 @@ impl GuardContext {
             steps_taken: 0,
             task_started: Instant::now(),
             limits,
+            recent: Vec::new(),
         }
     }
 }
@@ -75,6 +78,9 @@ pub enum DenyReason {
     UnknownElement(u32),
     StepLimit,
     TimeLimit,
+    /// The same changing action was just done twice; doing it again is
+    /// almost always a loop.
+    Repeated,
     /// Rejected by a safety rule (named for the user).
     Rule(String),
 }
@@ -203,6 +209,14 @@ impl Guard {
         let rule = rules::evaluate(action, target.as_ref());
         if let Some(rules::RuleVerdict::Deny(why)) = &rule {
             return Verdict::Deny(DenyReason::Rule(why.clone()));
+        }
+        if action.is_mutating()
+            && ctx.recent.len() >= 2
+            && ctx.recent[ctx.recent.len() - 2..]
+                .iter()
+                .all(|a| a == action)
+        {
+            return Verdict::Deny(DenyReason::Repeated);
         }
         if ctx.steps_taken >= ctx.limits.max_steps {
             return Verdict::Deny(DenyReason::StepLimit);
