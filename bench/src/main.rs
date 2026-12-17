@@ -6,6 +6,7 @@ mod reference;
 mod report;
 mod runner;
 mod scenarios;
+mod servers;
 
 use std::error::Error;
 use std::fs;
@@ -14,8 +15,10 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use juvo_core::brain::clock::{ms_since, TimingLog};
+use juvo_core::brain::model::Model;
 use juvo_core::hardware;
 use juvo_core::models::{Downloader, Manifest, ModelEntry};
+use juvo_core::providers::discover::find_local_servers;
 use juvo_core::stop::StopToken;
 use juvo_llm::{LocalModel, LocalModelConfig};
 
@@ -28,7 +31,13 @@ usage: juvo-bench <command>
   check                     play the reference solutions, without a model
   models                    list the models in the manifest
   download <model>          fetch and verify a model's weights
+  servers                   find AI servers running on this computer
   run <model>               run every task and save the results
+                            (a manifest model, or ollama/<model>, lm-studio/<model>,
+                            anthropic/<model>, openai/<model>, gemini/<model>,
+                            server/<model>; cloud models cost money and take their
+                            key from ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY)
+      --url <address>       where the server is, if not at its usual address
       --only <task>         run one task (nothing is saved)
       --show                print what the model writes
   pick                      choose each measured tier's default model
@@ -100,17 +109,24 @@ fn machine() -> Machine {
     }
 }
 
-fn run(id: &str, only: Option<&str>, show: bool) -> Res<()> {
+fn load_local(id: &str) -> Res<Box<dyn Model>> {
     let entry = find(&load_manifest()?, id)?;
     let dl = downloader();
     if !dl.is_installed(&entry) {
         return Err(format!("{id} is not downloaded; run `juvo-bench download {id}`").into());
     }
     let weights = entry.weights().ok_or("model has no weights")?;
-    let start = Instant::now();
-    let model = LocalModel::load(LocalModelConfig::new(
+    Ok(Box::new(LocalModel::load(LocalModelConfig::new(
         dl.model_dir(&entry).join(&weights.name),
-    ))?;
+    ))?))
+}
+
+fn run(id: &str, url: Option<&str>, only: Option<&str>, show: bool) -> Res<()> {
+    let start = Instant::now();
+    let model = match id.split_once('/') {
+        Some((provider, name)) => servers::connect_to(provider, name, url)?,
+        None => load_local(id)?,
+    };
     let load_ms = ms_since(start);
 
     let mut records = Vec::new();
@@ -121,7 +137,7 @@ fn run(id: &str, only: Option<&str>, show: bool) -> Res<()> {
         if show {
             eprintln!("\n--- {}: {}", s.id, s.request);
         }
-        records.push(runner::run_scenario(&s, &model, show));
+        records.push(runner::run_scenario(&s, model.as_ref(), show));
     }
     if records.is_empty() {
         return Err("no such task; see `juvo-bench tasks`".into());
@@ -131,7 +147,9 @@ fn run(id: &str, only: Option<&str>, show: bool) -> Res<()> {
     out(&report.render())?;
     if only.is_none() {
         let tier = format!("{:?}", report.machine.tier).to_lowercase();
-        let name = format!("{id}.{}-{tier}", report.machine.os);
+        // Model names may hold characters a file name cannot.
+        let safe = id.replace(['/', ':', '@'], "-");
+        let name = format!("{safe}.{}-{tier}", report.machine.os);
         let dir = bench_dir().join("results");
         fs::create_dir_all(&dir)?;
         let path = dir.join(format!("{name}.json"));
@@ -252,12 +270,13 @@ fn command(args: &[String]) -> Res<()> {
         ["download", id] => download(id)?,
         ["run", id, rest @ ..] => {
             let show = rest.contains(&"--show");
-            let only = rest
-                .iter()
-                .position(|a| *a == "--only")
-                .and_then(|i| rest.get(i + 1).copied());
-            run(id, only, show)?;
+            let option = |name| {
+                let at = rest.iter().position(|a| *a == name)?;
+                rest.get(at + 1).copied()
+            };
+            run(id, option("--url"), option("--only"), show)?;
         }
+        ["servers"] => out(&servers::render(&find_local_servers()))?,
         ["check"] => check()?,
         ["pick"] => pick()?,
         ["replay", path] => out(&report::render_timings(&TimingLog::new(path).read()?))?,

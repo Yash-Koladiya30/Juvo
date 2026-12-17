@@ -3,7 +3,7 @@
 Read this first when resuming on any machine. If the owner just says "continue", follow
 "How to resume" below and then the work loop in `CLAUDE.md`.
 
-Last updated: 2026-12-17.
+Last updated: 2026-12-18.
 
 ## How to resume
 
@@ -27,7 +27,9 @@ exFAT has no symlinks. Git, ESLint and Vitest ignore those files. Two things nee
 
 - Build output must live on an APFS volume, or Tauri's build script trips over `._*` files.
   The second machine uses a disk image next to the repo. After a restart, mount it with
-  `hdiutil attach -nobrowse ../juvo-build.sparseimage`. A local, untracked
+  `hdiutil attach -nobrowse ../juvo-build.sparseimage`. If the drive disconnects for a moment,
+  the image is left behind in a broken state: find its `/dev/diskN` with `hdiutil info`, run
+  `hdiutil detach /dev/diskN -force`, then attach it again. A local, untracked
   `.cargo/config.toml` points `build.target-dir` at `/Volumes/JuvoBuild/target`. The image
   only holds build output and can be deleted at any time.
 - If a build says `capabilities/._default.json` is not valid UTF-8, run
@@ -47,17 +49,20 @@ exFAT has no symlinks. Git, ESLint and Vitest ignore those files. Two things nee
 
 ## Progress
 
-- M0 Foundation: done except **CI** (workflow committed; needs a push and a green run).
-- M1 Eyes & Hands: done.
+- M0 Foundation: done except **CI** (macOS green; the Windows fix needs a push and a green run).
+- M1 Eyes & Hands: done except the real `AppControl` (opening apps works only in tests so far).
 - M2 Brain: done except measuring the **bench suite** on T2 and T3 hardware.
-- M3–M6: not started.
-- 30 unchecked tasks remain in `docs/PLAN.md` (including CI and the bench suite).
+- M3 Voice: push-to-talk done; speech-to-text, wake word and TTS not started.
+- M4, M5: not started. M6: connections to other models done in `providers/`, rest not started.
+- 31 unchecked tasks remain in `docs/PLAN.md` (including CI and the bench suite).
 
 ## Next step
 
-**M3 Voice, push-to-talk.** Start with the hotkey (default Ctrl+Space, tap opens the bar, hold
-talks), then speech-to-text. Add speech models to `crates/juvo-core/models.json` with the role
-`speech_to_text`, and measure them in `bench/` like the planner models.
+**M3 Voice, speech-to-text.** `ears::PushToTalk` hands over an `Utterance` (16 kHz mono) on
+release; `src-tauri/src/listening.rs` currently only reports its length. Add a Whisper-class
+model behind a trait, with speech models in `crates/juvo-core/models.json` (role
+`speech_to_text`) measured in `bench/` like the planner models. Watch out: whisper.cpp and
+llama.cpp each bring their own copy of ggml, which can clash when linked into one program.
 
 When planner, prompt or loop code changes, run `juvo-bench run qwen3.5-4b-q4` before and after
 (see `bench/README.md`). Known weak spot: scrolling a list to find something.
@@ -73,6 +78,8 @@ When planner, prompt or loop code changes, run `juvo-bench run qwen3.5-4b-q4` be
 | `hands/`                                        | executes approvals: accessibility → targeted input → raw input; Focus Halo; stale-target check                                                                                                                                                                                                                         |
 | `stop.rs`                                       | `StopToken`, `StopSwitch` (Esc twice / pause), spoken stop phrases                                                                                                                                                                                                                                                     |
 | `brain/`                                        | `model` trait, `planner` + `grammar`, `session` (streaming turn), `task` (verify/re-plan loop), `instant` intents, `decide` checks, `clock`                                                                                                                                                                            |
+| `ears/`                                         | push-to-talk: tap or hold, resampling, level; speech-to-text comes next                                                                                                                                                                                                                                                |
+| `providers/`                                    | the user's other models: local servers and cloud services, discovery, destination                                                                                                                                                                                                                                      |
 | `models/`                                       | manifest + verified resumable downloader                                                                                                                                                                                                                                                                               |
 | `hardware.rs`, `settings/`, `audit/`, `mode.rs` | tiers, config + keychain helpers, audit log, modes                                                                                                                                                                                                                                                                     |
 | `e2e_tests.rs`                                  | pipeline tests against the fixture                                                                                                                                                                                                                                                                                     |
@@ -86,8 +93,11 @@ Other crates:
 
 ## Things not yet verified at runtime
 
-- Every Windows code path: it compiles (clippy cross-check) but has never run. Needs a
-  Windows machine or CI. Smoke commands are in `docs/TESTING.md`.
+- The Windows OS code (capture, accessibility, input, hotkey, microphone): the unit tests run
+  on Windows in CI, but these parts need a real Windows machine. Smoke commands are in
+  `docs/TESTING.md`.
+- The real microphone, and push-to-talk in the running app (docs/TESTING.md).
+- Every provider in `providers/` against the real service.
 - macOS real capture and accessibility smoke tests need Screen Recording and Accessibility
   permission for the terminal/IDE.
 
@@ -95,6 +105,7 @@ Other crates:
 
 See "Questions for owner" in `docs/PLAN.md`:
 
+- using Claude, ChatGPT or Gemini subscriptions through their command-line tools
 - running the bench suite on 16 GB and 32 GB machines
 - raising the macOS minimum to 14
 - the permission grants for the smoke tests

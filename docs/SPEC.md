@@ -142,6 +142,8 @@ All OS access goes through traits in `platform/`. Nothing above `platform/` call
 | `AppControl`        | Launch/focus apps, list windows                                    | NSWorkspace              | Shell / Win32                                                   |
 | `Overlay`           | Click-through transparent overlay windows                          | NSWindow level           | Layered topmost window                                          |
 | `SecretStore`       | Read/write secrets                                                 | Keychain                 | Credential Manager                                              |
+| `GlobalHotkey`      | One system-wide key, press and release                             | RegisterEventHotKey      | RegisterHotKey                                                  |
+| `Microphone`        | 16 kHz mono audio from the default microphone, in memory           | CoreAudio                | WASAPI                                                          |
 
 `FakePlatform` implements every trait in memory with scripted screens and trees, records every action, and is the only platform used in tests.
 
@@ -225,13 +227,16 @@ After each action (or batch of quick actions), Juvo captures a fresh frame + tre
 - **Download manager:** resumable downloads, SHA-256 verification against the manifest, disk-space check, clear progress UI, delete/redownload in settings. Model files live in the app data folder.
 - Models load lazily and unload after an idle period to meet idle RAM targets.
 
-### 5.8 Optional cloud models
+### 5.8 Other models the user has (optional)
 
-- Providers: OpenAI-compatible endpoints, Anthropic, Google Gemini, and local servers (Ollama, LM Studio).
-- **Off by default.** Enabled per provider in settings, with a clear explanation of what is sent (frames, element lists, request text).
-- API keys stored only in the OS keychain; never in config files or logs.
-- When a cloud model is in use, the Juvo Bar shows the destination (e.g., "→ Anthropic") for every request.
+- **Local servers:** Ollama, LM Studio, and any server that speaks OpenAI's chat format (Jan, llama.cpp, KoboldCpp, GPT4All, LocalAI, vLLM, Docker Model Runner). Juvo finds the running ones when the user opens the model settings.
+- **Cloud services with the user's own API key:** Anthropic, OpenAI, Google Gemini, and OpenAI-compatible addresses.
+- **Off by default.** Each provider is enabled in settings, with a clear explanation of what is sent (frames, element lists, request text). Anything that leaves the computer also needs the master "allow cloud" switch, including servers on the local network and cloud models reached through a local program (such as Ollama's `:cloud` models).
+- API keys stored only in the OS keychain; never in config files or logs. A key belongs to one server address and is never sent to another.
+- The Juvo Bar shows the destination for every request (e.g., "→ Anthropic", "→ Ollama on this device"). Juvo never switches provider by itself: if the chosen one fails, it says so.
 - Per-provider policy: "never send screenshots" (element list only) option.
+- Plain `http` is accepted only for this computer and the local network. Redirects are not followed.
+- **Not used:** the sign-ins of other apps and command-line tools (Claude, ChatGPT, Gemini). Juvo never reads their tokens or cookies.
 
 ### 5.9 Voice
 

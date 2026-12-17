@@ -18,6 +18,19 @@ cargo run --release -p juvo-bench -- pick              # write per-tier defaults
 cargo run --release -p juvo-bench -- replay <file>     # summarise a timing log
 ```
 
+Models Juvo does not ship can run the same tasks:
+
+```sh
+cargo run --release -p juvo-bench -- servers                # find AI servers on this computer
+cargo run --release -p juvo-bench -- run ollama/qwen3.5:4b
+cargo run --release -p juvo-bench -- run lm-studio/<model>
+cargo run --release -p juvo-bench -- run server/<model> --url http://127.0.0.1:1337/v1   # Jan etc.
+ANTHROPIC_API_KEY=… cargo run --release -p juvo-bench -- run anthropic/claude-opus-5-5
+```
+
+OpenAI (`openai/<model>`, `OPENAI_API_KEY`) and Gemini (`gemini/<model>`, `GEMINI_API_KEY`) work
+the same way. Cloud runs cost money. These results never become a tier's default.
+
 Always use `--release`; debug builds give meaningless timings. Close other heavy apps first.
 `run <model> --only <task> --show` prints what the model writes, to see why a task fails.
 
