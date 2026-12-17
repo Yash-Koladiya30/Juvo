@@ -5,8 +5,10 @@
 
 mod change;
 mod elements;
+mod image;
 mod mask;
 
 pub use change::{ChangeDetector, ChangeResult, FrameWatcher};
 pub use elements::{ElementList, ListOptions, NumberedElement};
+pub use image::frame_to_image;
 pub use mask::{mask_secure_fields, HoldReason, Masked};

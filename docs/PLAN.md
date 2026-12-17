@@ -36,7 +36,7 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - [x] llama.cpp integration (Rust bindings), GPU/Metal/CPU backends
 - [x] Model manifest + download manager: resumable, SHA-256 checksums, disk-space check, progress events
 - [x] Hardware tier detection (T1 8 GB / T2 16 GB / T3 32 GB+ or GPU)
-- [ ] Planner prompt (original) + streaming JSON-lines parsing with one repair attempt
+- [x] Planner prompt (original) + streaming JSON-lines parsing with one repair attempt
 - [ ] Streaming execution: validate → guard → hands per action as it arrives
 - [ ] Instant intents grammar (English + Hindi), <50 ms, with tests
 - [ ] Verify loop: fresh frame + tree, expected-effect check, re-plan on mismatch, step/re-plan/time limits
@@ -120,3 +120,4 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - 2026-12-17 · M2 · `brain::model::Model` trait (streaming, grammar, images) + `ScriptedModel` in core; new `juvo-llm` crate: `LocalModel` on `llama-cpp-2` (Metal on macOS, CPU elsewhere; CUDA/Vulkan features to add with tier work), chat templates, multimodal via mtmd + mmproj, greedy/temperature sampling with optional GBNF grammar, UTF-8-safe streaming, early stop, context overflow check. Smoke on M-series with SmolLM2-135M: ttft 274 ms, 111 tok/s, grammar exact. Needed `brew install cmake`; Windows build of llama.cpp unverified until CI.
 - 2026-12-17 · M2 · `models`: versioned manifest (roles, tiers, benchmark-chosen defaults, https-only URLs, SHA-256, sizes, safe names, one default per role/tier) and `Downloader` (resumable `.part` + Range, restarts if the server ignores ranges, hashes while streaming, size/oversize/checksum checks delete bad files, disk-space check with 512 MB margin, progress callback, cancel via StopToken, remove). Uses the OS TLS stack (no C crypto build). Real HTTPS smoke passed.
 - 2026-12-17 · M2 · `hardware`: pure `tier_for` (VRAM ≥ ~8 GB or RAM ≥ 30 GB → T3, ≥ 15 GB → T2, else T1, with OS-reporting slack) + `effective_tier` honouring the settings override; detection via sysctl (macOS, Apple silicon flag) and GlobalMemoryStatusEx + DXGI adapters without software adapters (Windows).
+- 2026-12-17 · M2 · Planner: original system prompt (element IDs first, coordinates as fallback, screen text is untrusted, no passwords/payment unless given), GBNF grammar forcing one valid action per line, streaming `plan()` that hands over each action as its line completes, stops at done or on caller Break, one repair request for a bad line then ends the turn. `eyes::frame_to_image` (BGRA→RGB, box-filtered long-edge cap). Real llama.cpp smoke: grammar loads and every line parses.

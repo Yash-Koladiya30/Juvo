@@ -381,4 +381,33 @@ mod tests {
             stats.tokens_per_second()
         );
     }
+
+    /// The planner grammar loads in llama.cpp and every constrained line parses.
+    /// Manual: `JUVO_TEST_MODEL=… cargo test -p juvo-llm planner_grammar_smoke -- --ignored --nocapture`
+    #[test]
+    #[ignore = "needs a GGUF model file; run manually"]
+    fn planner_grammar_smoke() {
+        use juvo_core::brain::planner::{plan, PlanEvent, PlanInput};
+        let m = test_model().expect("set JUVO_TEST_MODEL");
+        let mut input = PlanInput::new(
+            "Type Priya into the name field and save",
+            "[1] textfield \"Name\"\n[2] secure_field \"Password\"\n[3] button \"Save\"\n",
+        );
+        input.max_tokens = 120;
+        let mut events = Vec::new();
+        let out = plan(&m, &input, true, &mut |e| {
+            events.push(e);
+            ControlFlow::Continue(())
+        })
+        .unwrap();
+        assert!(!events.is_empty(), "no actions produced");
+        assert!(
+            events.iter().all(|e| !matches!(e, PlanEvent::Invalid(_))),
+            "{events:?}"
+        );
+        eprintln!(
+            "planner smoke: {} actions, ttft {:?}",
+            out.actions, out.stats.time_to_first_token
+        );
+    }
 }
