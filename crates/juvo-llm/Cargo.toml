@@ -9,6 +9,8 @@ rust-version.workspace = true
 [dependencies]
 juvo-core.workspace = true
 thiserror.workspace = true
+minijinja = "2"
+minijinja-contrib = { version = "2", features = ["pycompat"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 llama-cpp-2 = { version = "0.1.161", default-features = false, features = ["metal", "mtmd", "common"] }

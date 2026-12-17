@@ -4,16 +4,19 @@
 //! and vision models when a multimodal projector (`mmproj`) is given.
 //! Prompts and outputs are never logged.
 
+mod chat;
 mod utf8;
 
 use std::num::NonZeroU32;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use juvo_core::brain::model::{GenRequest, GenStats, Model, ModelError};
 use llama_cpp_2::context::params::LlamaContextParams;
+use llama_cpp_2::context::session::{LlamaStateSeqFlags, SeqState};
+use llama_cpp_2::context::LlamaContext;
 use llama_cpp_2::llama_backend::LlamaBackend;
 use llama_cpp_2::llama_batch::LlamaBatch;
 use llama_cpp_2::model::params::LlamaModelParams;
@@ -22,10 +25,15 @@ use llama_cpp_2::mtmd::{
     mtmd_default_marker, MtmdBitmap, MtmdContext, MtmdContextParams, MtmdInputText,
 };
 use llama_cpp_2::sampling::LlamaSampler;
+use llama_cpp_2::token::LlamaToken;
 
 pub use utf8::Utf8Stream;
 
 const N_BATCH: u32 = 512;
+/// How many processed instruction prefixes to keep (planner and decider).
+const KEEP_PREFIXES: usize = 2;
+/// Shorter prefixes are cheaper to read again than to restore.
+const MIN_PREFIX: usize = 64;
 
 static BACKEND: OnceLock<Result<LlamaBackend, String>> = OnceLock::new();
 
@@ -68,14 +76,22 @@ impl LocalModelConfig {
     }
 }
 
+/// The model's state after reading the start of a prompt. The instructions
+/// are the same on every call, so they only need to be read once.
+struct Prefix {
+    tokens: Vec<LlamaToken>,
+    state: SeqState,
+}
+
 /// A llama.cpp model loaded in memory.
 pub struct LocalModel {
     name: String,
     model: LlamaModel,
     mtmd: Option<Mutex<MtmdContext>>,
     config: LocalModelConfig,
-    /// One generation at a time per model.
-    busy: Mutex<()>,
+    /// One generation at a time per model; holds the kept prefixes, most
+    /// recently used last.
+    prefixes: Mutex<Vec<Prefix>>,
 }
 
 // SAFETY: llama.cpp models are read-only after load and usable from any
@@ -113,7 +129,7 @@ impl LocalModel {
             model,
             mtmd,
             config,
-            busy: Mutex::new(()),
+            prefixes: Mutex::new(Vec::new()),
         })
     }
 
@@ -124,24 +140,102 @@ impl LocalModel {
             .map(|_| format!("{}\n", mtmd_default_marker()))
             .collect();
         let user = format!("{markers}{}", request.prompt);
+        let Ok(template) = self.model.chat_template(None) else {
+            return Ok(format!("{}\n\nUser: {user}\nAssistant:", request.system));
+        };
+        if let Some(p) = template
+            .to_str()
+            .ok()
+            .and_then(|t| chat::prompt(t, &request.system, &user))
+        {
+            return Ok(p);
+        }
+        // llama.cpp recognises the common formats by itself.
         let msg = |role: &str, content: &str| {
             LlamaChatMessage::new(role.into(), content.into())
                 .map_err(|e| backend_err("message")(&e))
         };
-        match self.model.chat_template(None) {
-            Ok(tmpl) => {
-                let mut chat = Vec::new();
-                if !request.system.is_empty() {
-                    chat.push(msg("system", &request.system)?);
-                }
-                chat.push(msg("user", &user)?);
-                self.model
-                    .apply_chat_template(&tmpl, &chat, true)
-                    .map_err(|e| backend_err("chat template")(&e))
-            }
-            Err(_) => Ok(format!("{}\n\nUser: {user}\nAssistant:", request.system)),
+        let mut messages = Vec::new();
+        if !request.system.is_empty() {
+            messages.push(msg("system", &request.system)?);
         }
+        messages.push(msg("user", &user)?);
+        self.model
+            .apply_chat_template(&template, &messages, true)
+            .map_err(|e| backend_err("chat template")(&e))
     }
+
+    /// Brings the context to the end of the prompt's instructions, from a
+    /// kept state when there is one. Returns how many tokens are done.
+    fn read_prefix(
+        &self,
+        ctx: &mut LlamaContext<'_>,
+        request: &GenRequest,
+        tokens: &[LlamaToken],
+        kept: &mut Vec<Prefix>,
+    ) -> Result<usize, ModelError> {
+        // At least one token must remain, to get output from.
+        let usable = |p: &Prefix| p.tokens.len() < tokens.len() && tokens.starts_with(&p.tokens);
+        if let Some(i) = kept.iter().position(usable) {
+            let p = kept.remove(i);
+            let n = p.tokens.len();
+            ctx.state_seq_set(&p.state, 0)
+                .map_err(|e| backend_err("restore state")(&e))?;
+            kept.push(p);
+            return Ok(n);
+        }
+        // Whatever this prompt shares with one that has another request is
+        // the fixed part.
+        let other = GenRequest::new(request.system.clone(), "\u{1}");
+        let other = self.prompt_text(&other)?;
+        let other = self.model.vocab().tokenize(other.as_bytes(), true, true);
+        let shared = tokens
+            .iter()
+            .zip(&other)
+            .take_while(|(a, b)| a == b)
+            .count()
+            .min(tokens.len().saturating_sub(1));
+        if shared < MIN_PREFIX {
+            return Ok(0);
+        }
+        read_tokens(ctx, &tokens[..shared], 0, false)?;
+        let state = ctx
+            .state_seq_get(0, LlamaStateSeqFlags::empty())
+            .map_err(|e| backend_err("keep state")(&e))?;
+        if kept.len() >= KEEP_PREFIXES {
+            kept.remove(0);
+        }
+        kept.push(Prefix {
+            tokens: tokens[..shared].to_vec(),
+            state,
+        });
+        Ok(shared)
+    }
+}
+
+/// Feeds tokens to the model, starting at position `from`. `last` asks for
+/// output after the final token.
+fn read_tokens(
+    ctx: &mut LlamaContext<'_>,
+    tokens: &[LlamaToken],
+    from: usize,
+    last: bool,
+) -> Result<(), ModelError> {
+    let mut batch = LlamaBatch::new(N_BATCH as usize, 1);
+    let mut pos = from;
+    let end = from + tokens.len();
+    for chunk in tokens.chunks(N_BATCH as usize) {
+        batch.clear();
+        for t in chunk {
+            batch
+                .add(*t, pos as i32, &[0], last && pos + 1 == end)
+                .map_err(|e| backend_err("batch")(&e))?;
+            pos += 1;
+        }
+        ctx.decode(&mut batch)
+            .map_err(|e| backend_err("decode")(&e))?;
+    }
+    Ok(())
 }
 
 fn file_stem(p: &Path) -> String {
@@ -167,7 +261,7 @@ impl Model for LocalModel {
         request: &GenRequest,
         on_text: &mut dyn FnMut(&str) -> ControlFlow<()>,
     ) -> Result<GenStats, ModelError> {
-        let _busy = self.busy.lock().unwrap_or_else(|e| e.into_inner());
+        let mut prefixes = self.prefixes.lock().unwrap_or_else(|e| e.into_inner());
         if !request.images.is_empty() && !self.supports_vision() {
             return Err(ModelError::NoVision);
         }
@@ -196,20 +290,8 @@ impl Model for LocalModel {
             if prompt_tokens + request.max_tokens > n_ctx {
                 return Err(ModelError::ContextOverflow);
             }
-            let mut batch = LlamaBatch::new(N_BATCH as usize, 1);
-            for (chunk_i, chunk) in tokens.chunks(N_BATCH as usize).enumerate() {
-                batch.clear();
-                let last_chunk = (chunk_i + 1) * N_BATCH as usize >= tokens.len();
-                for (i, t) in chunk.iter().enumerate() {
-                    let pos = (chunk_i * N_BATCH as usize + i) as i32;
-                    let logits = last_chunk && i == chunk.len() - 1;
-                    batch
-                        .add(*t, pos, &[0], logits)
-                        .map_err(|e| backend_err("batch")(&e))?;
-                }
-                ctx.decode(&mut batch)
-                    .map_err(|e| backend_err("decode")(&e))?;
-            }
+            let ready = self.read_prefix(&mut ctx, request, &tokens, &mut prefixes)?;
+            read_tokens(&mut ctx, &tokens[ready..], ready, true)?;
             n_past = tokens.len() as i32;
         } else {
             let mut mtmd = self
@@ -268,6 +350,8 @@ impl Model for LocalModel {
         let mut stream = Utf8Stream::default();
         let mut output_tokens = 0u32;
         let mut ttft = None;
+        // The caller acts on each line while we wait; that is not our time.
+        let mut callback = Duration::ZERO;
         while output_tokens < request.max_tokens {
             let token = sampler.sample(&ctx, -1);
             if vocab.is_eog(token) {
@@ -277,7 +361,10 @@ impl Model for LocalModel {
             ttft.get_or_insert_with(|| start.elapsed());
             let bytes = vocab.token_to_piece(token, false, None);
             if let Some(text) = stream.push(&bytes) {
-                if on_text(&text).is_break() {
+                let called = Instant::now();
+                let flow = on_text(&text);
+                callback += called.elapsed();
+                if flow.is_break() {
                     break;
                 }
             }
@@ -289,6 +376,7 @@ impl Model for LocalModel {
                 .map_err(|e| backend_err("decode")(&e))?;
             n_past += 1;
         }
+        let total = start.elapsed().saturating_sub(callback);
         if let Some(rest) = stream.finish() {
             let _ = on_text(&rest);
         }
@@ -296,7 +384,7 @@ impl Model for LocalModel {
             prompt_tokens,
             output_tokens,
             time_to_first_token: ttft,
-            total: start.elapsed(),
+            total,
         })
     }
 }
@@ -380,6 +468,38 @@ mod tests {
             stats.time_to_first_token.unwrap(),
             stats.tokens_per_second()
         );
+    }
+
+    /// A kept prefix must not change what the model writes, only how fast.
+    /// Manual: `JUVO_TEST_MODEL=… cargo test -p juvo-llm kept_prefix_smoke -- --ignored --nocapture`
+    #[test]
+    #[ignore = "needs a GGUF model file; run manually"]
+    fn kept_prefix_smoke() {
+        let m = test_model().expect("set JUVO_TEST_MODEL");
+        let system = "You are a careful assistant. ".repeat(40);
+        let ask = |m: &LocalModel, q: &str| {
+            let mut req = GenRequest::new(system.clone(), q);
+            req.max_tokens = 24;
+            let mut out = String::new();
+            let stats = m
+                .generate(&req, &mut |t| {
+                    out.push_str(t);
+                    ControlFlow::Continue(())
+                })
+                .unwrap();
+            (out, stats.time_to_first_token.unwrap())
+        };
+        let fresh = |q: &str| {
+            m.prefixes.lock().unwrap().clear();
+            ask(&m, q)
+        };
+        for q in ["Name three colours.", "What is two plus two?"] {
+            let (cold, cold_time) = fresh(q);
+            let (warm, warm_time) = ask(&m, q);
+            assert_eq!(cold, warm);
+            eprintln!("first token: {cold_time:?} cold, {warm_time:?} with the kept prefix");
+        }
+        assert_eq!(m.prefixes.lock().unwrap().len(), 1);
     }
 
     /// The planner grammar loads in llama.cpp and every constrained line parses.
