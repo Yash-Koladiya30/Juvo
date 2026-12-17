@@ -9,5 +9,8 @@ export default defineConfig({
     target: "es2022",
     outDir: "dist",
     emptyOutDir: true,
+    rolldownOptions: {
+      input: { main: "index.html", fixture: "fixture.html" },
+    },
   },
 });

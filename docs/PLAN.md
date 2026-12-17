@@ -28,7 +28,7 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - [x] Windows input robustness: SetValue first, paced Unicode fallback, layout-aware keys and release, UIPI/partial-send detection, tagged injected events
 - [x] Stop (Esc twice, "Juvo, stop") and pause-on-user-input
 - [x] Audit log: write, read, filter, delete; never stores screen content, typed text or audio
-- [ ] Fixture test app (cross-platform) with known buttons, fields, lists and a password field
+- [x] Fixture test app (cross-platform) with known buttons, fields, lists and a password field
 - [ ] End-to-end tests in Preview mode against fixture via FakePlatform (and opt-in real-OS smoke tests that never move the real pointer in CI)
 
 ## M2 Brain
@@ -115,3 +115,4 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - 2026-12-17 · M1 · Windows `RawInput` via `SendInput`: tagged events, absolute virtual-desktop mapping, one UTF-16 unit per call with 10 ms pacing and a 1000-char cap (SetValue preferred), punctuation on the foreground layout with Shift/AltGr keys refused, refuses while the user holds a modifier, partial sends (UIPI/secure desktop) release modifiers and report. Pure chord ordering and coordinate mapping tested on every OS. Runtime smoke pending a Windows machine.
 - 2026-12-17 · M1 · Stop & pause: `StopSwitch` (Esc twice within the setting → stop token + Stopped + one cleanup callback; other input while acting → Paused; resume/new task), `is_stop_phrase` (EN + HI, short commands only). OS listeners: macOS listen-only CGEventTap thread (ignores tagged events, re-enables after timeout, reports InputMonitoring denial), Windows LL keyboard/mouse hooks thread (never swallow input, ignore tagged events, hook-thread death reported as Esc twice). Only Pointer/Escape/OtherKey are reported.
 - 2026-12-17 · M1 · `audit::AuditLog`: daily JSON-lines files; entries built from actions record only time, app, mode, action kind, modifier shortcuts, opened app, target role + capped label (none for secure fields), route and result — never typed text, single keys, speech, summaries or values (tested by scanning the files). Read with filters, export, delete all, retention pruning, corrupt-line tolerance. MSRV raised to 1.85.
+- 2026-12-17 · M1 · Fixture: `fixture.html` (name, password pre-filled with a known secret, checkbox, Save, risky Delete account + confirm dialog, list) opened by the app with `--fixture`; Vitest checks; matching scripted model `fake::fixture::platform()` with transitions.

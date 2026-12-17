@@ -1,0 +1,10 @@
+body {
+  font-family: Inter, system-ui, sans-serif;
+  margin: 24px;
+}
+
+form {
+  display: grid;
+  gap: 8px;
+  max-width: 320px;
+}

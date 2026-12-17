@@ -1052,3 +1052,160 @@ mod tests {
         assert!(p.actions().is_empty());
     }
 }
+
+/// A scripted model of the fixture page (`fixture.html`), shared by
+/// end-to-end tests. Screens: `fixture`, `fixture-saved`,
+/// `fixture-delete-dialog`, `fixture-deleted`.
+pub mod fixture {
+    use super::*;
+    use crate::platform::ElementActionKind::*;
+
+    pub const APP: &str = "app.juvo.desktop";
+    /// Same value the real fixture page puts in its password field.
+    pub const SECRET: &str = "fixture-secret-7Q9";
+
+    pub const NAME: ElementHandle = ElementHandle(10);
+    pub const PASSWORD: ElementHandle = ElementHandle(11);
+    pub const REMEMBER: ElementHandle = ElementHandle(12);
+    pub const SAVE: ElementHandle = ElementHandle(13);
+    pub const DELETE: ElementHandle = ElementHandle(14);
+    pub const CONFIRM_DELETE: ElementHandle = ElementHandle(30);
+    pub const CANCEL: ElementHandle = ElementHandle(31);
+
+    fn base(status: &str, dialog: bool) -> UiNode {
+        let mut win = el(1, Role::Window, "Juvo Fixture")
+            .at(100.0, 100.0, 480.0, 560.0)
+            .child(el(2, Role::StaticText, "Juvo Fixture").at(124.0, 120.0, 200.0, 30.0))
+            .child(
+                el(3, Role::Group, "Profile")
+                    .at(124.0, 160.0, 320.0, 200.0)
+                    .child(
+                        el(10, Role::TextField, "Name")
+                            .at(130.0, 170.0, 200.0, 24.0)
+                            .can(&[Focus, SetValue]),
+                    )
+                    .child(
+                        el(11, Role::SecureField, "Password")
+                            .at(130.0, 200.0, 200.0, 24.0)
+                            .value(SECRET)
+                            .can(&[Focus, SetValue]),
+                    )
+                    .child(
+                        el(12, Role::CheckBox, "Remember me")
+                            .at(130.0, 230.0, 120.0, 20.0)
+                            .can(&[Press]),
+                    )
+                    .child(
+                        el(13, Role::Button, "Save")
+                            .at(130.0, 260.0, 80.0, 28.0)
+                            .can(&[Press]),
+                    )
+                    .child(
+                        el(14, Role::Button, "Delete account")
+                            .at(220.0, 260.0, 120.0, 28.0)
+                            .can(&[Press]),
+                    ),
+            )
+            .child(
+                el(4, Role::List, "Items")
+                    .at(124.0, 380.0, 320.0, 90.0)
+                    .child(
+                        el(20, Role::Button, "First item")
+                            .at(130.0, 385.0, 150.0, 24.0)
+                            .can(&[Press]),
+                    )
+                    .child(
+                        el(21, Role::Button, "Second item")
+                            .at(130.0, 415.0, 150.0, 24.0)
+                            .can(&[Press]),
+                    )
+                    .child(
+                        el(22, Role::Button, "Third item")
+                            .at(130.0, 445.0, 150.0, 24.0)
+                            .can(&[Press]),
+                    ),
+            );
+        if !status.is_empty() {
+            win = win.child(el(5, Role::StaticText, status).at(124.0, 480.0, 300.0, 20.0));
+        }
+        if dialog {
+            win = win.child(
+                el(6, Role::Window, "Delete account?")
+                    .at(160.0, 250.0, 300.0, 140.0)
+                    .child(
+                        el(7, Role::StaticText, "This cannot be undone.")
+                            .at(170.0, 270.0, 250.0, 20.0),
+                    )
+                    .child(
+                        el(30, Role::Button, "Delete")
+                            .at(170.0, 340.0, 80.0, 28.0)
+                            .can(&[Press]),
+                    )
+                    .child(
+                        el(31, Role::Button, "Cancel")
+                            .at(260.0, 340.0, 80.0, 28.0)
+                            .can(&[Press]),
+                    ),
+            );
+        }
+        win
+    }
+
+    fn screen(tree: UiNode, fill: u8) -> FakeScreen {
+        FakeScreen {
+            tree,
+            windows: vec![window(
+                1,
+                APP,
+                "Juvo Fixture",
+                Rect::new(100.0, 100.0, 480.0, 560.0),
+            )],
+            fill: [fill, fill, fill, 255],
+        }
+    }
+
+    /// A FakePlatform showing the fixture, with its transitions wired up.
+    pub fn platform() -> FakePlatform {
+        let p = FakePlatform::new();
+        p.add_screen("fixture", screen(base("", false), 240))
+            .add_screen("fixture-saved", screen(base("Saved", false), 230))
+            .add_screen("fixture-delete-dialog", screen(base("", true), 200))
+            .add_screen(
+                "fixture-deleted",
+                screen(base("Account deleted", false), 220),
+            );
+        p.on(
+            "fixture",
+            Trigger::Element {
+                element: SAVE,
+                kind: Press,
+            },
+            "fixture-saved",
+        )
+        .on(
+            "fixture",
+            Trigger::Element {
+                element: DELETE,
+                kind: Press,
+            },
+            "fixture-delete-dialog",
+        )
+        .on(
+            "fixture-delete-dialog",
+            Trigger::Element {
+                element: CANCEL,
+                kind: Press,
+            },
+            "fixture",
+        )
+        .on(
+            "fixture-delete-dialog",
+            Trigger::Element {
+                element: CONFIRM_DELETE,
+                kind: Press,
+            },
+            "fixture-deleted",
+        );
+        p
+    }
+}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Juvo Fixture</title>
+    <link rel="stylesheet" href="/src/fixture.css" />
+  </head>
+  <body>
+    <main aria-label="Juvo Fixture">
+      <h1>Juvo Fixture</h1>
+      <form id="form" aria-label="Profile">
+        <label>Name <input id="name" type="text" aria-label="Name" /></label>
+        <label>Password <input id="password" type="password" aria-label="Password" /></label>
+        <label><input id="remember" type="checkbox" aria-label="Remember me" /> Remember me</label>
+        <button id="save" type="button">Save</button>
+        <button id="delete" type="button">Delete account</button>
+      </form>
+      <ul aria-label="Items">
+        <li><button type="button">First item</button></li>
+        <li><button type="button">Second item</button></li>
+        <li><button type="button">Third item</button></li>
+      </ul>
+      <p id="status" role="status"></p>
+      <div id="dialog" role="dialog" aria-label="Delete account?" hidden>
+        <p>This cannot be undone.</p>
+        <button id="confirm-delete" type="button">Delete</button>
+        <button id="cancel" type="button">Cancel</button>
+      </div>
+    </main>
+    <script type="module" src="/src/fixture.ts"></script>
+  </body>
+</html>
