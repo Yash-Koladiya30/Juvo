@@ -22,6 +22,8 @@ Models Juvo does not ship can run the same tasks:
 
 ```sh
 cargo run --release -p juvo-bench -- servers                # find AI servers on this computer
+cargo run --release -p juvo-bench -- sign-in                # sign in with ChatGPT in the browser
+cargo run --release -p juvo-bench -- run chatgpt/<model>    # counts towards your ChatGPT plan
 cargo run --release -p juvo-bench -- run ollama/qwen3.5:4b
 cargo run --release -p juvo-bench -- run lm-studio/<model>
 cargo run --release -p juvo-bench -- run server/<model> --url http://127.0.0.1:1337/v1   # Jan etc.

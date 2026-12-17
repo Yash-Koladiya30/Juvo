@@ -83,7 +83,8 @@ WebSocket.
   because it reads Anthropic's terms as not allowing other apps to use a Claude plan.
 - **Gemini / Antigravity: no.** Also sends the user to an API key.
 - **Why this does not settle it for Juvo:** Freefall is MIT-licensed and free. OpenAI allows the
-  Codex route only for local or open-source apps, see "Questions for owner" in `docs/PLAN.md`.
+  Codex route only for local or open-source apps and recommends "Sign in with ChatGPT" instead,
+  which is what Juvo uses (`providers::chatgpt`).
 
 ## Windows lessons (from their Rust client): pitfalls to design for
 

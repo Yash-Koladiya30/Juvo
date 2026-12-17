@@ -236,7 +236,8 @@ After each action (or batch of quick actions), Juvo captures a fresh frame + tre
 - The Juvo Bar shows the destination for every request (e.g., "→ Anthropic", "→ Ollama on this device"). Juvo never switches provider by itself: if the chosen one fails, it says so.
 - Per-provider policy: "never send screenshots" (element list only) option.
 - Plain `http` is accepted only for this computer and the local network. Redirects are not followed.
-- **Not used:** the sign-ins of other apps and command-line tools (Claude, ChatGPT, Gemini). Juvo never reads their tokens or cookies.
+- **The user's ChatGPT plan**, through OpenAI's official "Sign in with ChatGPT": the user approves Juvo on OpenAI's page in their own browser, and can limit or disconnect it in ChatGPT's settings. No API key. The renewable token lives in the keychain, the one-hour token only in memory.
+- **Not used:** the sign-ins of other apps and command-line tools (Claude, ChatGPT, Gemini). Juvo never reads their tokens or cookies. Claude and Gemini need an API key, because their terms do not let other apps use a plan.
 
 ### 5.9 Voice
 

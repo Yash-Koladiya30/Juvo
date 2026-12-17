@@ -3,12 +3,18 @@
 
 use std::error::Error;
 use std::fmt::Write;
+use std::process::Command;
+use std::sync::Arc;
+use std::time::Duration;
 
 use juvo_core::brain::model::Model;
+use juvo_core::platform::keychain::KeychainSecretStore;
 use juvo_core::platform::Secret;
-use juvo_core::providers::connect;
+use juvo_core::providers::chatgpt::{ChatGpt, MANAGE_USAGE_URL};
 use juvo_core::providers::discover::Found;
+use juvo_core::providers::{connect, connect_chatgpt, list_chatgpt_models};
 use juvo_core::settings::{CloudProvider, CloudProviderKind as Kind};
+use juvo_core::stop::StopToken;
 
 /// The provider's kind and where a developer's key for it usually is.
 fn kind(provider: &str) -> Option<(Kind, Option<&'static str>)> {
@@ -19,7 +25,63 @@ fn kind(provider: &str) -> Option<(Kind, Option<&'static str>)> {
         "anthropic" => (Kind::Anthropic, Some("ANTHROPIC_API_KEY")),
         "openai" => (Kind::OpenAi, Some("OPENAI_API_KEY")),
         "gemini" => (Kind::Gemini, Some("GEMINI_API_KEY")),
+        "chatgpt" => (Kind::ChatGpt, None),
         _ => return None,
+    })
+}
+
+/// The same sign-in the app uses.
+fn chatgpt() -> Arc<ChatGpt> {
+    Arc::new(ChatGpt::new(Arc::new(KeychainSecretStore::default())))
+}
+
+fn plan() -> CloudProvider {
+    CloudProvider {
+        kind: Kind::ChatGpt,
+        enabled: true,
+        base_url: None,
+        model: None,
+        send_screenshots: false,
+    }
+}
+
+/// Opens an address in the user's browser.
+fn open_in_browser(url: &str) {
+    let mut command = if cfg!(target_os = "windows") {
+        let mut c = Command::new("rundll32");
+        c.arg("url.dll,FileProtocolHandler");
+        c
+    } else {
+        Command::new("open")
+    };
+    let _ = command.arg(url).status();
+}
+
+/// "Sign in with ChatGPT" in the browser. Returns what to tell the user.
+pub fn sign_in(other_account: bool) -> Result<String, Box<dyn Error>> {
+    let chatgpt = chatgpt();
+    let pending = chatgpt.begin_sign_in(other_account)?;
+    eprintln!(
+        "Finish the sign-in in your browser. If it did not open, go to:\n{}",
+        pending.url()
+    );
+    open_in_browser(pending.url());
+    let account = pending.finish(&StopToken::new(), Duration::from_secs(300))?;
+    let mut out = format!(
+        "signed in{}; requests now use your ChatGPT plan\nsee or limit what Juvo uses: {MANAGE_USAGE_URL}\nmodels in your plan:\n",
+        account.email.map(|e| format!(" as {e}")).unwrap_or_default()
+    );
+    for m in list_chatgpt_models(&plan(), &chatgpt, true)? {
+        let _ = writeln!(out, "  chatgpt/{:<24} {}", m.id, m.name);
+    }
+    Ok(out)
+}
+
+pub fn sign_out() -> Result<String, Box<dyn Error>> {
+    Ok(if chatgpt().sign_out()?.confirmed {
+        "signed out\n".into()
+    } else {
+        format!("signed out here, but OpenAI could not be told; disconnect Juvo at {MANAGE_USAGE_URL}\n")
     })
 }
 
@@ -43,7 +105,11 @@ pub fn connect_to(
         .map(Secret::new);
     // Naming a cloud model on the command line is the permission; the tasks
     // hold nothing of the user's.
-    let connection = connect(&settings, key.as_ref(), true)?;
+    let connection = if kind == Kind::ChatGpt {
+        connect_chatgpt(&settings, &chatgpt(), true)?
+    } else {
+        connect(&settings, key.as_ref(), true)?
+    };
     eprintln!("{model} {}", connection.destination);
     Ok(Box::new(connection.model))
 }

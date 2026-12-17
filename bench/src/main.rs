@@ -32,8 +32,10 @@ usage: juvo-bench <command>
   models                    list the models in the manifest
   download <model>          fetch and verify a model's weights
   servers                   find AI servers running on this computer
+  sign-in [--other]         sign in with ChatGPT, to use your plan (--other: another account)
+  sign-out                  end that sign-in
   run <model>               run every task and save the results
-                            (a manifest model, or ollama/<model>, lm-studio/<model>,
+                            (a manifest model, or chatgpt/<model>, ollama/<model>, lm-studio/<model>,
                             anthropic/<model>, openai/<model>, gemini/<model>,
                             server/<model>; cloud models cost money and take their
                             key from ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY)
@@ -277,6 +279,9 @@ fn command(args: &[String]) -> Res<()> {
             run(id, option("--url"), option("--only"), show)?;
         }
         ["servers"] => out(&servers::render(&find_local_servers()))?,
+        ["sign-in"] => out(&servers::sign_in(false)?)?,
+        ["sign-in", "--other"] => out(&servers::sign_in(true)?)?,
+        ["sign-out"] => out(&servers::sign_out()?)?,
         ["check"] => check()?,
         ["pick"] => pick()?,
         ["replay", path] => out(&report::render_timings(&TimingLog::new(path).read()?))?,

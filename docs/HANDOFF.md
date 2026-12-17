@@ -49,7 +49,7 @@ exFAT has no symlinks. Git, ESLint and Vitest ignore those files. Two things nee
 
 ## Progress
 
-- M0 Foundation: done except **CI** (macOS green; the Windows fix needs a push and a green run).
+- M0 Foundation: done except **CI** (see the latest run on GitHub).
 - M1 Eyes & Hands: done except the real `AppControl` (opening apps works only in tests so far).
 - M2 Brain: done except measuring the **bench suite** on T2 and T3 hardware.
 - M3 Voice: push-to-talk done; speech-to-text, wake word and TTS not started.
@@ -97,7 +97,8 @@ Other crates:
   on Windows in CI, but these parts need a real Windows machine. Smoke commands are in
   `docs/TESTING.md`.
 - The real microphone, and push-to-talk in the running app (docs/TESTING.md).
-- Every provider in `providers/` against the real service.
+- Every provider in `providers/` against the real service, ChatGPT sign-in included
+  (`juvo-bench sign-in`, then `juvo-bench run chatgpt/<model>`).
 - macOS real capture and accessibility smoke tests need Screen Recording and Accessibility
   permission for the terminal/IDE.
 
@@ -105,7 +106,7 @@ Other crates:
 
 See "Questions for owner" in `docs/PLAN.md`:
 
-- whether Juvo will be open source or commercial (decides how ChatGPT plans can be used)
+- which licence Juvo gets (it is free; an open-source licence fits OpenAI's rules for the ChatGPT sign-in)
 - running the bench suite on 16 GB and 32 GB machines
 - raising the macOS minimum to 14
 - the permission grants for the smoke tests
