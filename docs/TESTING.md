@@ -50,3 +50,13 @@ Expected: `captured WxH in …` and `1 passed`.
 rustup target add x86_64-pc-windows-msvc
 cargo clippy -p juvo-core --all-targets --target x86_64-pc-windows-msvc -- -D warnings
 ```
+
+### Windows screen capture (`platform::windows::capture`)
+
+On a Windows 10 1903+ machine:
+
+```sh
+cargo test -p juvo-core win_capture_smoke -- --ignored --nocapture
+```
+
+Expected: `captured WxH in …` matching the primary monitor's physical resolution.

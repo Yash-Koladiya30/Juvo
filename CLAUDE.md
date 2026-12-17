@@ -3,9 +3,13 @@
 @docs/SPEC.md
 @docs/PLAN.md
 
-## Clean-room rule
+## Competitor study rule
 
-Never open, read, fetch, clone or copy code, UI, assets, prompts or formats from Freefall, OpenAI Skydive or any other screen-agent project. Everything in Juvo must be original.
+- Freefall (MIT, github.com/walidboulanouar/freefall) may be read to understand its features, architecture and pitfalls. Findings live in `docs/research/freefall.md`; prefer that over re-reading.
+- Study, don't copy: never paste or translate its code, prompts, UI, wording, assets, names or wire/command formats. Juvo's designs and implementations are written from scratch.
+- Keep reference clones outside the repo (scratchpad only) and never run or build them.
+- OpenAI Skydive and other closed products: public information only.
+- Commits and PRs carry no AI/Claude attribution lines.
 
 ## Work loop
 

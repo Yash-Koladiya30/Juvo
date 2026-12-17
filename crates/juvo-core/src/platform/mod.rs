@@ -4,8 +4,10 @@
 //! `platform` never talks to the OS directly. Each OS gets an implementation
 //! (`macos`, `windows`; added in M1) and tests use `fake::FakePlatform` (feature `fake`).
 //!
-//! Coordinates are logical points on the virtual desktop, origin at the top-left
-//! of the primary display, y growing downwards.
+//! Coordinates are the OS's native global desktop coordinates, origin at the
+//! top-left of the primary display, y growing downwards: points on macOS,
+//! physical pixels on Windows (Juvo is per-monitor DPI aware). Every module
+//! on one OS uses the same space, so trees, frames, overlays and input agree.
 
 mod apps;
 mod capture;
@@ -22,6 +24,8 @@ mod overlay;
 mod permissions;
 mod secrets;
 mod tree;
+#[cfg(target_os = "windows")]
+pub mod windows;
 
 pub use apps::{AppControl, AppId, AppInfo, AppRef, WindowId, WindowInfo};
 pub use capture::{CaptureTarget, DisplayId, DisplayInfo, Frame, ScreenSource};

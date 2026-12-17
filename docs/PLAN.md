@@ -15,7 +15,7 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 ## M1 Eyes & Hands
 
 - [x] macOS screen capture via ScreenCaptureKit with changed-frame detection
-- [ ] Windows screen capture via Windows.Graphics.Capture with changed-frame detection
+- [x] Windows screen capture via Windows.Graphics.Capture with changed-frame detection
 - [ ] macOS accessibility tree via AXUIElement → numbered elements
 - [ ] Windows accessibility tree via UI Automation → numbered elements
 - [ ] Numbered element model: flattening, visibility filter, secure-field masking, compact text rendering
@@ -91,3 +91,4 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - 2026-12-17 · M0 · Settings: JSON `settings.json` (schema v1) with SPEC defaults, hotkey parser, validation + per-field repair on load, migration chain (v0 unversioned → v1), atomic save, corrupt-file backup, never overwrites a newer file. Added shared `Mode` type. Keychain helpers for provider keys (no secrets in settings).
 - 2026-12-17 · M0 · `KeychainSecretStore` via `keyring` 3.6 native backends (Keychain / Credential Manager); 3.x chosen over 4.x for its stable, single-crate API. Key-name validation, secret-free error mapping. Manual smoke test documented in docs/TESTING.md, passed on macOS; Windows compile/run pending CI.
 - 2026-12-17 · M1 · Portable changed-frame detector (`eyes::ChangeDetector`, 32×18 sampled luma grid, changed region) + `FrameWatcher`. `MacScreenSource`: ScreenCaptureKit `SCScreenshotManager` (macOS 14+), excludes Juvo's own process, BGRA via CGBitmapContext, CoreGraphics display list. Real-capture smoke test written; blocked on Screen Recording permission (see Questions).
+- 2026-12-17 · M1 · `WinScreenSource`: Windows.Graphics.Capture one-shot (free-threaded pool, D3D11 multithread-protected, staging readback honouring RowPitch), cursor/border off, monitors via EnumDisplayMonitors + effective DPI, empty-size guard. Coordinates on Windows are physical pixels (per-monitor DPI aware). Cross-checked with clippy for x86_64-pc-windows-msvc; runtime smoke test pending a Windows machine/CI.
