@@ -6,3 +6,5 @@ target/
 *.log
 coverage/
 src-tauri/gen/schemas/
+bench/models/
+bench/timings/

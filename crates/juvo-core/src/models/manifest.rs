@@ -29,6 +29,13 @@ pub struct ModelFile {
     pub size: u64,
 }
 
+impl ModelFile {
+    /// llama.cpp's naming convention for multimodal projector files.
+    pub fn is_projector(&self) -> bool {
+        self.name.starts_with("mmproj")
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ModelEntry {
@@ -51,6 +58,16 @@ pub struct ModelEntry {
 impl ModelEntry {
     pub fn total_size(&self) -> u64 {
         self.files.iter().map(|f| f.size).sum()
+    }
+
+    /// The file holding the model itself.
+    pub fn weights(&self) -> Option<&ModelFile> {
+        self.files.iter().find(|f| !f.is_projector())
+    }
+
+    /// The image projector a vision model needs next to its weights.
+    pub fn projector(&self) -> Option<&ModelFile> {
+        self.files.iter().find(|f| f.is_projector())
     }
 }
 
@@ -86,6 +103,11 @@ fn safe_name(s: &str) -> bool {
 }
 
 impl Manifest {
+    /// The manifest shipped with this build (`crates/juvo-core/models.json`).
+    pub fn bundled() -> Result<Self, ManifestError> {
+        Self::parse(include_str!("../../models.json"))
+    }
+
     pub fn parse(json: &str) -> Result<Self, ManifestError> {
         let m: Manifest =
             serde_json::from_str(json).map_err(|e| ManifestError::Parse(e.to_string()))?;
@@ -111,6 +133,12 @@ impl Manifest {
             }
             if m.files.is_empty() {
                 return Err(bad("no files"));
+            }
+            if m.weights().is_none() {
+                return Err(bad("no model weights"));
+            }
+            if m.vision && m.projector().is_none() {
+                return Err(bad("vision models need a projector file"));
             }
             if m.default_for.iter().any(|t| !m.tiers.contains(t)) {
                 return Err(bad("default for a tier it cannot run on"));
@@ -204,6 +232,20 @@ mod tests {
     }
 
     #[test]
+    fn bundled_manifest_is_valid_and_pinned() {
+        let m = Manifest::bundled().unwrap();
+        assert!(!m.models.is_empty());
+        for e in &m.models {
+            assert!(!e.weights().unwrap().is_projector());
+            assert_eq!(e.vision, e.projector().is_some(), "{}", e.id);
+            for f in &e.files {
+                // A fixed commit, so a file can never change under its checksum.
+                assert!(!f.url.contains("/main/"), "{}", f.url);
+            }
+        }
+    }
+
+    #[test]
     fn rejects_bad_manifests() {
         let cases = [
             json(&entry("../evil", "", "https://x/m", SHA)),
@@ -220,6 +262,11 @@ mod tests {
                 entry("a", "", "https://x/m", SHA),
                 entry("a", "", "https://x/m", SHA)
             )),
+            json(&entry("a", "", "https://x/m", SHA).replace("m.gguf", "mmproj-m.gguf")),
+            json(
+                &entry("a", "", "https://x/m", SHA)
+                    .replace(r#""files""#, r#""vision":true,"files""#),
+            ),
             r#"{"version":2,"models":[]}"#.to_string(),
             r#"{"version":1,"models":[],"extra":1}"#.to_string(),
         ];
