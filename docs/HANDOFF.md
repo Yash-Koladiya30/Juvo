@@ -68,12 +68,12 @@ exFAT has no symlinks. Git, ESLint and Vitest ignore those files. Two things nee
 
 ## Progress
 
-- M0 Foundation: done except **CI** (see the latest run on GitHub).
+- M0 Foundation: done. CI is green on macOS and Windows.
 - M1 Eyes & Hands: done except the real `AppControl` (opening apps works only in tests so far).
 - M2 Brain: done except measuring the **bench suite** on T2 and T3 hardware.
 - M3 Voice: push-to-talk done; speech-to-text, wake word and TTS not started.
 - M4, M5: not started. M6: connections to other models done in `providers/`, rest not started.
-- 31 unchecked tasks remain in `docs/PLAN.md` (including CI and the bench suite).
+- 30 unchecked tasks remain in `docs/PLAN.md` (including the bench suite).
 
 ## Next step
 
