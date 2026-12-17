@@ -1,0 +1,16 @@
+[package]
+name = "juvo-core"
+description = "Juvo core: wake, ears, eyes, brain, hands, guard, skills, voice, platform."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
