@@ -9,7 +9,7 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - [ ] CI on GitHub Actions for macOS and Windows runners running all checks
 - [x] `platform/` traits: ScreenSource, AccessibilityTree, ElementActions, RawInput, UserInputMonitor, AppControl, Overlay, SecretStore
 - [x] `FakePlatform` test double implementing every trait with scripted screens/trees and an action recorder
-- [ ] Settings: versioned config file in app-data, defaults, migrations, tests
+- [x] Settings: versioned config file in app-data, defaults, migrations, tests
 - [ ] SecretStore implementations for macOS Keychain and Windows Credential Manager (tests via FakePlatform; manual smoke check documented)
 
 ## M1 Eyes & Hands
@@ -86,3 +86,4 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - 2026-12-17 · M0 · CI workflow written (macOS + Windows, all checks + frontend build, LF line endings enforced). Not yet pushed: token missing `workflow` scope; see Questions.
 - 2026-12-17 · M0 · Platform traits + shared types. Added a `Permissions` trait (needed by onboarding) and a blanket `Platform` super-trait. `UserInputMonitor` only reports Pointer/Escape/OtherKey so no keystrokes can leak. `Frame` and `Secret` have redacted `Debug`.
 - 2026-12-17 · M0 · FakePlatform (`fake` feature, always on in unit tests): named scripted screens, transitions on element actions/clicks/keys/launch, action recorder, one-shot failure injection, simulated user input, secure-value stripping, `el(..)` tree builder.
+- 2026-12-17 · M0 · Settings: JSON `settings.json` (schema v1) with SPEC defaults, hotkey parser, validation + per-field repair on load, migration chain (v0 unversioned → v1), atomic save, corrupt-file backup, never overwrites a newer file. Added shared `Mode` type. Keychain helpers for provider keys (no secrets in settings).

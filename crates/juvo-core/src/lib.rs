@@ -6,6 +6,7 @@ pub mod ears;
 pub mod eyes;
 pub mod guard;
 pub mod hands;
+pub mod mode;
 pub mod platform;
 pub mod settings;
 pub mod skills;
