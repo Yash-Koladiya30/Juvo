@@ -87,3 +87,14 @@ Prints only the node count and time taken.
 with `fixture-secret-7Q9`, Save, Delete account with a confirm dialog, a list). Use it for
 manual real-OS checks of capture, accessibility trees and input. Automated end-to-end tests
 use the scripted model `platform::fake::fixture` instead (`crates/juvo-core/src/e2e_tests.rs`).
+
+### Local model (`juvo-llm`)
+
+Needs cmake (`brew install cmake` on macOS). Download any small instruct GGUF, then:
+
+```sh
+JUVO_TEST_MODEL=/path/to/model.gguf cargo test -p juvo-llm local_model_smoke -- --ignored --nocapture
+```
+
+Checks free text, a grammar-constrained answer, early stop and context overflow, and prints
+time to first token and tokens per second.

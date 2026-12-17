@@ -1,0 +1,20 @@
+[package]
+name = "juvo-llm"
+description = "Local model inference for Juvo (llama.cpp)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+juvo-core.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+llama-cpp-2 = { version = "0.1.161", default-features = false, features = ["metal", "mtmd", "common"] }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+llama-cpp-2 = { version = "0.1.161", default-features = false, features = ["mtmd", "common"] }
+
+[lints]
+workspace = true

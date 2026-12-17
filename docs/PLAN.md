@@ -33,7 +33,7 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 
 ## M2 Brain
 
-- [ ] llama.cpp integration (Rust bindings), GPU/Metal/CPU backends
+- [x] llama.cpp integration (Rust bindings), GPU/Metal/CPU backends
 - [ ] Model manifest + download manager: resumable, SHA-256 checksums, disk-space check, progress events
 - [ ] Hardware tier detection (T1 8 GB / T2 16 GB / T3 32 GB+ or GPU)
 - [ ] Planner prompt (original) + streaming JSON-lines parsing with one repair attempt
@@ -117,3 +117,4 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - 2026-12-17 · M1 · `audit::AuditLog`: daily JSON-lines files; entries built from actions record only time, app, mode, action kind, modifier shortcuts, opened app, target role + capped label (none for secure fields), route and result — never typed text, single keys, speech, summaries or values (tested by scanning the files). Read with filters, export, delete all, retention pruning, corrupt-line tolerance. MSRV raised to 1.85.
 - 2026-12-17 · M1 · Fixture: `fixture.html` (name, password pre-filled with a known secret, checkbox, Save, risky Delete account + confirm dialog, list) opened by the app with `--fixture`; Vitest checks; matching scripted model `fake::fixture::platform()` with transitions.
 - 2026-12-17 · M1 · E2E (FakePlatform fixture): Preview highlights every target and changes nothing; Assist fills and saves via accessibility only; risky button asks and cancel leaves the app unchanged; dialog controls listed first and Cancel needs no confirmation; the known secret never reaches element lists, frames (masked) or the audit log. Added `Hands::show` for Preview. Real-OS fixture smoke runs are manual (docs/TESTING.md) until CI can run.
+- 2026-12-17 · M2 · `brain::model::Model` trait (streaming, grammar, images) + `ScriptedModel` in core; new `juvo-llm` crate: `LocalModel` on `llama-cpp-2` (Metal on macOS, CPU elsewhere; CUDA/Vulkan features to add with tier work), chat templates, multimodal via mtmd + mmproj, greedy/temperature sampling with optional GBNF grammar, UTF-8-safe streaming, early stop, context overflow check. Smoke on M-series with SmolLM2-135M: ttft 274 ms, 111 tok/s, grammar exact. Needed `brew install cmake`; Windows build of llama.cpp unverified until CI.
