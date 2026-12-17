@@ -5,6 +5,8 @@
 //! can only be created here (directly, or from a [`PendingConfirmation`] the
 //! user accepted) and which carries the exact action that was approved.
 
+pub mod rules;
+
 use std::time::{Duration, Instant};
 
 use crate::action::{Action, Target};
@@ -131,6 +133,8 @@ pub struct PendingConfirmation {
     pub reason: ConfirmReason,
     action: Action,
     target: Option<NumberedElement>,
+    /// Accepting also allows raw input for this one action.
+    raw_needed: bool,
 }
 
 impl PendingConfirmation {
@@ -140,8 +144,7 @@ impl PendingConfirmation {
 
     /// The user said yes. Turns into an approval for exactly this action.
     pub fn accept(self) -> Approval {
-        let raw = matches!(self.reason, ConfirmReason::NeedsRawInput);
-        Approval::new(self.action, self.target, raw)
+        Approval::new(self.action, self.target, self.raw_needed)
     }
 }
 
@@ -197,6 +200,10 @@ impl Guard {
                 Verdict::ShowOnly { target }
             };
         }
+        let rule = rules::evaluate(action, target.as_ref());
+        if let Some(rules::RuleVerdict::Deny(why)) = &rule {
+            return Verdict::Deny(DenyReason::Rule(why.clone()));
+        }
         if ctx.steps_taken >= ctx.limits.max_steps {
             return Verdict::Deny(DenyReason::StepLimit);
         }
@@ -217,11 +224,17 @@ impl Guard {
         if matches!(action.target(), Some(Target::Point { .. })) && !autopilot {
             return Verdict::Deny(DenyReason::CoordinatesNeedAutopilot);
         }
-        if let Some(reason) = confirmation_reason(action, target.as_ref(), autopilot) {
+        let raw_needed = !autopilot && needs_raw_input(action, target.as_ref());
+        let reason = match rule {
+            Some(rules::RuleVerdict::Confirm(why)) => Some(ConfirmReason::Sensitive(why)),
+            _ => confirmation_reason(action, target.as_ref(), autopilot),
+        };
+        if let Some(reason) = reason {
             return Verdict::Confirm(PendingConfirmation {
                 reason,
                 action: action.clone(),
                 target,
+                raw_needed,
             });
         }
         Verdict::Allow(Approval::new(action.clone(), target, autopilot))

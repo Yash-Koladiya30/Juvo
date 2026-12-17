@@ -221,3 +221,25 @@ fn approval_carries_exact_action() {
         &crate::action::parse_action_line(CLICK_1).unwrap()
     );
 }
+
+#[test]
+fn rule_denials_and_sensitive_confirms_flow_through() {
+    let c = ctx(Mode::Assist);
+    assert!(matches!(
+        check(r#"{"act":"type","target":{"id":2},"text":"rm -rf /"}"#, &c),
+        Verdict::Deny(DenyReason::Rule(_))
+    ));
+    // Sensitive chord in Assist: one confirmation covers raw input too.
+    let Verdict::Confirm(p) = check(r#"{"act":"key","keys":["cmd","q"]}"#, &c) else {
+        panic!()
+    };
+    assert!(matches!(p.reason, ConfirmReason::Sensitive(_)));
+    assert!(p.accept().raw_input_allowed());
+    // Autopilot still asks for sensitive things.
+    let mut auto = ctx(Mode::Autopilot);
+    auto.autopilot_allowed = true;
+    assert!(matches!(
+        check(r#"{"act":"key","keys":["alt","f4"]}"#, &auto),
+        Verdict::Confirm(_)
+    ));
+}
