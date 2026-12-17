@@ -383,3 +383,41 @@ fn moved_targets_are_followed() {
         .any(|a| matches!(a, RecordedAction::ShowOverlay(s)
         if s.items[0] == OverlayItem::Halo { rect: Rect::new(400.0, 300.0, 80.0, 24.0) })));
 }
+
+#[test]
+fn targeted_input_never_touches_global_input() {
+    let p = fake();
+    let tree = p
+        .snapshot(&crate::platform::TreeScope::FocusedWindow)
+        .unwrap();
+    let list = ElementList::from_tree(&tree, &ListOptions::default());
+    let mut ctx = GuardContext::new(Mode::Assist, Safety::default());
+    ctx.target_pid = Some(crate::platform::fake::FAKE_PID);
+    let hands = Hands::new(&p, StopToken::new())
+        .with_halo(Duration::ZERO)
+        .with_os(Os::MacOs);
+    let logo = list.elements.iter().find(|e| e.name == "Logo").unwrap().id;
+    let plain = list.elements.iter().find(|e| e.name == "Plain").unwrap().id;
+    for line in [
+        format!(r#"{{"act":"click","target":{{"id":{logo}}}}}"#),
+        format!(r#"{{"act":"type","target":{{"id":{plain}}},"text":"hi"}}"#),
+        r#"{"act":"key","keys":["ctrl","f"]}"#.to_string(),
+        r#"{"act":"scroll","direction":"down"}"#.to_string(),
+    ] {
+        let a = parse_action_line(&line).unwrap();
+        let Verdict::Allow(approval) = Guard::new().check(&a, &ctx, |i| list.get(i)) else {
+            panic!("{line}")
+        };
+        assert_eq!(
+            hands.execute(&approval).unwrap(),
+            Outcome::Acted(Via::TargetedInput),
+            "{line}"
+        );
+    }
+    let actions = p.actions();
+    assert!(actions.iter().all(|a| !a.is_raw_input()), "{actions:?}");
+    assert!(actions.contains(&RecordedAction::Targeted {
+        pid: crate::platform::fake::FAKE_PID,
+        input: Box::new(RecordedAction::KeyChord(vec![Key::Meta, Key::Char('f')]))
+    }));
+}

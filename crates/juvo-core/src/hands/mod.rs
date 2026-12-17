@@ -33,6 +33,8 @@ impl Os {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Via {
     Accessibility,
+    /// Input sent only to the target process; pointer and focus untouched.
+    TargetedInput,
     RawInput,
     AppControl,
     /// Nothing touched other apps (say, done, delay).
@@ -118,6 +120,7 @@ impl<'p> Hands<'p> {
             return Err(HandsError::Stopped);
         }
         let raw = approval.raw_input_allowed();
+        let pid = approval.targeted_pid();
         let fresh = match approval.target() {
             Some(el) => Some(self.refresh(el)?),
             None => None,
@@ -150,6 +153,15 @@ impl<'p> Hands<'p> {
                     self.platform.perform(el.handle, &ElementAction::Press)?;
                     Ok(Via::Accessibility)
                 }
+                (Target::Element { .. }, Some(el)) if !raw && pid.is_some() => {
+                    self.platform.targeted_click(
+                        pid.unwrap_or_default(),
+                        el.bounds.center(),
+                        MouseButton::Left,
+                        1,
+                    )?;
+                    Ok(Via::TargetedInput)
+                }
                 _ if !raw => Err(HandsError::NeedsRawInput),
                 (Target::Point { x, y }, _) => {
                     self.platform
@@ -170,7 +182,24 @@ impl<'p> Hands<'p> {
                     return Ok(Via::Accessibility);
                 }
                 if !raw {
-                    return Err(HandsError::NeedsRawInput);
+                    let Some(pid) = pid else {
+                        return Err(HandsError::NeedsRawInput);
+                    };
+                    if let Some(el) = target {
+                        if el.actions.contains(&K::Focus) {
+                            self.platform.perform(el.handle, &ElementAction::Focus)?;
+                        } else {
+                            self.platform.targeted_click(
+                                pid,
+                                el.bounds.center(),
+                                MouseButton::Left,
+                                1,
+                            )?;
+                        }
+                    }
+                    self.check_stop()?;
+                    self.platform.targeted_type_text(pid, text)?;
+                    return Ok(Via::TargetedInput);
                 }
                 if let Some(el) = target {
                     if el.actions.contains(&K::Focus) {
@@ -185,14 +214,18 @@ impl<'p> Hands<'p> {
                 Ok(Via::RawInput)
             }),
             Action::Key { keys, .. } => {
-                if !raw {
-                    return Err(HandsError::NeedsRawInput);
-                }
                 let chord =
                     parse_chord(keys).map_err(|_| PlatformError::ActionUnsupported("key chord"))?;
-                self.platform
-                    .key_chord(&map_chord_for_os(&chord, self.os))?;
-                Ok(Outcome::Acted(Via::RawInput))
+                let chord = map_chord_for_os(&chord, self.os);
+                if raw {
+                    self.platform.key_chord(&chord)?;
+                    Ok(Outcome::Acted(Via::RawInput))
+                } else if let Some(pid) = pid {
+                    self.platform.targeted_key_chord(pid, &chord)?;
+                    Ok(Outcome::Acted(Via::TargetedInput))
+                } else {
+                    Err(HandsError::NeedsRawInput)
+                }
             }
             Action::Scroll {
                 direction, amount, ..
@@ -205,15 +238,20 @@ impl<'p> Hands<'p> {
                     self.platform.perform(el.handle, &a)?;
                     return Ok(Via::Accessibility);
                 }
-                if !raw {
-                    return Err(HandsError::NeedsRawInput);
-                }
                 let at = match target {
                     Some(el) => el.bounds.center(),
                     None => self.primary_center()?,
                 };
-                self.platform.scroll(at, *direction, *amount)?;
-                Ok(Via::RawInput)
+                if raw {
+                    self.platform.scroll(at, *direction, *amount)?;
+                    Ok(Via::RawInput)
+                } else if let Some(pid) = pid {
+                    self.platform
+                        .targeted_scroll(pid, at, *direction, *amount)?;
+                    Ok(Via::TargetedInput)
+                } else {
+                    Err(HandsError::NeedsRawInput)
+                }
             }),
         }
     }

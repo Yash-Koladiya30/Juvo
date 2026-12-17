@@ -71,6 +71,33 @@ pub trait RawInput: Send + Sync {
     fn release_all(&self) -> PlatformResult<()>;
 }
 
+/// Input delivered only to one process's windows (macOS per-process
+/// events, Windows window messages). The user's pointer and keyboard focus
+/// stay where they are. Some apps ignore such input; callers must verify.
+pub trait TargetedInput: Send + Sync {
+    fn targeted_click(
+        &self,
+        pid: u32,
+        at: Point,
+        button: MouseButton,
+        count: u8,
+    ) -> PlatformResult<()>;
+    fn targeted_scroll(
+        &self,
+        pid: u32,
+        at: Point,
+        direction: ScrollDirection,
+        amount: u32,
+    ) -> PlatformResult<()>;
+    fn targeted_key_chord(&self, pid: u32, keys: &[Key]) -> PlatformResult<()>;
+    /// Never log `text`.
+    fn targeted_type_text(&self, pid: u32, text: &str) -> PlatformResult<()>;
+}
+
+/// Marker Juvo stamps on every event it injects, so the user-input monitor
+/// can tell them apart from real input ("JUVO" in ASCII).
+pub const JUVO_EVENT_TAG: i64 = 0x4A55_564F;
+
 /// What kind of real user input happened. Deliberately coarse: Juvo only
 /// needs to know "the user did something" and "the user pressed Escape",
 /// never which other key was pressed.

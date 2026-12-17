@@ -29,6 +29,8 @@ pub struct AppInfo {
 pub struct WindowInfo {
     pub id: WindowId,
     pub app: AppId,
+    /// Owning process (for targeted input).
+    pub pid: u32,
     /// Window title. May contain user content: never log it.
     pub title: String,
     pub bounds: Rect,

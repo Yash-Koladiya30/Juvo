@@ -48,6 +48,11 @@ pub enum RecordedAction {
     Activate(AppId),
     ShowOverlay(OverlayScene),
     ClearOverlay,
+    /// Input sent only to one process.
+    Targeted {
+        pid: u32,
+        input: Box<RecordedAction>,
+    },
 }
 
 impl RecordedAction {
@@ -507,6 +512,77 @@ impl RawInput for FakePlatform {
     }
 }
 
+impl TargetedInput for FakePlatform {
+    fn targeted_click(
+        &self,
+        pid: u32,
+        at: Point,
+        button: MouseButton,
+        count: u8,
+    ) -> PlatformResult<()> {
+        let mut s = self.lock();
+        Self::take_failure(&mut s, FakeOp::RawInput)?;
+        let input = Box::new(RecordedAction::Click { at, button, count });
+        s.actions.push(RecordedAction::Targeted { pid, input });
+        let hit: Vec<ElementHandle> = Self::screen(&s)
+            .map(|scr| {
+                scr.tree
+                    .walk()
+                    .filter(|n| n.bounds.is_some_and(|b| b.contains(at)))
+                    .map(|n| n.handle)
+                    .collect()
+            })
+            .unwrap_or_default();
+        Self::fire(
+            &mut s,
+            |t| matches!(t, Trigger::ClickOn(h) if hit.contains(h)),
+        );
+        Ok(())
+    }
+
+    fn targeted_scroll(
+        &self,
+        pid: u32,
+        at: Point,
+        direction: ScrollDirection,
+        amount: u32,
+    ) -> PlatformResult<()> {
+        let mut s = self.lock();
+        Self::take_failure(&mut s, FakeOp::RawInput)?;
+        let input = Box::new(RecordedAction::Scroll {
+            at,
+            direction,
+            amount,
+        });
+        s.actions.push(RecordedAction::Targeted { pid, input });
+        Ok(())
+    }
+
+    fn targeted_key_chord(&self, pid: u32, keys: &[Key]) -> PlatformResult<()> {
+        let mut s = self.lock();
+        Self::take_failure(&mut s, FakeOp::RawInput)?;
+        s.actions.push(RecordedAction::Targeted {
+            pid,
+            input: Box::new(RecordedAction::KeyChord(keys.to_vec())),
+        });
+        Self::fire(
+            &mut s,
+            |t| matches!(t, Trigger::Keys(k) if k.as_slice() == keys),
+        );
+        Ok(())
+    }
+
+    fn targeted_type_text(&self, pid: u32, text: &str) -> PlatformResult<()> {
+        let mut s = self.lock();
+        Self::take_failure(&mut s, FakeOp::RawInput)?;
+        s.actions.push(RecordedAction::Targeted {
+            pid,
+            input: Box::new(RecordedAction::TypeText(text.to_owned())),
+        });
+        Ok(())
+    }
+}
+
 impl UserInputMonitor for FakePlatform {
     fn set_user_input_listener(&self, listener: UserInputListener) -> PlatformResult<()> {
         *self.listener.lock().unwrap_or_else(|e| e.into_inner()) = Some(listener);
@@ -702,11 +778,15 @@ impl UiNodeExt for UiNode {
     }
 }
 
+/// Process id every fake window reports.
+pub const FAKE_PID: u32 = 4242;
+
 /// A focused window for fake screens.
 pub fn window(id: u64, app: &str, title: &str, bounds: Rect) -> WindowInfo {
     WindowInfo {
         id: WindowId(id),
         app: AppId(app.to_owned()),
+        pid: FAKE_PID,
         title: title.to_owned(),
         bounds,
         focused: true,

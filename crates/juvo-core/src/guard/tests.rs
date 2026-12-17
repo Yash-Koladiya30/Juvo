@@ -258,3 +258,26 @@ fn third_identical_change_is_denied() {
     c.recent = vec![s.clone(), s];
     assert!(matches!(check(scroll, &c), Verdict::Allow(_)));
 }
+
+#[test]
+fn assist_uses_targeted_input_without_asking_when_pid_known() {
+    let mut c = ctx(Mode::Assist);
+    c.target_pid = Some(77);
+    let Verdict::Allow(a) = check(r#"{"act":"click","target":{"id":4}}"#, &c) else {
+        panic!()
+    };
+    assert_eq!(a.targeted_pid(), Some(77));
+    assert!(!a.raw_input_allowed());
+    // Accessible actions don't need it.
+    let Verdict::Allow(a) = check(CLICK_1, &c) else {
+        panic!()
+    };
+    assert_eq!(a.targeted_pid(), None);
+    // Sensitive chords still ask, and the approval keeps the targeted route.
+    let Verdict::Confirm(p) = check(r#"{"act":"key","keys":["cmd","w"]}"#, &c) else {
+        panic!()
+    };
+    let a = p.accept();
+    assert_eq!(a.targeted_pid(), Some(77));
+    assert!(!a.raw_input_allowed());
+}

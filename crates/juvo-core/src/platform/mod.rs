@@ -36,8 +36,8 @@ pub use capture::{CaptureTarget, DisplayId, DisplayInfo, Frame, ScreenSource};
 pub use error::{PlatformError, PlatformResult};
 pub use geometry::{Point, Rect, Size};
 pub use input::{
-    Key, MouseButton, RawInput, ScrollDirection, UserInputEvent, UserInputKind, UserInputListener,
-    UserInputMonitor,
+    Key, MouseButton, RawInput, ScrollDirection, TargetedInput, UserInputEvent, UserInputKind,
+    UserInputListener, UserInputMonitor, JUVO_EVENT_TAG,
 };
 pub use overlay::{Overlay, OverlayItem, OverlayScene};
 pub use permissions::{Permission, PermissionStatus, Permissions};
@@ -55,6 +55,7 @@ pub trait Platform:
     + AccessibilityTree
     + ElementActions
     + RawInput
+    + TargetedInput
     + UserInputMonitor
     + AppControl
     + Overlay
@@ -70,6 +71,7 @@ impl<T> Platform for T where
         + AccessibilityTree
         + ElementActions
         + RawInput
+        + TargetedInput
         + UserInputMonitor
         + AppControl
         + Overlay
@@ -91,6 +93,7 @@ mod tests {
         _: &dyn AccessibilityTree,
         _: &dyn ElementActions,
         _: &dyn RawInput,
+        _: &dyn TargetedInput,
         _: &dyn UserInputMonitor,
         _: &dyn AppControl,
         _: &dyn Overlay,

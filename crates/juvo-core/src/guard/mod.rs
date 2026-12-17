@@ -41,6 +41,8 @@ pub struct GuardContext {
     pub target_app: Option<AppId>,
     /// The target window runs elevated (admin); Juvo cannot act there.
     pub target_elevated: bool,
+    /// Process of the target window, when input can be sent to it alone.
+    pub target_pid: Option<u32>,
     /// Steps already taken in this task.
     pub steps_taken: u32,
     pub task_started: Instant,
@@ -58,6 +60,7 @@ impl GuardContext {
             private_app: None,
             target_app: None,
             target_elevated: false,
+            target_pid: None,
             steps_taken: 0,
             task_started: Instant::now(),
             limits,
@@ -103,6 +106,8 @@ pub struct Approval {
     issued: Instant,
     /// Raw input was explicitly allowed for this one action.
     raw_input_allowed: bool,
+    /// Input may be sent to this process only (pointer and focus untouched).
+    targeted_pid: Option<u32>,
 }
 
 impl Approval {
@@ -112,7 +117,17 @@ impl Approval {
             target,
             issued: Instant::now(),
             raw_input_allowed,
+            targeted_pid: None,
         }
+    }
+
+    fn with_targeted(mut self, pid: Option<u32>) -> Self {
+        self.targeted_pid = pid;
+        self
+    }
+
+    pub fn targeted_pid(&self) -> Option<u32> {
+        self.targeted_pid
     }
 
     pub fn action(&self) -> &Action {
@@ -141,6 +156,7 @@ pub struct PendingConfirmation {
     target: Option<NumberedElement>,
     /// Accepting also allows raw input for this one action.
     raw_needed: bool,
+    targeted_pid: Option<u32>,
 }
 
 impl PendingConfirmation {
@@ -150,7 +166,7 @@ impl PendingConfirmation {
 
     /// The user said yes. Turns into an approval for exactly this action.
     pub fn accept(self) -> Approval {
-        Approval::new(self.action, self.target, self.raw_needed)
+        Approval::new(self.action, self.target, self.raw_needed).with_targeted(self.targeted_pid)
     }
 }
 
@@ -238,10 +254,14 @@ impl Guard {
         if matches!(action.target(), Some(Target::Point { .. })) && !autopilot {
             return Verdict::Deny(DenyReason::CoordinatesNeedAutopilot);
         }
-        let raw_needed = !autopilot && needs_raw_input(action, target.as_ref());
+        let input_needed = !autopilot && needs_raw_input(action, target.as_ref());
+        // Assist can still act without taking the pointer by sending input
+        // to the target process alone, when that process is known.
+        let targeted_pid = if input_needed { ctx.target_pid } else { None };
+        let raw_needed = input_needed && targeted_pid.is_none();
         let reason = match rule {
             Some(rules::RuleVerdict::Confirm(why)) => Some(ConfirmReason::Sensitive(why)),
-            _ => confirmation_reason(action, target.as_ref(), autopilot),
+            _ => confirmation_reason(action, target.as_ref(), raw_needed),
         };
         if let Some(reason) = reason {
             return Verdict::Confirm(PendingConfirmation {
@@ -249,9 +269,10 @@ impl Guard {
                 action: action.clone(),
                 target,
                 raw_needed,
+                targeted_pid,
             });
         }
-        Verdict::Allow(Approval::new(action.clone(), target, autopilot))
+        Verdict::Allow(Approval::new(action.clone(), target, autopilot).with_targeted(targeted_pid))
     }
 }
 
@@ -259,13 +280,13 @@ impl Guard {
 fn confirmation_reason(
     action: &Action,
     target: Option<&NumberedElement>,
-    autopilot: bool,
+    raw_needed: bool,
 ) -> Option<ConfirmReason> {
     let secure_target = target.is_some_and(|t| t.states.secure || t.role == Role::SecureField);
     if matches!(action, Action::Type { .. }) && secure_target {
         return Some(ConfirmReason::Credentials);
     }
-    if !autopilot && needs_raw_input(action, target) {
+    if raw_needed {
         return Some(ConfirmReason::NeedsRawInput);
     }
     None
