@@ -19,9 +19,13 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - [ ] macOS accessibility tree via AXUIElement → numbered elements
 - [ ] Windows accessibility tree via UI Automation → numbered elements
 - [ ] Numbered element model: flattening, visibility filter, secure-field masking, compact text rendering
+- [ ] Secure-field masking in frames (black out password-field regions before any model sees a frame; hold the frame when unsure)
 - [ ] Juvo action types (click, type, key, scroll, open, wait, say, done) with strict validation
 - [ ] `guard/`: modes, confirm rules, deny rules, Private Window scope, limits, stop/pause state, approval tokens
+- [ ] Guard rules: hard-deny dangerous shell text, always confirm quit/close/send shortcuts and multi-line typing, fold held modifiers into later keys, risky-label floor (Send/Delete/Pay…), fail closed; "never laxer" regression tests
 - [ ] `hands/` executor: accessibility actions first, raw input fallback (Autopilot only), refuses actions without guard token
+- [ ] Target-process input tier (macOS per-process events, Windows window messages) between accessibility actions and global input; stale-target re-check before each action; skip repeated identical actions
+- [ ] Windows input robustness: SetValue first, paced Unicode fallback, layout-aware keys and release, UIPI/partial-send detection, tagged injected events
 - [ ] Stop (Esc twice, "Juvo, stop") and pause-on-user-input
 - [ ] Audit log: write, read, filter, delete; never stores screen content, typed text or audio
 - [ ] Fixture test app (cross-platform) with known buttons, fields, lists and a password field
@@ -36,6 +40,8 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - [ ] Streaming execution: validate → guard → hands per action as it arrives
 - [ ] Instant intents grammar (English + Hindi), <50 ms, with tests
 - [ ] Verify loop: fresh frame + tree, expected-effect check, re-plan on mismatch, step/re-plan/time limits
+- [ ] Local decision checks (step done, needs re-plan, risk, addressed-to-Juvo) with heuristic fallback; heartbeat frames + changed-region hints
+- [ ] Per-action latency clocks + `juvo replay`/bench output (timings only, no content)
 - [ ] `bench/` suite: task scenarios, success rate, first-action latency, tokens/s, memory; per-tier model selection written to manifest
 
 ## M3 Voice
@@ -53,6 +59,7 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - [ ] Teach mode overlays (arrows, numbered badges, captions)
 - [ ] Confirm card with 10 s countdown, default cancel, voice/keyboard confirm
 - [ ] Onboarding: permissions with live checks, tier + model download, mic/wake test, modes, first command
+- [ ] Practice dry run in onboarding that needs no permissions; "Juvo doctor" diagnostics + readiness report
 - [ ] Settings screens (general, modes & safety, models, privacy, skills, about)
 - [ ] Audit log viewer (search, filter, export, delete all)
 - [ ] Accessibility pass: keyboard nav, screen-reader labels, WCAG 2.2 AA contrast
@@ -65,10 +72,12 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - [ ] Fast replay through guard + verify, per-step fallback to planner, offer to update
 - [ ] Skills management UI (rename, edit phrases, delete, run)
 - [ ] Import/export JSON with review-before-first-run
+- [ ] Per-app notes and explicit "remember …" preferences (local, viewable, deletable)
 
 ## M6 Ship
 
 - [ ] Optional cloud providers (OpenAI-compatible, Anthropic, Gemini, Ollama/LM Studio), off by default, keys in keychain, destination shown in bar, "never send screenshots" option
+- [ ] Optional local MCP server so other agents can ask Juvo to act (off by default, every action through guard)
 - [ ] macOS signing + notarization + stapled `.dmg`
 - [ ] Windows MSIX and MSI signing
 - [ ] Auto-update with signed feeds
@@ -92,3 +101,4 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - 2026-12-17 · M0 · `KeychainSecretStore` via `keyring` 3.6 native backends (Keychain / Credential Manager); 3.x chosen over 4.x for its stable, single-crate API. Key-name validation, secret-free error mapping. Manual smoke test documented in docs/TESTING.md, passed on macOS; Windows compile/run pending CI.
 - 2026-12-17 · M1 · Portable changed-frame detector (`eyes::ChangeDetector`, 32×18 sampled luma grid, changed region) + `FrameWatcher`. `MacScreenSource`: ScreenCaptureKit `SCScreenshotManager` (macOS 14+), excludes Juvo's own process, BGRA via CGBitmapContext, CoreGraphics display list. Real-capture smoke test written; blocked on Screen Recording permission (see Questions).
 - 2026-12-17 · M1 · `WinScreenSource`: Windows.Graphics.Capture one-shot (free-threaded pool, D3D11 multithread-protected, staging readback honouring RowPitch), cursor/border off, monitors via EnumDisplayMonitors + effective DPI, empty-size guard. Coordinates on Windows are physical pixels (per-monitor DPI aware). Cross-checked with clippy for x86_64-pc-windows-msvc; runtime smoke test pending a Windows machine/CI.
+- 2026-12-17 · Research · Studied Freefall (MIT) for functionality and Windows pitfalls; findings in docs/research/freefall.md. Added adopted ideas as new tasks in M1, M2, M4, M5, M6.

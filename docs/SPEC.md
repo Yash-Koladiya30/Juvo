@@ -258,7 +258,12 @@ A **confirm card** with a **10-second countdown** appears before any action that
 - deletes, overwrites or empties anything;
 - pays, purchases, or submits payment details;
 - submits personal data in a form;
-- enters credentials or signs in.
+- enters credentials or signs in;
+- quits an app or closes a window or tab (always, even if the user turns other confirmations off);
+- types text containing a line break (each line break presses Return);
+- targets an element whose own label is a risky word (Send, Delete, Pay, Submit, Buy…).
+
+Held modifier keys are folded into later keys when judging risk, so "hold Ctrl" then "type w" counts as Ctrl+W. Typing dangerous shell commands (for example recursive deletes or piping a download into a shell) is denied outright. When the guard cannot decide, it denies.
 
 The card shows exactly what will happen ("Send email to priya@… with 1 attachment"). The default on timeout is **cancel**, not proceed. Confirm by click, Enter, or saying "yes"/"haan".
 
