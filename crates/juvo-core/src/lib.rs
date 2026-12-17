@@ -1,5 +1,6 @@
 //! Juvo core library. See `docs/SPEC.md` for the product spec.
 
+pub mod action;
 pub mod audit;
 pub mod brain;
 pub mod ears;

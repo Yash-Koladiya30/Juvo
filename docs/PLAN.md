@@ -20,7 +20,7 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - [x] Windows accessibility tree via UI Automation → numbered elements
 - [x] Numbered element model: flattening, visibility filter, secure-field masking, compact text rendering
 - [x] Secure-field masking in frames (black out password-field regions before any model sees a frame; hold the frame when unsure)
-- [ ] Juvo action types (click, type, key, scroll, open, wait, say, done) with strict validation
+- [x] Juvo action types (click, type, key, scroll, open, wait, say, done) with strict validation
 - [ ] `guard/`: modes, confirm rules, deny rules, Private Window scope, limits, stop/pause state, approval tokens
 - [ ] Guard rules: hard-deny dangerous shell text, always confirm quit/close/send shortcuts and multi-line typing, fold held modifiers into later keys, risky-label floor (Send/Delete/Pay…), fail closed; "never laxer" regression tests
 - [ ] `hands/` executor: accessibility actions first, raw input fallback (Autopilot only), refuses actions without guard token
@@ -106,3 +106,4 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - 2026-12-17 · M1 · `WinAccessibility`: one cached control-view subtree read per window (no values in the cache), values read afterwards only for non-password elements outside password fields, UIA connection/transaction timeouts, node/depth/time budgets; App scope by exe path over visible, non-cloaked top-level windows; actions via Invoke/Toggle/LegacyIAccessible, Value, SelectionItem, ExpandCollapse, ScrollItem, Scroll. Pure `uia_map` rules tested on every OS; shared `tree_rules`. Cross-checked for Windows; runtime smoke pending a Windows machine/CI.
 - 2026-12-17 · M1 · `eyes::ElementList`: visible actionable/informative elements, menus then dialogs then reading order, 1-based per-snapshot IDs, cap with truncation note, nearest named container as context, duplicate-label removal, hit testing, compact escaped rendering; secure values never rendered.
 - 2026-12-17 · M1 · `eyes::mask_secure_fields`: paints every secure field (role or state) black with padding, mapped from desktop to frame pixels and clipped; holds the frame when the tree is missing or a secure field has no bounds.
+- 2026-12-17 · M1 · `action`: JSON-lines actions (click, type, key, scroll, open, wait, say, done) with strict parsing (unknown verbs/fields rejected, exact target/wait shapes), length/range limits, key-chord parsing to platform keys, error messages that never echo input, streaming `LineBuffer` (chunk boundaries, code fences, runaway lines).
