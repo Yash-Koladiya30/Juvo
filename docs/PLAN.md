@@ -7,7 +7,7 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - [x] Tauri 2 app scaffold with TypeScript UI (pnpm) and Rust Cargo workspace (`core/` crate with module stubs: wake, ears, eyes, brain, hands, guard, skills, voice, platform, settings, audit)
 - [x] Lint/format/test tooling: rustfmt, clippy, ESLint, Prettier, TypeScript strict, Vitest; `pnpm lint`, `pnpm typecheck`, `pnpm test` scripts
 - [ ] CI on GitHub Actions for macOS and Windows runners running all checks
-- [ ] `platform/` traits: ScreenSource, AccessibilityTree, ElementActions, RawInput, UserInputMonitor, AppControl, Overlay, SecretStore
+- [x] `platform/` traits: ScreenSource, AccessibilityTree, ElementActions, RawInput, UserInputMonitor, AppControl, Overlay, SecretStore
 - [ ] `FakePlatform` test double implementing every trait with scripted screens/trees and an action recorder
 - [ ] Settings: versioned config file in app-data, defaults, migrations, tests
 - [ ] SecretStore implementations for macOS Keychain and Windows Credential Manager (tests via FakePlatform; manual smoke check documented)
@@ -84,3 +84,4 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - 2026-12-17 · M0 · Tauri 2 + Vite/TS scaffold, Cargo workspace (`juvo-core`, `juvo-app`), module stubs, original app icon. Mobile icons removed (out of scope).
 - 2026-12-17 · M0 · ESLint (typescript-eslint strict type-checked), Prettier, Vitest (jsdom), rustfmt config. TypeScript pinned to 6.0.x because typescript-eslint does not yet support TS 7.
 - 2026-12-17 · M0 · CI workflow written (macOS + Windows, all checks + frontend build, LF line endings enforced). Not yet pushed: token missing `workflow` scope; see Questions.
+- 2026-12-17 · M0 · Platform traits + shared types. Added a `Permissions` trait (needed by onboarding) and a blanket `Platform` super-trait. `UserInputMonitor` only reports Pointer/Escape/OtherKey so no keystrokes can leak. `Frame` and `Secret` have redacted `Debug`.

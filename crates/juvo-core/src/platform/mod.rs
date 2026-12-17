@@ -1,0 +1,88 @@
+//! OS abstraction layer.
+//!
+//! Every OS call Juvo makes goes through the traits in this module. Code above
+//! `platform` never talks to the OS directly. Each OS gets an implementation
+//! (`macos`, `windows`; added in M1) and tests use `FakePlatform`.
+//!
+//! Coordinates are logical points on the virtual desktop, origin at the top-left
+//! of the primary display, y growing downwards.
+
+mod apps;
+mod capture;
+mod error;
+mod geometry;
+mod input;
+mod overlay;
+mod permissions;
+mod secrets;
+mod tree;
+
+pub use apps::{AppControl, AppId, AppInfo, AppRef, WindowId, WindowInfo};
+pub use capture::{CaptureTarget, DisplayId, DisplayInfo, Frame, ScreenSource};
+pub use error::{PlatformError, PlatformResult};
+pub use geometry::{Point, Rect, Size};
+pub use input::{
+    Key, MouseButton, RawInput, ScrollDirection, UserInputEvent, UserInputKind, UserInputListener,
+    UserInputMonitor,
+};
+pub use overlay::{Overlay, OverlayItem, OverlayScene};
+pub use permissions::{Permission, PermissionStatus, Permissions};
+pub use secrets::{Secret, SecretStore};
+pub use tree::{
+    AccessibilityTree, ElementAction, ElementActionKind, ElementActions, ElementHandle,
+    ElementStates, Role, TreeScope, UiNode,
+};
+
+/// Everything Juvo needs from an operating system, as one object.
+///
+/// Implemented automatically for any type that implements all the parts.
+pub trait Platform:
+    ScreenSource
+    + AccessibilityTree
+    + ElementActions
+    + RawInput
+    + UserInputMonitor
+    + AppControl
+    + Overlay
+    + SecretStore
+    + Permissions
+    + Send
+    + Sync
+{
+}
+
+impl<T> Platform for T where
+    T: ScreenSource
+        + AccessibilityTree
+        + ElementActions
+        + RawInput
+        + UserInputMonitor
+        + AppControl
+        + Overlay
+        + SecretStore
+        + Permissions
+        + Send
+        + Sync
+{
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Compile-time check that every trait can be used as a trait object.
+    #[allow(dead_code, clippy::too_many_arguments)]
+    fn object_safe(
+        _: &dyn ScreenSource,
+        _: &dyn AccessibilityTree,
+        _: &dyn ElementActions,
+        _: &dyn RawInput,
+        _: &dyn UserInputMonitor,
+        _: &dyn AppControl,
+        _: &dyn Overlay,
+        _: &dyn SecretStore,
+        _: &dyn Permissions,
+        _: &dyn Platform,
+    ) {
+    }
+}
