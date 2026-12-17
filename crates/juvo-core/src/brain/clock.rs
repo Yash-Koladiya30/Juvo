@@ -4,6 +4,7 @@
 use std::fs;
 use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
+use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
@@ -11,31 +12,43 @@ use serde::{Deserialize, Serialize};
 pub struct ActionTiming {
     /// click, type, key, scroll, open, wait, say, done (or `instant`).
     pub kind: String,
+    /// Position among the actions carried out in this turn, from 0.
+    pub step: u32,
     /// Reading the screen at the start of the turn.
     pub observe_ms: f64,
-    /// From turn start until this action's line was complete.
+    /// Planning time until this action's line was complete, without the time
+    /// spent carrying out the turn's earlier actions.
     pub line_ms: f64,
+    /// Guard and risk checks. The user's time on a confirm card is left out.
     pub guard_ms: f64,
+    /// Carrying it out, including the look just before and the Focus Halo.
     pub execute_ms: f64,
     /// Waiting for the effect to show on screen (0 when not checked).
     pub effect_ms: f64,
 }
 
+/// Milliseconds since `start`.
+pub fn ms_since(start: Instant) -> f64 {
+    start.elapsed().as_secs_f64() * 1000.0
+}
+
 impl ActionTiming {
-    /// Request (end of speech/typing) to the action being carried out.
+    /// Turn start to the action being carried out. For the first action this
+    /// is the delay the user feels.
     pub fn to_action_ms(&self) -> f64 {
         self.observe_ms + self.line_ms + self.guard_ms + self.execute_ms
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct Percentiles {
     pub p50: f64,
     pub p95: f64,
     pub max: f64,
 }
 
-fn percentiles(mut v: Vec<f64>) -> Percentiles {
+/// Median, 95th percentile and maximum; zeros when empty.
+pub fn percentiles(mut v: Vec<f64>) -> Percentiles {
     if v.is_empty() {
         return Percentiles::default();
     }
@@ -57,21 +70,19 @@ pub struct TimingSummary {
     pub instant: Percentiles,
 }
 
-/// Summarises timings. `first_action` uses the first action of each turn
-/// (marked by `line_ms` restarting), which is SPEC's "<1.5 s" target.
+/// Summarises timings. `first_action` covers the first planned action of each
+/// turn, which is SPEC's "<1.5 s" target; `instant` is the "<50 ms" one.
 pub fn summarize(timings: &[ActionTiming]) -> TimingSummary {
     let planned: Vec<&ActionTiming> = timings.iter().filter(|t| t.kind != "instant").collect();
-    let mut firsts = Vec::new();
-    let mut prev_line = f64::INFINITY;
-    for t in &planned {
-        if t.line_ms <= prev_line {
-            firsts.push(t.to_action_ms());
-        }
-        prev_line = t.line_ms;
-    }
     TimingSummary {
         count: timings.len(),
-        first_action: percentiles(firsts),
+        first_action: percentiles(
+            planned
+                .iter()
+                .filter(|t| t.step == 0)
+                .map(|t| t.to_action_ms())
+                .collect(),
+        ),
         observe: percentiles(planned.iter().map(|t| t.observe_ms).collect()),
         execute: percentiles(planned.iter().map(|t| t.execute_ms).collect()),
         instant: percentiles(
@@ -123,9 +134,10 @@ impl TimingLog {
 mod tests {
     use super::*;
 
-    fn t(kind: &str, line: f64, exec: f64) -> ActionTiming {
+    fn t(kind: &str, step: u32, line: f64, exec: f64) -> ActionTiming {
         ActionTiming {
             kind: kind.into(),
+            step,
             observe_ms: 100.0,
             line_ms: line,
             guard_ms: 0.1,
@@ -136,18 +148,18 @@ mod tests {
 
     #[test]
     fn first_action_per_turn() {
-        // Two turns: lines at 900, 1200 then 800 (new turn), plus an instant.
+        // Two turns (the second plans more slowly), plus an instant intent.
         let ts = vec![
-            t("click", 900.0, 20.0),
-            t("type", 1200.0, 30.0),
-            t("click", 800.0, 10.0),
-            t("instant", 0.0, 5.0),
+            t("click", 0, 800.0, 20.0),
+            t("type", 1, 900.0, 30.0),
+            t("click", 0, 1200.0, 10.0),
+            t("instant", 0, 0.0, 5.0),
         ];
         let s = summarize(&ts);
         assert_eq!(s.count, 4);
-        assert_eq!(s.first_action.max, 1020.1);
-        // Firsts are 1020.1 (turn 1) and 910.1 (turn 2).
-        assert_eq!(s.first_action.p50, 1020.1);
+        // Firsts are 920.1 (turn 1) and 1310.1 (turn 2); never the 2nd step.
+        assert_eq!(s.first_action.max, 1310.1);
+        assert_eq!(s.first_action.p50, 1310.1);
         assert_eq!(s.instant.max, 105.1);
     }
 
@@ -163,8 +175,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let log = TimingLog::new(dir.path().join("timings.jsonl"));
         assert!(log.read().unwrap().is_empty());
-        log.append(&t("click", 1.0, 2.0)).unwrap();
-        assert_eq!(log.read().unwrap(), vec![t("click", 1.0, 2.0)]);
+        log.append(&t("click", 0, 1.0, 2.0)).unwrap();
+        assert_eq!(log.read().unwrap(), vec![t("click", 0, 1.0, 2.0)]);
         let raw = std::fs::read_to_string(dir.path().join("timings.jsonl")).unwrap();
         assert!(!raw.contains("text") && !raw.contains("target"));
     }

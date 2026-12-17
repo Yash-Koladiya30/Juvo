@@ -6,8 +6,9 @@ use std::ops::ControlFlow;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use super::clock::{ms_since, ActionTiming};
 use super::decide::{Decider, Question};
-use super::instant::{repeat_of, InstantIntent};
+use super::instant::{is_untargeted, repeat_of, InstantIntent};
 use super::model::Model;
 use super::planner::{plan, PlanEvent, PlanInput};
 use crate::action::{Action, Target};
@@ -15,7 +16,7 @@ use crate::audit::{AuditEntry, AuditLog, AuditResult};
 use crate::eyes::{ElementList, ListOptions};
 use crate::guard::{Guard, GuardContext, PendingConfirmation, RunState, Verdict};
 use crate::hands::{Hands, HandsError, Outcome, Via};
-use crate::platform::{Platform, TreeScope};
+use crate::platform::{Platform, PlatformError, TreeScope};
 use crate::stop::StopSwitch;
 
 /// Asks the user to approve a sensitive action (the confirm card).
@@ -44,6 +45,8 @@ pub enum SessionEvent {
     Said(String),
     Finished(String),
     ModeChanged(crate::mode::Mode),
+    /// How long the action just carried out took (timings only).
+    Timing(ActionTiming),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -161,8 +164,8 @@ impl Session<'_> {
     }
 
     /// Runs an instant intent without the planner. Returns `None` when the
-    /// intent cannot run (e.g. "again" with nothing to repeat), so the
-    /// caller can fall back to the planner.
+    /// intent cannot run ("again" with nothing to repeat, or opening an app
+    /// that does not exist), so the caller can fall back to the planner.
     pub fn run_instant(
         &self,
         intent: InstantIntent,
@@ -183,11 +186,27 @@ impl Session<'_> {
                 return Some(TurnResult::Done(format!("{mode:?} mode")));
             }
             InstantIntent::System(cmd) => {
-                return Some(match guard.check_system(cmd, ctx) {
-                    Ok(approval) => match hands.system(&approval) {
-                        Ok(_) => TurnResult::Done(format!("{cmd:?}")),
-                        Err(e) => TurnResult::NeedsReplan(e.to_string()),
-                    },
+                let guard_start = Instant::now();
+                let verdict = guard.check_system(cmd, ctx);
+                let guard_ms = ms_since(guard_start);
+                return Some(match verdict {
+                    Ok(approval) => {
+                        let execute_start = Instant::now();
+                        let r = hands.system(&approval);
+                        let execute_ms = ms_since(execute_start);
+                        match r {
+                            Ok(_) => {
+                                events(SessionEvent::Timing(ActionTiming {
+                                    kind: "instant".into(),
+                                    guard_ms,
+                                    execute_ms,
+                                    ..Default::default()
+                                }));
+                                TurnResult::Done(format!("{cmd:?}"))
+                            }
+                            Err(e) => TurnResult::NeedsReplan(e.to_string()),
+                        }
+                    }
                     Err(reason) => {
                         events(SessionEvent::Denied {
                             reason: format!("{reason:?}"),
@@ -199,10 +218,21 @@ impl Session<'_> {
             InstantIntent::Again => vec![repeat_of(ctx.recent.last())?],
             InstantIntent::Actions(a) => a,
         };
-        let list = self.snapshot().unwrap_or_default();
-        for action in actions {
+        // Reading the screen is slow; instant actions only need it when a
+        // repeated action names an element.
+        let observe_start = Instant::now();
+        let list = if actions.iter().all(is_untargeted) {
+            ElementList::default()
+        } else {
+            self.snapshot().unwrap_or_default()
+        };
+        let observe_ms = ms_since(observe_start);
+        for (step, action) in (0..).zip(actions) {
             ctx.run_state = self.stop.run_state();
-            let approval = match guard.check(&action, ctx, |id| list.get(id)) {
+            let guard_start = Instant::now();
+            let verdict = guard.check(&action, ctx, |id| list.get(id));
+            let guard_ms = ms_since(guard_start);
+            let approval = match verdict {
                 Verdict::Allow(a) => a,
                 Verdict::Confirm(pending) => {
                     let countdown = Duration::from_secs(ctx.limits.confirm_countdown_secs.into());
@@ -233,11 +263,20 @@ impl Session<'_> {
                     return Some(TurnResult::NeedsReplan(format!("not allowed: {reason:?}")));
                 }
             };
+            let execute_start = Instant::now();
             self.stop.set_acting(true);
             let r = hands.execute(&approval);
             self.stop.set_acting(false);
             match r {
                 Ok(o) => {
+                    events(SessionEvent::Timing(ActionTiming {
+                        kind: "instant".into(),
+                        step,
+                        observe_ms,
+                        guard_ms,
+                        execute_ms: ms_since(execute_start),
+                        ..Default::default()
+                    }));
                     ctx.steps_taken += 1;
                     ctx.recent.push(action.clone());
                     let via = if let Outcome::Acted(v) = o {
@@ -257,6 +296,13 @@ impl Session<'_> {
                             reason: e.to_string(),
                         },
                     );
+                    // No such app: "go to the Reports tab" was about
+                    // something on screen, so let the planner look.
+                    let not_an_app = matches!(action, Action::Open { .. })
+                        && matches!(e, HandsError::Platform(PlatformError::NotFound(_)));
+                    if not_an_app && step == 0 {
+                        return None;
+                    }
                     return Some(TurnResult::NeedsReplan(e.to_string()));
                 }
             }
@@ -271,28 +317,21 @@ impl Session<'_> {
         ctx: &mut GuardContext,
         events: &mut dyn FnMut(SessionEvent),
     ) -> TurnResult {
+        let observe_start = Instant::now();
         let list = match self.snapshot() {
             Ok(l) => l,
             Err(e) => return TurnResult::NeedsReplan(format!("could not read the screen: {e}")),
         };
         input.elements = list.render();
+        let observe_ms = ms_since(observe_start);
         input.mode = ctx.mode;
         let guard = Guard::new();
         let hands = Hands::new(self.platform, self.stop.token()).with_halo(self.halo);
         let countdown = Duration::from_secs(ctx.limits.confirm_countdown_secs.into());
-        let mut result: Option<TurnResult> = None;
+        let mut step = 0;
 
-        let planned = plan(self.model, &input, self.use_grammar, &mut |ev| {
-            let action = match ev {
-                PlanEvent::Action(a) => a,
-                PlanEvent::Repaired => return ControlFlow::Continue(()),
-                PlanEvent::Invalid(e) => {
-                    result = Some(TurnResult::NeedsReplan(format!(
-                        "planner output was invalid: {e}"
-                    )));
-                    return ControlFlow::Break(());
-                }
-            };
+        // Judges and carries out one action; `Break` ends the turn.
+        let mut act = |action: Action, line_ms: f64| -> ControlFlow<TurnResult> {
             ctx.run_state = self.stop.run_state();
             let target_name = match action.target() {
                 Some(Target::Element { id }) => list.get(id).map(|e| e.name.clone()),
@@ -302,6 +341,7 @@ impl Session<'_> {
                 why: action.why().map(str::to_owned),
                 target: target_name.clone(),
             });
+            let guard_start = Instant::now();
             let verdict = match (guard.check(&action, ctx, |id| list.get(id)), self.decider) {
                 (Verdict::Allow(a), Some(d)) if action.is_mutating() => {
                     let q = Question::Risky {
@@ -321,6 +361,7 @@ impl Session<'_> {
                 }
                 (v, _) => v,
             };
+            let guard_ms = ms_since(guard_start);
             let approval = match verdict {
                 Verdict::Allow(a) => a,
                 Verdict::ShowOnly { target } => {
@@ -345,8 +386,9 @@ impl Session<'_> {
                     } else {
                         events(SessionEvent::Cancelled);
                         self.record(&action, &list, ctx, None, AuditResult::Cancelled);
-                        result = Some(TurnResult::NeedsReplan("the user cancelled a step".into()));
-                        return ControlFlow::Break(());
+                        return ControlFlow::Break(TurnResult::NeedsReplan(
+                            "the user cancelled a step".into(),
+                        ));
                     }
                 }
                 Verdict::Deny(reason) => {
@@ -363,16 +405,16 @@ impl Session<'_> {
                             reason: reason.clone(),
                         },
                     );
-                    result = Some(match ctx.run_state {
+                    return ControlFlow::Break(match ctx.run_state {
                         RunState::Stopped => TurnResult::Stopped,
                         RunState::Paused => TurnResult::Paused,
                         RunState::Running => {
                             TurnResult::NeedsReplan(format!("not allowed: {reason}"))
                         }
                     });
-                    return ControlFlow::Break(());
                 }
             };
+            let execute_start = Instant::now();
             let before = action
                 .is_mutating()
                 .then(|| self.snapshot().map(|l| l.render()).ok())
@@ -380,10 +422,24 @@ impl Session<'_> {
             self.stop.set_acting(true);
             let outcome = hands.execute(&approval);
             self.stop.set_acting(false);
+            let mut timing = ActionTiming {
+                kind: action.kind().into(),
+                step,
+                observe_ms,
+                line_ms,
+                guard_ms,
+                execute_ms: ms_since(execute_start),
+                effect_ms: 0.0,
+            };
             match outcome {
                 Ok(o) => {
+                    step += 1;
                     if let (Some(b), Outcome::Acted(_)) = (&before, &o) {
-                        if !self.changed_since(b) {
+                        let effect_start = Instant::now();
+                        let changed = self.changed_since(b);
+                        timing.effect_ms = ms_since(effect_start);
+                        if !changed {
+                            events(SessionEvent::Timing(timing));
                             ctx.steps_taken += 1;
                             ctx.recent.push(action.clone());
                             self.record(
@@ -393,11 +449,10 @@ impl Session<'_> {
                                 Some(Via::Internal),
                                 AuditResult::Done,
                             );
-                            result = Some(TurnResult::NeedsReplan(format!(
+                            return ControlFlow::Break(TurnResult::NeedsReplan(format!(
                                 "no visible change after {}",
                                 verb(&action)
                             )));
-                            return ControlFlow::Break(());
                         }
                     }
                     ctx.steps_taken += 1;
@@ -407,6 +462,16 @@ impl Session<'_> {
                         _ => Some(Via::Internal),
                     };
                     self.record(&action, &list, ctx, via, AuditResult::Done);
+                    let waited = match &o {
+                        Outcome::WaitForElement { text, timeout } => {
+                            let effect_start = Instant::now();
+                            let r = self.wait_for(text, *timeout);
+                            timing.effect_ms = ms_since(effect_start);
+                            Some(r)
+                        }
+                        _ => None,
+                    };
+                    events(SessionEvent::Timing(timing));
                     match o {
                         Outcome::Said(t) => events(SessionEvent::Said(t)),
                         Outcome::Finished(s) => {
@@ -419,40 +484,31 @@ impl Session<'_> {
                                     elements,
                                 };
                                 if !d.decide(&q) {
-                                    result = Some(TurnResult::NeedsReplan(
+                                    return ControlFlow::Break(TurnResult::NeedsReplan(
                                         "the screen does not show the task is finished".into(),
                                     ));
-                                    return ControlFlow::Break(());
                                 }
                             }
                             events(SessionEvent::Finished(s.clone()));
-                            result = Some(TurnResult::Done(s));
-                            return ControlFlow::Break(());
+                            return ControlFlow::Break(TurnResult::Done(s));
                         }
-                        Outcome::WaitForElement { text, timeout } => {
-                            match self.wait_for(&text, timeout) {
-                                Ok(true) => {}
-                                Ok(false) => {
-                                    result = Some(TurnResult::NeedsReplan(format!(
-                                        "\"{text}\" did not appear"
-                                    )));
-                                    return ControlFlow::Break(());
-                                }
-                                Err(r) => {
-                                    result = Some(r);
-                                    return ControlFlow::Break(());
-                                }
+                        Outcome::WaitForElement { text, .. } => match waited {
+                            Some(Ok(false)) => {
+                                return ControlFlow::Break(TurnResult::NeedsReplan(format!(
+                                    "\"{text}\" did not appear"
+                                )));
                             }
-                        }
+                            Some(Err(r)) => return ControlFlow::Break(r),
+                            Some(Ok(true)) | None => {}
+                        },
                         Outcome::Acted(_) => {}
                     }
                     if self.stop.run_state() != RunState::Running {
-                        result = Some(if self.stop.run_state() == RunState::Stopped {
+                        return ControlFlow::Break(if self.stop.run_state() == RunState::Stopped {
                             TurnResult::Stopped
                         } else {
                             TurnResult::Paused
                         });
-                        return ControlFlow::Break(());
                     }
                     ControlFlow::Continue(())
                 }
@@ -466,13 +522,39 @@ impl Session<'_> {
                             reason: e.to_string(),
                         },
                     );
-                    result = Some(match e {
+                    ControlFlow::Break(match e {
                         HandsError::Stopped => TurnResult::Stopped,
                         HandsError::StaleTarget => {
                             TurnResult::NeedsReplan("the screen changed".into())
                         }
                         other => TurnResult::NeedsReplan(format!("a step failed: {other}")),
-                    });
+                    })
+                }
+            }
+        };
+
+        let mut result: Option<TurnResult> = None;
+        let plan_start = Instant::now();
+        // Time spent in `act`, which runs while the model is mid-stream.
+        let mut acting = Duration::ZERO;
+        let planned = plan(self.model, &input, self.use_grammar, &mut |ev| {
+            let flow = match ev {
+                PlanEvent::Action(a) => {
+                    let line = plan_start.elapsed().saturating_sub(acting);
+                    let act_start = Instant::now();
+                    let flow = act(a, line.as_secs_f64() * 1000.0);
+                    acting += act_start.elapsed();
+                    flow
+                }
+                PlanEvent::Repaired => ControlFlow::Continue(()),
+                PlanEvent::Invalid(e) => ControlFlow::Break(TurnResult::NeedsReplan(format!(
+                    "planner output was invalid: {e}"
+                ))),
+            };
+            match flow {
+                ControlFlow::Continue(()) => ControlFlow::Continue(()),
+                ControlFlow::Break(r) => {
+                    result = Some(r);
                     ControlFlow::Break(())
                 }
             }

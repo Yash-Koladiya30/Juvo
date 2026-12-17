@@ -317,3 +317,114 @@ fn decider_can_add_confirmations_and_reject_false_done() {
         TurnResult::NeedsReplan("the screen does not show the task is finished".into())
     );
 }
+
+fn timings(evs: &[SessionEvent]) -> Vec<ActionTiming> {
+    evs.iter()
+        .filter_map(|e| match e {
+            SessionEvent::Timing(t) => Some(t.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn every_action_carried_out_is_timed() {
+    let p = fixture::platform();
+    let (name, save) = (id(&p, "Name"), id(&p, "Save"));
+    let m = ScriptedModel::new([format!(
+        "{{\"act\":\"type\",\"target\":{{\"id\":{name}}},\"text\":\"Priya\"}}\n{{\"act\":\"click\",\"target\":{{\"id\":{save}}}}}\n{{\"act\":\"wait\",\"until\":{{\"element\":\"Saved\"}},\"timeout_ms\":500}}\n{{\"act\":\"done\",\"summary\":\"ok\"}}\n"
+    )]);
+    let c = Answer(true, RefCell::new(0));
+    let mut s = session(&p, &m, &c, None, switch());
+    s.halo = Duration::from_millis(40);
+    let mut evs = Vec::new();
+    s.run_turn(PlanInput::new("x", ""), &mut ctx(Mode::Assist), &mut |e| {
+        evs.push(e)
+    });
+    let ts = timings(&evs);
+    let kinds: Vec<_> = ts.iter().map(|t| (t.kind.as_str(), t.step)).collect();
+    assert_eq!(kinds, [("type", 0), ("click", 1), ("wait", 2), ("done", 3)]);
+    // The halo pause is part of carrying an action out...
+    assert!(ts[0].execute_ms >= 40.0 && ts[1].execute_ms >= 40.0);
+    // ...but must not be charged to the planning time of later actions.
+    assert!(ts[3].line_ms < 40.0, "{:?}", ts[3]);
+    assert!(ts.iter().all(|t| t.observe_ms == ts[0].observe_ms));
+}
+
+#[test]
+fn waiting_for_the_user_is_not_timed_as_checking() {
+    struct Slow;
+    impl Confirmer for Slow {
+        fn confirm(&self, _: &PendingConfirmation, _: Duration) -> bool {
+            std::thread::sleep(Duration::from_millis(80));
+            true
+        }
+    }
+    let p = fixture::platform();
+    let del = id(&p, "Delete account");
+    let m = ScriptedModel::new([format!(
+        "{{\"act\":\"click\",\"target\":{{\"id\":{del}}}}}\n"
+    )]);
+    let c = Answer(true, RefCell::new(0));
+    let mut s = session(&p, &m, &c, None, switch());
+    s.confirmer = &Slow;
+    let mut evs = Vec::new();
+    s.run_turn(PlanInput::new("x", ""), &mut ctx(Mode::Assist), &mut |e| {
+        evs.push(e)
+    });
+    let ts = timings(&evs);
+    assert_eq!(ts.len(), 1);
+    assert!(ts[0].to_action_ms() < 80.0, "{:?}", ts[0]);
+}
+
+#[test]
+fn ineffective_actions_are_timed_and_refused_ones_are_not() {
+    let p = fixture::platform();
+    let (remember, del) = (id(&p, "Remember me"), id(&p, "Delete account"));
+    let c = Answer(false, RefCell::new(0));
+    let run = |target: u32| {
+        let m = ScriptedModel::new([format!(
+            "{{\"act\":\"click\",\"target\":{{\"id\":{target}}}}}\n"
+        )]);
+        let s = session(&p, &m, &c, None, switch());
+        let mut evs = Vec::new();
+        s.run_turn(PlanInput::new("x", ""), &mut ctx(Mode::Assist), &mut |e| {
+            evs.push(e)
+        });
+        timings(&evs)
+    };
+    let no_effect = run(remember);
+    assert_eq!(no_effect.len(), 1);
+    // The whole settle time was spent watching for a change.
+    assert!(no_effect[0].effect_ms >= 150.0, "{no_effect:?}");
+    assert!(run(del).is_empty(), "cancelled on the confirm card");
+}
+
+#[test]
+fn instant_intents_are_timed_without_reading_the_screen() {
+    use crate::brain::instant::recognize;
+    use crate::platform::fake::FakeOp;
+    use crate::platform::PlatformError;
+    let p = fixture::platform();
+    let m = ScriptedModel::new(Vec::<String>::new());
+    let c = Answer(true, RefCell::new(0));
+    let s = session(&p, &m, &c, None, switch());
+    let mut gctx = ctx(Mode::Autopilot);
+    gctx.autopilot_allowed = true;
+    // Armed failure: still pending afterwards only if nothing took a snapshot.
+    p.fail_next(FakeOp::Snapshot, PlatformError::Timeout);
+    let mut evs = Vec::new();
+    for words in ["scroll down", "mute"] {
+        s.run_instant(recognize(words).unwrap(), &mut gctx, &mut |e| evs.push(e));
+    }
+    assert_eq!(
+        p.snapshot(&TreeScope::FocusedWindow),
+        Err(PlatformError::Timeout),
+        "instant intents must not read the screen"
+    );
+    let ts = timings(&evs);
+    assert_eq!(ts.len(), 2);
+    assert!(ts.iter().all(|t| t.kind == "instant" && t.line_ms == 0.0));
+    // SPEC §9: under 50 ms from transcript to dispatch.
+    assert!(ts.iter().all(|t| t.to_action_ms() < 50.0), "{ts:?}");
+}

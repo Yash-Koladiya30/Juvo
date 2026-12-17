@@ -322,6 +322,20 @@ impl Action {
         )
     }
 
+    /// The action's verb as written in the action format.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Action::Click { .. } => "click",
+            Action::Type { .. } => "type",
+            Action::Key { .. } => "key",
+            Action::Scroll { .. } => "scroll",
+            Action::Open { .. } => "open",
+            Action::Wait { .. } => "wait",
+            Action::Say { .. } => "say",
+            Action::Done { .. } => "done",
+        }
+    }
+
     pub fn target(&self) -> Option<Target> {
         match self {
             Action::Click { target, .. } => Some(*target),

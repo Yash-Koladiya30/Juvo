@@ -107,3 +107,29 @@ fn repeated_identical_change_stops_the_task() {
         "{out:?}"
     );
 }
+
+#[test]
+fn opening_something_that_is_not_an_app_goes_to_the_planner() {
+    let p = fixture::platform();
+    let save = id(&p, "Save");
+    let m = ScriptedModel::new([format!(
+        "{{\"act\":\"click\",\"target\":{{\"id\":{save}}}}}\n{{\"act\":\"done\",\"summary\":\"ok\"}}\n"
+    )]);
+    let o = run(&p, &m, "go to the saved page", Safety::default());
+    assert_eq!(o.result, TaskResult::Done("ok".into()));
+    assert!(!o.used_instant);
+    assert_eq!((o.turns, o.replans), (1, 0));
+}
+
+#[test]
+fn other_launch_failures_do_not_retry_with_the_planner() {
+    use crate::platform::fake::FakeOp;
+    use crate::platform::PlatformError;
+    let p = fixture::platform();
+    p.fail_next(FakeOp::Launch, PlatformError::Timeout);
+    let m = ScriptedModel::new(Vec::<String>::new());
+    let o = run(&p, &m, "open notes", Safety::default());
+    assert!(matches!(o.result, TaskResult::GaveUp(_)));
+    assert!(o.used_instant);
+    assert!(m.requests.lock().unwrap().is_empty());
+}
