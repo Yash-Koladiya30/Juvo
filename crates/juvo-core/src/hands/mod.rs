@@ -1,0 +1,270 @@
+//! Carries out approved actions: accessibility first, raw input only when
+//! the approval allows it. Accepts nothing but a guard [`Approval`].
+
+use std::time::{Duration, Instant};
+
+use crate::action::{parse_chord, Action, Target, WaitUntil};
+use crate::eyes::NumberedElement;
+use crate::guard::Approval;
+use crate::platform::{
+    AppRef, ElementAction, ElementActionKind as K, Key, MouseButton, OverlayItem, OverlayScene,
+    Platform, PlatformError, Point,
+};
+use crate::stop::StopToken;
+
+/// Which OS's shortcut conventions to apply.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Os {
+    MacOs,
+    Windows,
+}
+
+impl Os {
+    pub fn current() -> Self {
+        if cfg!(target_os = "macos") {
+            Os::MacOs
+        } else {
+            Os::Windows
+        }
+    }
+}
+
+/// How an action was carried out (for the audit log and the Juvo Bar).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Via {
+    Accessibility,
+    RawInput,
+    AppControl,
+    /// Nothing touched other apps (say, done, delay).
+    Internal,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Outcome {
+    Acted(Via),
+    Said(String),
+    Finished(String),
+    /// The caller must watch the screen until this element text appears.
+    WaitForElement {
+        text: String,
+        timeout: Duration,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum HandsError {
+    #[error("approval expired; check the action again")]
+    Expired,
+    #[error("this needs the real mouse or keyboard, which was not allowed")]
+    NeedsRawInput,
+    #[error("stopped")]
+    Stopped,
+    #[error(transparent)]
+    Platform(#[from] PlatformError),
+}
+
+pub struct Hands<'p> {
+    platform: &'p dyn Platform,
+    os: Os,
+    stop: StopToken,
+    /// Focus Halo pause before each targeted action (0 with reduce-motion).
+    halo: Duration,
+}
+
+/// Common shortcuts written with Ctrl that use Cmd on macOS.
+const MAC_CMD_LETTERS: &[char] = &[
+    'a', 'c', 'v', 'x', 'z', 'y', 's', 'f', 'n', 'o', 'p', 't', 'w', 'q', 'r', 'l',
+];
+
+/// Applies the OS's shortcut convention: Ctrl+C → Cmd+C on macOS.
+pub fn map_chord_for_os(keys: &[Key], os: Os) -> Vec<Key> {
+    let is_ctrl_letter = keys.len() == 2
+        && keys[0] == Key::Ctrl
+        && matches!(keys[1], Key::Char(c) if MAC_CMD_LETTERS.contains(&c));
+    if os == Os::MacOs && is_ctrl_letter {
+        vec![Key::Meta, keys[1]]
+    } else {
+        keys.to_vec()
+    }
+}
+
+impl<'p> Hands<'p> {
+    pub fn new(platform: &'p dyn Platform, stop: StopToken) -> Self {
+        Self {
+            platform,
+            os: Os::current(),
+            stop,
+            halo: Duration::from_millis(300),
+        }
+    }
+
+    pub fn with_halo(mut self, halo: Duration) -> Self {
+        self.halo = halo;
+        self
+    }
+
+    pub fn with_os(mut self, os: Os) -> Self {
+        self.os = os;
+        self
+    }
+
+    pub fn execute(&self, approval: &Approval) -> Result<Outcome, HandsError> {
+        if approval.is_expired() {
+            return Err(HandsError::Expired);
+        }
+        if self.stop.is_stopped() {
+            return Err(HandsError::Stopped);
+        }
+        let raw = approval.raw_input_allowed();
+        let target = approval.target();
+        match approval.action() {
+            Action::Say { text } => Ok(Outcome::Said(text.clone())),
+            Action::Done { summary } => Ok(Outcome::Finished(summary.clone())),
+            Action::Wait {
+                until: WaitUntil::Delay { ms },
+                ..
+            } => {
+                self.sleep(Duration::from_millis((*ms).into()))?;
+                Ok(Outcome::Acted(Via::Internal))
+            }
+            Action::Wait {
+                until: WaitUntil::Element { element },
+                timeout_ms,
+                ..
+            } => Ok(Outcome::WaitForElement {
+                text: element.clone(),
+                timeout: Duration::from_millis((*timeout_ms).into()),
+            }),
+            Action::Open { app, .. } => {
+                self.platform.launch(&AppRef::Name(app.clone()))?;
+                Ok(Outcome::Acted(Via::AppControl))
+            }
+            Action::Click { target: t, .. } => self.halo_then(target, || match (t, target) {
+                (_, Some(el)) if el.actions.contains(&K::Press) => {
+                    self.platform.perform(el.handle, &ElementAction::Press)?;
+                    Ok(Via::Accessibility)
+                }
+                _ if !raw => Err(HandsError::NeedsRawInput),
+                (Target::Point { x, y }, _) => {
+                    self.platform
+                        .click(Point::new(*x, *y), MouseButton::Left, 1)?;
+                    Ok(Via::RawInput)
+                }
+                (Target::Element { .. }, Some(el)) => {
+                    self.platform
+                        .click(el.bounds.center(), MouseButton::Left, 1)?;
+                    Ok(Via::RawInput)
+                }
+                (Target::Element { .. }, None) => Err(PlatformError::ElementGone.into()),
+            }),
+            Action::Type { text, .. } => self.halo_then(target, || {
+                if let Some(el) = target.filter(|el| el.actions.contains(&K::SetValue)) {
+                    self.platform
+                        .perform(el.handle, &ElementAction::SetValue(text.clone()))?;
+                    return Ok(Via::Accessibility);
+                }
+                if !raw {
+                    return Err(HandsError::NeedsRawInput);
+                }
+                if let Some(el) = target {
+                    if el.actions.contains(&K::Focus) {
+                        self.platform.perform(el.handle, &ElementAction::Focus)?;
+                    } else {
+                        self.platform
+                            .click(el.bounds.center(), MouseButton::Left, 1)?;
+                    }
+                }
+                self.check_stop()?;
+                self.platform.type_text(text)?;
+                Ok(Via::RawInput)
+            }),
+            Action::Key { keys, .. } => {
+                if !raw {
+                    return Err(HandsError::NeedsRawInput);
+                }
+                let chord =
+                    parse_chord(keys).map_err(|_| PlatformError::ActionUnsupported("key chord"))?;
+                self.platform
+                    .key_chord(&map_chord_for_os(&chord, self.os))?;
+                Ok(Outcome::Acted(Via::RawInput))
+            }
+            Action::Scroll {
+                direction, amount, ..
+            } => self.halo_then(target, || {
+                if let Some(el) = target.filter(|el| el.actions.contains(&K::Scroll)) {
+                    let a = ElementAction::Scroll {
+                        direction: *direction,
+                        amount: *amount,
+                    };
+                    self.platform.perform(el.handle, &a)?;
+                    return Ok(Via::Accessibility);
+                }
+                if !raw {
+                    return Err(HandsError::NeedsRawInput);
+                }
+                let at = match target {
+                    Some(el) => el.bounds.center(),
+                    None => self.primary_center()?,
+                };
+                self.platform.scroll(at, *direction, *amount)?;
+                Ok(Via::RawInput)
+            }),
+        }
+    }
+
+    /// Shows the Focus Halo on the target, waits, acts, then clears it.
+    fn halo_then(
+        &self,
+        target: Option<&NumberedElement>,
+        act: impl FnOnce() -> Result<Via, HandsError>,
+    ) -> Result<Outcome, HandsError> {
+        if let Some(el) = target {
+            self.platform.show_overlay(&OverlayScene {
+                items: vec![OverlayItem::Halo { rect: el.bounds }],
+            })?;
+            if let Err(e) = self.sleep(self.halo) {
+                let _ = self.platform.clear_overlay();
+                return Err(e);
+            }
+        }
+        let result = act();
+        if target.is_some() {
+            let _ = self.platform.clear_overlay();
+        }
+        result.map(Outcome::Acted)
+    }
+
+    fn check_stop(&self) -> Result<(), HandsError> {
+        if self.stop.is_stopped() {
+            Err(HandsError::Stopped)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Sleeps in small slices so a stop interrupts it quickly.
+    fn sleep(&self, total: Duration) -> Result<(), HandsError> {
+        let end = Instant::now() + total;
+        loop {
+            self.check_stop()?;
+            let now = Instant::now();
+            if now >= end {
+                return Ok(());
+            }
+            std::thread::sleep((end - now).min(Duration::from_millis(20)));
+        }
+    }
+
+    fn primary_center(&self) -> Result<Point, HandsError> {
+        let displays = self.platform.displays()?;
+        let d = displays
+            .iter()
+            .find(|d| d.primary)
+            .or(displays.first())
+            .ok_or_else(|| PlatformError::NotFound("display".into()))?;
+        Ok(d.bounds.center())
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -11,6 +11,7 @@ pub mod mode;
 pub mod platform;
 pub mod settings;
 pub mod skills;
+pub mod stop;
 pub mod voice;
 pub mod wake;
 
