@@ -77,7 +77,10 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 
 ## Questions for owner
 
+- **CI push blocked (2026-12-17):** the GitHub token on this machine lacks the `workflow` scope, so `.github/workflows/ci.yml` cannot be pushed. Please grant the scope (or push once yourself). CI task stays unticked until a run passes on both OSes.
+
 ## Log
 
 - 2026-12-17 · M0 · Tauri 2 + Vite/TS scaffold, Cargo workspace (`juvo-core`, `juvo-app`), module stubs, original app icon. Mobile icons removed (out of scope).
 - 2026-12-17 · M0 · ESLint (typescript-eslint strict type-checked), Prettier, Vitest (jsdom), rustfmt config. TypeScript pinned to 6.0.x because typescript-eslint does not yet support TS 7.
+- 2026-12-17 · M0 · CI workflow written (macOS + Windows, all checks + frontend build, LF line endings enforced). Not yet pushed: token missing `workflow` scope; see Questions.
