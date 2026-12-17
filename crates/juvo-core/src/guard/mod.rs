@@ -1,0 +1,263 @@
+//! Safety policy. Every action passes through [`Guard::check`] before
+//! `hands` may run it.
+//!
+//! The guarantee is structural: `hands` only accepts an [`Approval`], which
+//! can only be created here (directly, or from a [`PendingConfirmation`] the
+//! user accepted) and which carries the exact action that was approved.
+
+use std::time::{Duration, Instant};
+
+use crate::action::{Action, Target};
+use crate::eyes::NumberedElement;
+use crate::mode::Mode;
+use crate::platform::{AppId, Role};
+use crate::settings::Safety;
+
+/// How long an approval stays valid before `hands` must refuse it.
+pub const APPROVAL_TTL: Duration = Duration::from_secs(15);
+
+/// Whether Juvo may act at all right now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RunState {
+    #[default]
+    Running,
+    /// The user touched the mouse or keyboard.
+    Paused,
+    /// Esc twice or "Juvo, stop".
+    Stopped,
+}
+
+/// Everything the guard needs to judge one action.
+#[derive(Debug, Clone)]
+pub struct GuardContext {
+    pub mode: Mode,
+    pub autopilot_allowed: bool,
+    pub run_state: RunState,
+    /// Private Window mode: the only app Juvo may see or touch.
+    pub private_app: Option<AppId>,
+    /// App the action would land in (focused app, or the target's app).
+    pub target_app: Option<AppId>,
+    /// The target window runs elevated (admin); Juvo cannot act there.
+    pub target_elevated: bool,
+    /// Steps already taken in this task.
+    pub steps_taken: u32,
+    pub task_started: Instant,
+    pub limits: Safety,
+}
+
+impl GuardContext {
+    pub fn new(mode: Mode, limits: Safety) -> Self {
+        Self {
+            mode,
+            autopilot_allowed: false,
+            run_state: RunState::Running,
+            private_app: None,
+            target_app: None,
+            target_elevated: false,
+            steps_taken: 0,
+            task_started: Instant::now(),
+            limits,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DenyReason {
+    Stopped,
+    Paused,
+    /// Preview and Teach never act.
+    ModeForbids(Mode),
+    CoordinatesNeedAutopilot,
+    OutsidePrivateWindow,
+    ElevatedWindow,
+    UnknownElement(u32),
+    StepLimit,
+    TimeLimit,
+    /// Rejected by a safety rule (named for the user).
+    Rule(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConfirmReason {
+    /// Assist mode, but this needs the real keyboard or mouse.
+    NeedsRawInput,
+    /// Typing into a password or other secure field.
+    Credentials,
+    /// A sensitive action (send, delete, pay, close…), named for the user.
+    Sensitive(String),
+}
+
+/// An action the guard allowed. Only constructible inside `guard`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Approval {
+    action: Action,
+    target: Option<NumberedElement>,
+    issued: Instant,
+    /// Raw input was explicitly allowed for this one action.
+    raw_input_allowed: bool,
+}
+
+impl Approval {
+    fn new(action: Action, target: Option<NumberedElement>, raw_input_allowed: bool) -> Self {
+        Self {
+            action,
+            target,
+            issued: Instant::now(),
+            raw_input_allowed,
+        }
+    }
+
+    pub fn action(&self) -> &Action {
+        &self.action
+    }
+
+    /// The resolved element target, when the action names one.
+    pub fn target(&self) -> Option<&NumberedElement> {
+        self.target.as_ref()
+    }
+
+    pub fn raw_input_allowed(&self) -> bool {
+        self.raw_input_allowed
+    }
+
+    pub fn is_expired(&self) -> bool {
+        self.issued.elapsed() > APPROVAL_TTL
+    }
+}
+
+/// An action waiting for the user's yes/no on the confirm card.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PendingConfirmation {
+    pub reason: ConfirmReason,
+    action: Action,
+    target: Option<NumberedElement>,
+}
+
+impl PendingConfirmation {
+    pub fn action(&self) -> &Action {
+        &self.action
+    }
+
+    /// The user said yes. Turns into an approval for exactly this action.
+    pub fn accept(self) -> Approval {
+        let raw = matches!(self.reason, ConfirmReason::NeedsRawInput);
+        Approval::new(self.action, self.target, raw)
+    }
+}
+
+/// What the guard decided.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Verdict {
+    Allow(Approval),
+    Confirm(PendingConfirmation),
+    /// Preview/Teach: highlight or explain the target, change nothing.
+    ShowOnly {
+        target: Option<NumberedElement>,
+    },
+    Deny(DenyReason),
+}
+
+/// Stateless policy; all state comes in through [`GuardContext`].
+#[derive(Debug, Default, Clone)]
+pub struct Guard;
+
+impl Guard {
+    pub fn new() -> Self {
+        Self
+    }
+
+    /// Judges one action. `resolve` looks up numbered element IDs in the
+    /// current snapshot.
+    pub fn check<'a>(
+        &self,
+        action: &Action,
+        ctx: &GuardContext,
+        resolve: impl Fn(u32) -> Option<&'a NumberedElement>,
+    ) -> Verdict {
+        match ctx.run_state {
+            RunState::Stopped => return Verdict::Deny(DenyReason::Stopped),
+            RunState::Paused => return Verdict::Deny(DenyReason::Paused),
+            RunState::Running => {}
+        }
+        // Talking and finishing never touch other apps.
+        if matches!(action, Action::Say { .. } | Action::Done { .. }) {
+            return Verdict::Allow(Approval::new(action.clone(), None, false));
+        }
+        let target = match action.target() {
+            Some(Target::Element { id }) => match resolve(id) {
+                Some(el) => Some(el.clone()),
+                None => return Verdict::Deny(DenyReason::UnknownElement(id)),
+            },
+            _ => None,
+        };
+        if matches!(ctx.mode, Mode::Preview | Mode::Teach) {
+            return if matches!(action, Action::Wait { .. }) {
+                Verdict::Allow(Approval::new(action.clone(), None, false))
+            } else {
+                Verdict::ShowOnly { target }
+            };
+        }
+        if ctx.steps_taken >= ctx.limits.max_steps {
+            return Verdict::Deny(DenyReason::StepLimit);
+        }
+        if ctx.task_started.elapsed() > Duration::from_secs(ctx.limits.task_timeout_secs.into()) {
+            return Verdict::Deny(DenyReason::TimeLimit);
+        }
+        if let Some(private) = &ctx.private_app {
+            let opens_other =
+                matches!(action, Action::Open { app, .. } if !app.eq_ignore_ascii_case(&private.0));
+            if ctx.target_app.as_ref() != Some(private) || opens_other {
+                return Verdict::Deny(DenyReason::OutsidePrivateWindow);
+            }
+        }
+        if ctx.target_elevated && action.is_mutating() {
+            return Verdict::Deny(DenyReason::ElevatedWindow);
+        }
+        let autopilot = ctx.mode == Mode::Autopilot && ctx.autopilot_allowed;
+        if matches!(action.target(), Some(Target::Point { .. })) && !autopilot {
+            return Verdict::Deny(DenyReason::CoordinatesNeedAutopilot);
+        }
+        if let Some(reason) = confirmation_reason(action, target.as_ref(), autopilot) {
+            return Verdict::Confirm(PendingConfirmation {
+                reason,
+                action: action.clone(),
+                target,
+            });
+        }
+        Verdict::Allow(Approval::new(action.clone(), target, autopilot))
+    }
+}
+
+/// Core confirmation rules. Sensitive-action rules are added in `rules`.
+fn confirmation_reason(
+    action: &Action,
+    target: Option<&NumberedElement>,
+    autopilot: bool,
+) -> Option<ConfirmReason> {
+    let secure_target = target.is_some_and(|t| t.states.secure || t.role == Role::SecureField);
+    if matches!(action, Action::Type { .. }) && secure_target {
+        return Some(ConfirmReason::Credentials);
+    }
+    if !autopilot && needs_raw_input(action, target) {
+        return Some(ConfirmReason::NeedsRawInput);
+    }
+    None
+}
+
+/// Whether the action can only be done with synthetic mouse/keyboard input.
+fn needs_raw_input(action: &Action, target: Option<&NumberedElement>) -> bool {
+    use crate::platform::ElementActionKind as K;
+    match action {
+        Action::Key { .. } => true,
+        Action::Click { .. } => !target.is_some_and(|t| t.actions.contains(&K::Press)),
+        Action::Type {
+            target: Some(_), ..
+        } => !target.is_some_and(|t| t.actions.contains(&K::SetValue)),
+        Action::Type { target: None, .. } => true,
+        Action::Scroll { .. } => !target.is_some_and(|t| t.actions.contains(&K::Scroll)),
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -21,7 +21,7 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - [x] Numbered element model: flattening, visibility filter, secure-field masking, compact text rendering
 - [x] Secure-field masking in frames (black out password-field regions before any model sees a frame; hold the frame when unsure)
 - [x] Juvo action types (click, type, key, scroll, open, wait, say, done) with strict validation
-- [ ] `guard/`: modes, confirm rules, deny rules, Private Window scope, limits, stop/pause state, approval tokens
+- [x] `guard/`: modes, confirm rules, deny rules, Private Window scope, limits, stop/pause state, approval tokens
 - [ ] Guard rules: hard-deny dangerous shell text, always confirm quit/close/send shortcuts and multi-line typing, fold held modifiers into later keys, risky-label floor (Send/Delete/Pay…), fail closed; "never laxer" regression tests
 - [ ] `hands/` executor: accessibility actions first, raw input fallback (Autopilot only), refuses actions without guard token
 - [ ] Target-process input tier (macOS per-process events, Windows window messages) between accessibility actions and global input; stale-target re-check before each action; skip repeated identical actions
@@ -107,3 +107,4 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - 2026-12-17 · M1 · `eyes::ElementList`: visible actionable/informative elements, menus then dialogs then reading order, 1-based per-snapshot IDs, cap with truncation note, nearest named container as context, duplicate-label removal, hit testing, compact escaped rendering; secure values never rendered.
 - 2026-12-17 · M1 · `eyes::mask_secure_fields`: paints every secure field (role or state) black with padding, mapped from desktop to frame pixels and clipped; holds the frame when the tree is missing or a secure field has no bounds.
 - 2026-12-17 · M1 · `action`: JSON-lines actions (click, type, key, scroll, open, wait, say, done) with strict parsing (unknown verbs/fields rejected, exact target/wait shapes), length/range limits, key-chord parsing to platform keys, error messages that never echo input, streaming `LineBuffer` (chunk boundaries, code fences, runaway lines).
+- 2026-12-17 · M1 · `guard`: `Approval` (only constructible in guard, carries the exact action + resolved target, 15 s TTL) and `PendingConfirmation::accept`; verdicts Allow/Confirm/ShowOnly/Deny. Rules: stop/pause first, say/done always allowed, unknown element IDs denied, Preview/Teach show only, step/time limits, Private Window scope (incl. opening other apps), elevated windows, coordinates only in allowed Autopilot, Assist asks before raw input, typing into secure fields always confirms.
