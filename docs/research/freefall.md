@@ -72,6 +72,19 @@ WebSocket.
   - A diagnostics `doctor` command and a readiness file.
   - A practice dry run in onboarding that needs no key or permissions.
 
+## Using people's AI subscriptions (studied 2026-12-18 at commit `278430a`)
+
+- **ChatGPT plan: yes.** It runs the Codex CLI the user installed and signed in to, in
+  app-server mode, and never reads its sign-in files. Codex's own tools are switched off, it
+  gets one tool that hands back actions, and the step fails if Codex uses anything else. The
+  executable must belong to the user or the system. macOS only so far; refused on Windows until
+  they can check who owns the file.
+- **Claude plan: no.** It notices a signed-in Claude Code but asks for an Anthropic API key,
+  because it reads Anthropic's terms as not allowing other apps to use a Claude plan.
+- **Gemini / Antigravity: no.** Also sends the user to an API key.
+- **Why this does not settle it for Juvo:** Freefall is MIT-licensed and free. OpenAI allows the
+  Codex route only for local or open-source apps, see "Questions for owner" in `docs/PLAN.md`.
+
 ## Windows lessons (from their Rust client): pitfalls to design for
 
 - Per-monitor DPI awareness v2, so every coordinate is a physical pixel. Re-enumerate monitors

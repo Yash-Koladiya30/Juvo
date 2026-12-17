@@ -105,7 +105,7 @@ Other crates:
 
 See "Questions for owner" in `docs/PLAN.md`:
 
-- using Claude, ChatGPT or Gemini subscriptions through their command-line tools
+- whether Juvo will be open source or commercial (decides how ChatGPT plans can be used)
 - running the bench suite on 16 GB and 32 GB machines
 - raising the macOS minimum to 14
 - the permission grants for the smoke tests
