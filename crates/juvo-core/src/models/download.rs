@@ -271,22 +271,17 @@ impl Downloader {
             }
             let resp = req.call().map_err(|e| DownloadError::Http(e.to_string()))?;
             let status = resp.status().as_u16();
-            let mut out = fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(&part)?;
-            match status {
-                206 if have > 0 => {}
+            let mut out = match status {
+                206 if have > 0 => fs::OpenOptions::new().append(true).open(&part)?,
                 200 => {
-                    // Server ignored the range: start over.
-                    if have > 0 {
-                        out.set_len(0)?;
-                        hasher = Sha256::new();
-                        have = 0;
-                    }
+                    // A new download, or the server ignored the range: start
+                    // over. (Windows cannot shorten a file opened to append.)
+                    hasher = Sha256::new();
+                    have = 0;
+                    fs::File::create(&part)?
                 }
                 s => return Err(DownloadError::Status(s)),
-            }
+            };
             let mut body = resp.into_body().into_reader();
             let mut buf = vec![0u8; CHUNK];
             loop {
