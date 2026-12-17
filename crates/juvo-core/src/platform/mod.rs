@@ -28,6 +28,9 @@ mod tree;
 pub(crate) mod tree_rules;
 #[cfg(any(target_os = "windows", test))]
 pub(crate) mod uia_map;
+#[cfg(any(target_os = "windows", test))]
+#[allow(dead_code)]
+pub(crate) mod win_keys;
 #[cfg(target_os = "windows")]
 pub mod windows;
 
