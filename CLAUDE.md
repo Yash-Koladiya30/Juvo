@@ -2,6 +2,9 @@
 
 @docs/SPEC.md
 @docs/PLAN.md
+@docs/HANDOFF.md
+
+When the owner says "continue", follow docs/HANDOFF.md (How to resume → Next step), then the work loop below.
 
 ## Competitor study rule
 

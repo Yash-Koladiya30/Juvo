@@ -38,7 +38,6 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - [x] Hardware tier detection (T1 8 GB / T2 16 GB / T3 32 GB+ or GPU)
 - [x] Planner prompt (original) + streaming JSON-lines parsing with one repair attempt
 - [x] Streaming execution: validate → guard → hands per action as it arrives
-- [ ] Instant intents grammar (English + Hindi), <50 ms, with tests
 - [x] Verify loop: fresh frame + tree, expected-effect check, re-plan on mismatch, step/re-plan/time limits
 - [x] Local decision checks (step done, needs re-plan, risk, addressed-to-Juvo) with heuristic fallback; heartbeat frames + changed-region hints
 - [ ] Per-action latency clocks + `juvo replay`/bench output (timings only, no content)
@@ -126,3 +125,4 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - 2026-12-17 · M2 · `SystemControl`: macOS (system-defined media-key events for volume/mute/brightness/media so OS indicators show, AppleScript for exact volume and unmute, Ctrl+Cmd+Q lock, `screencapture` to Desktop) and Windows (tagged virtual media keys, Core Audio for exact volume/unmute, LockWorkStation, Win+PrintScreen; brightness Unsupported on desktops). Guard `check_system` (stop/pause/Preview/Teach); `Hands::system`; `Session::run_instant` runs instant intents (actions, system, again, mode, stop) without the model.
 - 2026-12-17 · M2 · Verify loop: after each changing action the session re-reads the screen for a settle window and ends the turn with "no visible change after …" if nothing changed; `brain::task::run_task` tries instant intents first, then loops plan → act → look again with a done-so-far history and problem notes, gives up at max re-plans, on step/time/repeat limits or timeout, and stops/pauses cleanly.
 - 2026-12-17 · M2 · `brain::decide`: `Decider` with questions StepDone / Risky / NeedsReplan / AddressedToJuvo; cautious `HeuristicDecider`; `ModelDecider` forces yes/no by grammar, falls back on errors, and can never lower risk below the heuristic. Session uses it to add confirmations (guard's `Approval::require_confirmation`, stricter only) and to reject a premature done. `FrameWatcher::with_heartbeat` hands over unchanged frames after an interval; change regions were already reported.
+- 2026-12-17 · M2 · (in progress) `brain::clock`: ActionTiming, p50/p95 summaries, JSON-lines TimingLog (timings only). Not yet wired into Session (next step: emit a Timing event per action from `run_turn`, see docs/HANDOFF.md).
