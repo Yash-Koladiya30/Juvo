@@ -144,16 +144,34 @@ const RISKY_WORDS: &[&str] = &[
     "जमा करें",
 ];
 
-/// Words that mean the control backs out, which is always fine.
-const BACK_OUT_WORDS: &[&str] = &[
+/// Labels starting with one of these back out, which is always fine:
+/// "Cancel order", "Don't send". Elsewhere in a label they prove nothing:
+/// "Send and close", "Pay now (no refunds)".
+const BACK_OUT_STARTS: &[&str] = &[
     "cancel",
     "close",
     "don't",
+    "don’t",
     "do not",
-    "no",
     "keep",
     "back",
     "रद्द",
+];
+
+/// A back-out label that goes on to do something else: "Close and send".
+const JOINERS: &[&str] = &["and", "&", "+", "then", "और"];
+
+/// Quitting and closing always ask, also by button.
+const CLOSING_PHRASES: &[&str] = &[
+    "quit",
+    "close tab",
+    "close this tab",
+    "close other tabs",
+    "close window",
+    "close this window",
+    "close all",
+    "close app",
+    "close application",
 ];
 
 fn has_word(haystack: &str, word: &str) -> bool {
@@ -164,14 +182,26 @@ fn has_word(haystack: &str, word: &str) -> bool {
     })
 }
 
+fn backs_out(label: &str) -> bool {
+    // "No, don't delete": the part after "no" decides.
+    let label = label
+        .strip_prefix("no")
+        .filter(|rest| rest.starts_with([',', ' ']))
+        .map_or(label, |rest| rest.trim_start_matches([',', ' ']));
+    BACK_OUT_STARTS.iter().any(|w| {
+        label
+            .strip_prefix(w)
+            .is_some_and(|rest| !rest.starts_with(char::is_alphanumeric))
+    }) && !label.split(' ').any(|w| JOINERS.contains(&w))
+}
+
 fn risky_label(el: &NumberedElement) -> Option<String> {
     let label = normalize(&el.name);
-    if BACK_OUT_WORDS.iter().any(|w| has_word(&label, w)) {
-        return None;
-    }
-    RISKY_WORDS
-        .iter()
-        .find(|w| has_word(&label, w))
+    let found = |words: &[&'static str]| words.iter().copied().find(|w| has_word(&label, w));
+    let closes = found(CLOSING_PHRASES).or((label == "exit").then_some("exit"));
+    let risky = || found(RISKY_WORDS).filter(|_| !backs_out(&label));
+    closes
+        .or_else(risky)
         .map(|w| format!("\"{}\" ({w})", el.name.trim()))
 }
 
@@ -347,6 +377,21 @@ mod tests {
             "Sign in",
             "Move to Trash and Empty Trash",
             "भेजें",
+            // A back-out word later in the label changes nothing.
+            "Send and close",
+            "Send & Close",
+            "Pay now (no refunds)",
+            "Delete, don't ask again",
+            "Delete and keep a copy",
+            "Close and send",
+            "Discard and go back",
+            "Nothing to keep: erase",
+            // Quitting and closing by button.
+            "Quit",
+            "Quit Notes",
+            "Exit",
+            "Close tab",
+            "Close all windows",
         ] {
             let b = button(label);
             assert!(
@@ -376,6 +421,14 @@ mod tests {
             "Postpone",
             "Resend settings",
             "Keep draft",
+            "Cancel order",
+            "Don’t Delete",
+            "Do not send",
+            "No, don't delete",
+            "Close",
+            "Back to order",
+            "Exit full screen",
+            "Quite good",
         ] {
             let b = button(label);
             assert_eq!(
