@@ -20,18 +20,26 @@ Last updated: 2026-12-17.
    ```
 3. Continue the **next step** below, then take the first unchecked task in `docs/PLAN.md`.
 
+### Working from an exFAT drive
+
+The repo works from an external exFAT drive, but macOS leaves `._*` metadata files there and
+exFAT has no symlinks. Git, ESLint and Vitest ignore those files. Two things need care:
+
+- Build output must live on an APFS volume, or Tauri's build script trips over `._*` files.
+  The second machine uses a disk image next to the repo. After a restart, mount it with
+  `hdiutil attach -nobrowse ../juvo-build.sparseimage`. A local, untracked
+  `.cargo/config.toml` points `build.target-dir` at `/Volumes/JuvoBuild/target`. The image
+  only holds build output and can be deleted at any time.
+- If a build says `capabilities/._default.json` is not valid UTF-8, run
+  `find src-tauri -name '._*' -delete`.
+
 ## Rules that are easy to miss
 
 - Commits carry **no** AI/Claude attribution lines (owner's standing rule).
 - Git author for this repo: `Yash Koladiya <yash.koladiya@spaceo.in>` (set with
   `git config user.name/user.email` on each new machine).
-- `.github/workflows/ci.yml` is committed **locally only**. The GitHub token on the first
-  machine lacked the `workflow` scope, so pushes are done as
-  `git push origin HEAD~1:main` with the CI commit kept as the last local commit. If your
-  token has the `workflow` scope, just `git push origin main` and the CI commit goes up too.
-  On a fresh clone the CI file is not present: copy `docs/ci/ci.yml` to
-  `.github/workflows/ci.yml`, commit it as the last commit, and keep pushing with
-  `git push origin HEAD~1:main` until the token has the `workflow` scope.
+- `.github/workflows/ci.yml` needs a GitHub token with the `workflow` scope to push. The
+  second development machine has it. The workflow source is also kept in `docs/ci/ci.yml`.
 - Freefall study notes are in `docs/research/freefall.md`. Don't re-read their code unless
   needed, and never copy code, prompts, UI or formats.
 - Keep the dev build small (`[profile.dev]` uses line-tables debug info). If the disk fills,
@@ -39,23 +47,20 @@ Last updated: 2026-12-17.
 
 ## Progress
 
-- M0 Foundation: done except **CI** (blocked on the token's `workflow` scope).
+- M0 Foundation: done except **CI** (workflow committed; needs a push and a green run).
 - M1 Eyes & Hands: done.
-- M2 Brain: done except the two tasks below.
+- M2 Brain: done except measuring the **bench suite** on T2 and T3 hardware.
 - M3–M6: not started.
-- 31 unchecked tasks remain in `docs/PLAN.md` (including CI).
+- 30 unchecked tasks remain in `docs/PLAN.md` (including CI and the bench suite).
 
-## Next step (was in progress)
+## Next step
 
-**Per-action latency clocks.** `crates/juvo-core/src/brain/clock.rs` exists and is tested
-(ActionTiming, summaries, TimingLog). Still to do: in `brain/session.rs` `run_turn`, measure
-observe (snapshot at turn start), line (plan start → action line complete), guard, execute
-and effect (settle) times per action. Emit `SessionEvent::Timing(ActionTiming)` and assert it
-in the session tests. Then tick the task.
+**M3 Voice, push-to-talk.** Start with the hotkey (default Ctrl+Space, tap opens the bar, hold
+talks), then speech-to-text. Add speech models to `crates/juvo-core/models.json` with the role
+`speech_to_text`, and measure them in `bench/` like the planner models.
 
-After that: the **bench suite** (`bench/`). It needs real models downloaded (GGUF plus
-`mmproj` for vision) and several GB of disk. Pick per-tier defaults by measured success rate
-and first-action latency, and write them into the model manifest.
+When planner, prompt or loop code changes, run `juvo-bench run qwen3.5-4b-q4` before and after
+(see `bench/README.md`). Known weak spot: scrolling a list to find something.
 
 ## Architecture map (Rust: `crates/juvo-core/src`)
 
@@ -74,7 +79,8 @@ and first-action latency, and write them into the model manifest.
 
 Other crates:
 
-- `crates/juvo-llm`: llama.cpp `LocalModel`.
+- `crates/juvo-llm`: llama.cpp `LocalModel`, chat templates, kept instruction prefixes.
+- `bench`: `juvo-bench`, the task suite, results and per-tier model choice.
 - `src-tauri`: the app shell; `--fixture` opens the test page.
 - TypeScript UI in `src/`; `fixture.html` is the test page.
 
@@ -89,6 +95,6 @@ Other crates:
 
 See "Questions for owner" in `docs/PLAN.md`:
 
-- the CI token scope
+- running the bench suite on 16 GB and 32 GB machines
 - raising the macOS minimum to 14
 - the permission grants for the smoke tests
