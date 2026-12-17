@@ -2,7 +2,7 @@
 //!
 //! Every OS call Juvo makes goes through the traits in this module. Code above
 //! `platform` never talks to the OS directly. Each OS gets an implementation
-//! (`macos`, `windows`; added in M1) and tests use `FakePlatform`.
+//! (`macos`, `windows`; added in M1) and tests use `fake::FakePlatform` (feature `fake`).
 //!
 //! Coordinates are logical points on the virtual desktop, origin at the top-left
 //! of the primary display, y growing downwards.
@@ -10,6 +10,8 @@
 mod apps;
 mod capture;
 mod error;
+#[cfg(any(test, feature = "fake"))]
+pub mod fake;
 mod geometry;
 mod input;
 mod overlay;

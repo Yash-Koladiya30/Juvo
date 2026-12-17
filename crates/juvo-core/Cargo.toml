@@ -6,6 +6,10 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+# In-memory FakePlatform test double. Never enable in release builds.
+fake = []
+
 [dependencies]
 serde.workspace = true
 thiserror.workspace = true
