@@ -350,7 +350,7 @@ fn renamed_or_disabled_targets_are_refused() {
         },
     );
     p.set_screen("disabled");
-    assert_eq!(hands.execute(&approval), Err(HandsError::StaleTarget));
+    assert_eq!(hands.execute(&approval), Err(HandsError::Disabled));
 }
 
 #[test]

@@ -4,7 +4,9 @@
 //! IDs are valid for one snapshot only. Secure field values never appear:
 //! the platform layer already strips them, and rendering checks again.
 
-use crate::platform::{ElementActionKind, ElementHandle, ElementStates, Point, Rect, Role, UiNode};
+use crate::platform::{
+    ElementAction, ElementActionKind, ElementHandle, ElementStates, Point, Rect, Role, UiNode,
+};
 
 const MAX_NAME_CHARS: usize = 80;
 const MAX_VALUE_CHARS: usize = 120;
@@ -26,6 +28,30 @@ pub struct NumberedElement {
     /// Name of the nearest named container (dialog, list, toolbar…), to tell
     /// identical controls apart.
     pub context: Option<String>,
+}
+
+impl NumberedElement {
+    /// The accessibility action that does what a click would, if there is
+    /// one: press it, pick it, open it, or put the cursor in it.
+    pub fn click_action(&self) -> Option<ElementAction> {
+        use ElementActionKind as K;
+        let can = |k| self.actions.contains(&k);
+        let takes_text = matches!(
+            self.role,
+            Role::TextField | Role::TextArea | Role::SecureField
+        );
+        if can(K::Press) {
+            Some(ElementAction::Press)
+        } else if can(K::Select) {
+            Some(ElementAction::Select)
+        } else if self.role == Role::ComboBox && can(K::Expand) {
+            Some(ElementAction::Expand)
+        } else if takes_text && can(K::Focus) {
+            Some(ElementAction::Focus)
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -283,6 +309,9 @@ fn render_line(e: &NumberedElement) -> String {
         Some(false) => flags.push("collapsed"),
         None => {}
     }
+    if is_container(&e.role) && e.actions.contains(&ElementActionKind::Scroll) {
+        flags.push("scrollable");
+    }
     if !flags.is_empty() {
         line.push_str(&format!(" ({})", flags.join(", ")));
     }
@@ -298,6 +327,44 @@ mod tests {
     use super::*;
     use crate::platform::fake::{el, UiNodeExt};
     use ElementActionKind::*;
+
+    #[test]
+    fn clicking_prefers_what_the_element_offers() {
+        let action = |role: Role, can: &[ElementActionKind]| {
+            let tree =
+                el(1, Role::Window, "w").child(el(2, role, "x").at(0.0, 0.0, 10.0, 10.0).can(can));
+            ElementList::from_tree(&tree, &ListOptions::default()).elements[0].click_action()
+        };
+        assert_eq!(
+            action(Role::Button, &[Focus, Press]),
+            Some(ElementAction::Press)
+        );
+        assert_eq!(
+            action(Role::ListItem, &[Select]),
+            Some(ElementAction::Select)
+        );
+        assert_eq!(
+            action(Role::TextField, &[SetValue, Focus]),
+            Some(ElementAction::Focus)
+        );
+        assert_eq!(
+            action(Role::ComboBox, &[Expand]),
+            Some(ElementAction::Expand)
+        );
+        // Focusing a button is not clicking it.
+        assert_eq!(action(Role::Button, &[Focus]), None);
+    }
+
+    #[test]
+    fn scrollable_containers_say_so() {
+        let tree = el(1, Role::Window, "w").child(
+            el(2, Role::List, "Songs")
+                .at(0.0, 0.0, 10.0, 10.0)
+                .can(&[Scroll]),
+        );
+        let list = ElementList::from_tree(&tree, &ListOptions::default());
+        assert_eq!(list.render(), "[1] list \"Songs\" (scrollable)\n");
+    }
 
     fn compose() -> UiNode {
         el(1, Role::Window, "Compose")

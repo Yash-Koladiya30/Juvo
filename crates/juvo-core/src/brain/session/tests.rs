@@ -123,10 +123,7 @@ fn accepted_confirmation_proceeds() {
         &mut |_| {},
     );
     assert_eq!(p.current_screen().as_deref(), Some("fixture-delete-dialog"));
-    assert!(
-        matches!(r, TurnResult::NeedsReplan(_)),
-        "no done yet: look again"
-    );
+    assert_eq!(r, TurnResult::LookAgain, "no done yet");
 }
 
 #[test]
@@ -180,7 +177,7 @@ fn wait_for_element_appears_or_times_out() {
     let r = s.run_turn(PlanInput::new("x", ""), &mut ctx(Mode::Assist), &mut |_| {});
     assert_eq!(
         r,
-        TurnResult::NeedsReplan("\"Never\" did not appear".into())
+        TurnResult::NeedsReplan("\"Never\" did not appear; go by what is on screen now".into())
     );
 }
 
@@ -427,4 +424,92 @@ fn instant_intents_are_timed_without_reading_the_screen() {
     assert!(ts.iter().all(|t| t.kind == "instant" && t.line_ms == 0.0));
     // SPEC §9: under 50 ms from transcript to dispatch.
     assert!(ts.iter().all(|t| t.to_action_ms() < 50.0), "{ts:?}");
+}
+
+fn turn(p: &FakePlatform, mode: Mode, script: String) -> (TurnResult, Vec<SessionEvent>) {
+    let m = ScriptedModel::new([script]);
+    let c = Answer(true, RefCell::new(0));
+    let s = session(p, &m, &c, None, switch());
+    let mut evs = Vec::new();
+    let r = s.run_turn(PlanInput::new("x", ""), &mut ctx(mode), &mut |e| {
+        evs.push(e)
+    });
+    (r, evs)
+}
+
+fn click(id: u32) -> String {
+    format!("{{\"act\":\"click\",\"target\":{{\"id\":{id}}}}}\n")
+}
+
+const DONE: &str = "{\"act\":\"done\",\"summary\":\"ok\"}\n";
+
+#[test]
+fn done_is_not_trusted_on_a_screen_the_planner_has_not_seen() {
+    // "Delete account" opens a dialog, so "done" was said blind.
+    let p = fixture::platform();
+    let del = id(&p, "Delete account");
+    let (r, evs) = turn(&p, Mode::Assist, click(del) + DONE);
+    assert_eq!(r, TurnResult::Unconfirmed("ok".into()));
+    assert!(!evs.iter().any(|e| matches!(e, SessionEvent::Finished(_))));
+    // "Save" only changes a status text: same place, so done counts.
+    let p = fixture::platform();
+    let save = id(&p, "Save");
+    let (r, _) = turn(&p, Mode::Assist, click(save) + DONE);
+    assert_eq!(r, TurnResult::Done("ok".into()));
+}
+
+#[test]
+fn planning_past_a_new_screen_looks_again_instead_of_failing() {
+    let p = fixture::platform();
+    let del = id(&p, "Delete account");
+    let (r, evs) = turn(&p, Mode::Assist, click(del) + &click(99));
+    assert_eq!(r, TurnResult::LookAgain);
+    assert!(!evs.iter().any(|e| matches!(e, SessionEvent::Denied { .. })));
+    // As a first step, an unknown number is a planning mistake.
+    let (r, _) = turn(&fixture::platform(), Mode::Assist, click(99));
+    assert_eq!(
+        r,
+        TurnResult::NeedsReplan("there is no element 99 on screen".into())
+    );
+}
+
+#[test]
+fn completed_steps_are_described_without_typed_text() {
+    let p = fixture::platform();
+    let (name, save) = (id(&p, "Name"), id(&p, "Save"));
+    let (_, evs) = turn(
+        &p,
+        Mode::Assist,
+        format!("{{\"act\":\"type\",\"target\":{{\"id\":{name}}},\"text\":\"Priya\"}}\n")
+            + &click(save)
+            + DONE,
+    );
+    let steps: Vec<_> = evs
+        .iter()
+        .filter_map(|e| match e {
+            SessionEvent::Completed(s) => Some(s.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        steps,
+        [
+            "Typed the text into textfield \"Name\" in \"Profile\"",
+            "Clicked button \"Save\" in \"Profile\""
+        ]
+    );
+}
+
+#[test]
+fn a_turn_that_only_talks_or_only_shows_ends_the_task() {
+    let p = fixture::platform();
+    let say = "{\"act\":\"say\",\"text\":\"Which account?\"}\n";
+    let (r, _) = turn(&p, Mode::Assist, say.into());
+    assert_eq!(r, TurnResult::Done("Which account?".into()));
+    let save = id(&p, "Save");
+    let (r, _) = turn(&p, Mode::Preview, click(save));
+    assert_eq!(r, TurnResult::Done("showed the steps".into()));
+    // Talking after acting still leaves a screen to check.
+    let (r, _) = turn(&p, Mode::Assist, click(save) + say);
+    assert_eq!(r, TurnResult::LookAgain);
 }

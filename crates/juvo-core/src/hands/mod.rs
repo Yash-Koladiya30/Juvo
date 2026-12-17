@@ -63,6 +63,8 @@ pub enum HandsError {
     Stopped,
     #[error("the target changed since the screen was read; look again")]
     StaleTarget,
+    #[error("that element is disabled; something else has to be done first")]
+    Disabled,
     #[error(transparent)]
     Platform(#[from] PlatformError),
 }
@@ -169,8 +171,9 @@ impl<'p> Hands<'p> {
                 Ok(Outcome::Acted(Via::AppControl))
             }
             Action::Click { target: t, .. } => self.halo_then(target, || match (t, target) {
-                (_, Some(el)) if el.actions.contains(&K::Press) => {
-                    self.platform.perform(el.handle, &ElementAction::Press)?;
+                (_, Some(el)) if el.click_action().is_some() => {
+                    let action = el.click_action().unwrap_or(ElementAction::Press);
+                    self.platform.perform(el.handle, &action)?;
                     Ok(Via::Accessibility)
                 }
                 (Target::Element { .. }, Some(el)) if !raw && pid.is_some() => {
@@ -299,15 +302,18 @@ impl<'p> Hands<'p> {
     }
 
     /// Re-reads the target just before acting. Refuses if it is gone, was
-    /// renamed or became disabled; follows it if it only moved.
+    /// renamed or is disabled; follows it if it only moved.
     fn refresh(&self, el: &NumberedElement) -> Result<NumberedElement, HandsError> {
         let now = match self.platform.describe(el.handle) {
             Ok(s) => s,
             Err(PlatformError::ElementGone) => return Err(HandsError::StaleTarget),
             Err(e) => return Err(e.into()),
         };
-        if now.name.trim() != el.name.trim() || !now.enabled {
+        if now.name.trim() != el.name.trim() {
             return Err(HandsError::StaleTarget);
+        }
+        if !now.enabled {
+            return Err(HandsError::Disabled);
         }
         let mut el = el.clone();
         if let Some(b) = now.bounds.filter(|b| !b.is_empty()) {

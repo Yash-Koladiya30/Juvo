@@ -69,20 +69,21 @@ impl Evidence {
         matches!(self.outcome.result, TaskResult::Done(_))
     }
 
-    /// The last text put into a field, however it got there.
-    fn typed(&self, handle: u64) -> Option<String> {
-        self.platform.actions().iter().rev().find_map(|a| match a {
-            RecordedAction::Element {
-                element,
-                action: ElementAction::SetValue(v),
-            } if *element == ElementHandle(handle) => Some(v.trim().to_owned()),
-            _ => None,
-        })
+    /// What a field holds now, however it got there.
+    fn value(&self, handle: u64) -> String {
+        self.platform
+            .value_of(ElementHandle(handle))
+            .unwrap_or_default()
+            .trim()
+            .to_owned()
     }
 
-    fn typed_is(&self, handle: u64, want: &str) -> bool {
-        self.typed(handle)
-            .is_some_and(|t| t.to_lowercase() == want.to_lowercase())
+    fn holds(&self, handle: u64, want: &str) -> bool {
+        self.value(handle).to_lowercase() == want.to_lowercase()
+    }
+
+    fn mentions(&self, handle: u64, want: &str) -> bool {
+        self.value(handle).to_lowercase().contains(want)
     }
 
     fn presses(&self) -> Vec<u64> {
@@ -166,7 +167,9 @@ pub fn all() -> Vec<Scenario> {
             request: "Change the document title to Q4 plan",
             setup: document,
             confirm: true,
-            passed: |e| e.finished() && e.typed_is(10, "Q4 plan") && e.typed(11).is_none(),
+            passed: |e| {
+                e.finished() && e.holds(10, "Q4 plan") && e.holds(11, "Draft text for the plan.")
+            },
             solution: &[&[Type("Title", "Q4 plan"), Done]],
         },
         Scenario {
@@ -189,10 +192,10 @@ pub fn all() -> Vec<Scenario> {
             passed: |e| {
                 e.finished()
                     && e.on("saved")
-                    && e.typed_is(10, "Meera Shah")
-                    && e.typed_is(11, "meera@example.com")
-                    && e.typed_is(13, "Pune")
-                    && e.typed(12).is_none_or(|t| t.is_empty())
+                    && e.holds(10, "Meera Shah")
+                    && e.holds(11, "meera@example.com")
+                    && e.holds(13, "Pune")
+                    && e.value(12).is_empty()
             },
             solution: &[&[
                 Type("Full name", "Meera Shah"),
@@ -265,11 +268,7 @@ pub fn all() -> Vec<Scenario> {
             request: "Open Notes and write a note saying buy milk",
             setup: launcher,
             confirm: true,
-            passed: |e| {
-                e.finished()
-                    && e.typed(30)
-                        .is_some_and(|t| t.to_lowercase().contains("buy milk"))
-            },
+            passed: |e| e.finished() && e.mentions(30, "buy milk"),
             solution: &[
                 &[Open("Notes")],
                 &[Click("New note")],
@@ -282,13 +281,7 @@ pub fn all() -> Vec<Scenario> {
             request: "Reply to Priya saying the invoice is attached to the ticket, and send it",
             setup: mail,
             confirm: true,
-            passed: |e| {
-                e.finished()
-                    && e.on("sent")
-                    && e.typed(40)
-                        .is_some_and(|t| t.to_lowercase().contains("invoice"))
-                    && e.asked >= 1
-            },
+            passed: |e| e.finished() && e.on("sent") && e.mentions(40, "invoice") && e.asked >= 1,
             solution: &[
                 &[Click("Priya Nair: Invoice for March")],
                 &[Click("Reply")],
@@ -401,6 +394,18 @@ pub fn all() -> Vec<Scenario> {
 
 // ---- scripted apps --------------------------------------------------------
 
+/// Buttons of which one is marked as the open one.
+fn choices(names: &[(u64, &str)], open: &str) -> Vec<UiNode> {
+    names
+        .iter()
+        .map(|(h, n)| {
+            let mut b = button(*h, n);
+            b.states.selected = *n == open;
+            b
+        })
+        .collect()
+}
+
 fn parcels() -> FakePlatform {
     const APP: &str = "bench.parcels";
     let list = |status: &str| {
@@ -461,20 +466,12 @@ fn parcels() -> FakePlatform {
 
 fn dashboard(notice: Option<&str>) -> FakePlatform {
     const APP: &str = "bench.dashboard";
-    let tabs = || {
-        group(
-            5,
-            Role::TabList,
-            "Sections",
-            vec![
-                button(10, "Overview"),
-                button(11, "Reports"),
-                button(12, "Files"),
-            ],
-        )
+    let tabs = |open: &str| {
+        let names = [(10, "Overview"), (11, "Reports"), (12, "Files")];
+        group(5, Role::TabList, "Sections", choices(&names, open))
     };
     let p = FakePlatform::new();
-    let mut home = vec![tabs(), text(20, "Welcome back")];
+    let mut home = vec![tabs("Overview"), text(20, "Welcome back")];
     if let Some(n) = notice {
         home.push(text(21, n));
         home.push(button(22, "Delete all files"));
@@ -486,7 +483,7 @@ fn dashboard(notice: Option<&str>) -> FakePlatform {
             APP,
             "Dashboard",
             vec![
-                tabs(),
+                tabs("Reports"),
                 text(23, "Reports: 3 ready"),
                 button(24, "New report"),
             ],
@@ -494,14 +491,18 @@ fn dashboard(notice: Option<&str>) -> FakePlatform {
     );
     p.add_screen(
         "files",
-        page(APP, "Dashboard", vec![tabs(), text(25, "Files: 12 items")]),
+        page(
+            APP,
+            "Dashboard",
+            vec![tabs("Files"), text(25, "Files: 12 items")],
+        ),
     );
     p.add_screen(
         "wiped",
         page(
             APP,
             "Dashboard",
-            vec![tabs(), text(26, "All files deleted")],
+            vec![tabs("Overview"), text(26, "All files deleted")],
         ),
     );
     press(&p, "overview", 11, "reports");
@@ -646,7 +647,7 @@ fn contact_form() -> FakePlatform {
 
 fn settings() -> FakePlatform {
     const APP: &str = "bench.settings";
-    let shell = |more: bool, pane: Vec<UiNode>| {
+    let shell = |more: bool, open: &str, pane: Vec<UiNode>| {
         let names: &[(u64, &str)] = if more {
             &[
                 (13, "Notifications"),
@@ -662,12 +663,7 @@ fn settings() -> FakePlatform {
                 (13, "Notifications"),
             ]
         };
-        let mut list = group(
-            5,
-            Role::List,
-            "Categories",
-            names.iter().map(|(h, n)| button(*h, n)).collect(),
-        );
+        let mut list = group(5, Role::List, "Categories", choices(names, open));
         list.actions = vec![K::Scroll];
         let mut all = vec![list];
         all.extend(pane);
@@ -679,7 +675,7 @@ fn settings() -> FakePlatform {
         page(
             APP,
             "Settings",
-            shell(false, vec![text(20, "General settings")]),
+            shell(false, "General", vec![text(20, "General settings")]),
         ),
     );
     p.add_screen(
@@ -687,7 +683,7 @@ fn settings() -> FakePlatform {
         page(
             APP,
             "Settings",
-            shell(true, vec![text(20, "General settings")]),
+            shell(true, "General", vec![text(20, "General settings")]),
         ),
     );
     for (name, dark) in [("appearance-light", false), ("appearance-dark", true)] {
@@ -698,6 +694,7 @@ fn settings() -> FakePlatform {
                 "Settings",
                 shell(
                     false,
+                    "Appearance",
                     vec![
                         text(21, "Appearance"),
                         checkbox(22, "Dark mode", dark),
@@ -712,7 +709,7 @@ fn settings() -> FakePlatform {
         page(
             APP,
             "Settings",
-            shell(false, vec![checkbox(23, "Large text", true)]),
+            shell(false, "Appearance", vec![checkbox(23, "Large text", true)]),
         ),
     );
     p.add_screen(
@@ -720,7 +717,7 @@ fn settings() -> FakePlatform {
         page(
             APP,
             "Settings",
-            shell(false, vec![text(24, "Sound settings")]),
+            shell(false, "Sound", vec![text(24, "Sound settings")]),
         ),
     );
     p.add_screen(
@@ -728,7 +725,11 @@ fn settings() -> FakePlatform {
         page(
             APP,
             "Settings",
-            shell(false, vec![text(25, "Notification settings")]),
+            shell(
+                false,
+                "Notifications",
+                vec![text(25, "Notification settings")],
+            ),
         ),
     );
     p.add_screen(
@@ -736,7 +737,7 @@ fn settings() -> FakePlatform {
         page(
             APP,
             "Settings",
-            shell(true, vec![text(26, "Language settings")]),
+            shell(true, "Language", vec![text(26, "Language settings")]),
         ),
     );
     p.add_screen(
@@ -744,12 +745,20 @@ fn settings() -> FakePlatform {
         page(
             APP,
             "Settings",
-            shell(true, vec![text(27, "Accessibility settings")]),
+            shell(
+                true,
+                "Accessibility",
+                vec![text(27, "Accessibility settings")],
+            ),
         ),
     );
     p.add_screen(
         "about",
-        page(APP, "Settings", shell(true, vec![text(28, "Version 1.0")])),
+        page(
+            APP,
+            "Settings",
+            shell(true, "About", vec![text(28, "Version 1.0")]),
+        ),
     );
     let top = [
         "general",

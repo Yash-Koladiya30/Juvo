@@ -49,6 +49,10 @@ pub struct GuardContext {
     pub limits: Safety,
     /// Actions already carried out in this task, oldest first.
     pub recent: Vec<Action>,
+    /// How many of `recent` happened before the current screen appeared.
+    /// Element numbers restart on every screen, so only later actions can be
+    /// repeats of the same step. The step limit still bounds every task.
+    pub before_this_screen: usize,
 }
 
 impl GuardContext {
@@ -65,6 +69,7 @@ impl GuardContext {
             task_started: Instant::now(),
             limits,
             recent: Vec::new(),
+            before_this_screen: 0,
         }
     }
 }
@@ -86,6 +91,31 @@ pub enum DenyReason {
     Repeated,
     /// Rejected by a safety rule (named for the user).
     Rule(String),
+}
+
+impl std::fmt::Display for DenyReason {
+    /// Plain words for the Juvo Bar and for the planner's next attempt.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            DenyReason::Stopped => write!(f, "Juvo was stopped"),
+            DenyReason::Paused => write!(f, "Juvo is paused"),
+            DenyReason::ModeForbids(m) => write!(f, "{m:?} mode only shows steps"),
+            DenyReason::CoordinatesNeedAutopilot => {
+                write!(f, "clicking a bare screen position needs Autopilot")
+            }
+            DenyReason::OutsidePrivateWindow => {
+                write!(f, "that is outside the Private Window app")
+            }
+            DenyReason::ElevatedWindow => write!(f, "that window runs as administrator"),
+            DenyReason::UnknownElement(id) => write!(f, "there is no element {id} on screen"),
+            DenyReason::StepLimit => write!(f, "the step limit was reached"),
+            DenyReason::TimeLimit => write!(f, "the time limit was reached"),
+            DenyReason::Repeated => {
+                write!(f, "that step was already done twice, try a different one")
+            }
+            DenyReason::Rule(why) => write!(f, "{why} is not allowed"),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -267,11 +297,10 @@ impl Guard {
         if let Some(rules::RuleVerdict::Deny(why)) = &rule {
             return Verdict::Deny(DenyReason::Rule(why.clone()));
         }
+        let here = ctx.recent.get(ctx.before_this_screen..).unwrap_or(&[]);
         if action.is_mutating()
-            && ctx.recent.len() >= 2
-            && ctx.recent[ctx.recent.len() - 2..]
-                .iter()
-                .all(|a| a == action)
+            && here.len() >= 2
+            && here[here.len() - 2..].iter().all(|a| a == action)
         {
             return Verdict::Deny(DenyReason::Repeated);
         }
@@ -338,7 +367,7 @@ fn needs_raw_input(action: &Action, target: Option<&NumberedElement>) -> bool {
     use crate::platform::ElementActionKind as K;
     match action {
         Action::Key { .. } => true,
-        Action::Click { .. } => !target.is_some_and(|t| t.actions.contains(&K::Press)),
+        Action::Click { .. } => target.and_then(NumberedElement::click_action).is_none(),
         Action::Type {
             target: Some(_), ..
         } => !target.is_some_and(|t| t.actions.contains(&K::SetValue)),

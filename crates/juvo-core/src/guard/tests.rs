@@ -252,6 +252,14 @@ fn third_identical_change_is_denied() {
     assert!(matches!(check(CLICK_1, &c), Verdict::Allow(_)));
     c.recent = vec![click.clone(), click.clone()];
     assert_eq!(check(CLICK_1, &c), Verdict::Deny(DenyReason::Repeated));
+    // On a new screen number 1 is another element, so counting starts over.
+    c.before_this_screen = 1;
+    assert!(matches!(check(CLICK_1, &c), Verdict::Allow(_)));
+    c.recent.push(click.clone());
+    assert_eq!(check(CLICK_1, &c), Verdict::Deny(DenyReason::Repeated));
+    c.before_this_screen = 99;
+    assert!(matches!(check(CLICK_1, &c), Verdict::Allow(_)));
+    c.before_this_screen = 0;
     // Scrolling repeatedly is normal.
     let scroll = r#"{"act":"scroll","target":{"id":5},"direction":"down"}"#;
     let s = crate::action::parse_action_line(scroll).unwrap();

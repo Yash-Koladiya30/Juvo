@@ -53,6 +53,7 @@ pub struct GenStats {
     pub prompt_tokens: u32,
     pub output_tokens: u32,
     pub time_to_first_token: Option<Duration>,
+    /// The model's own time, without time spent in the caller's callback.
     pub total: Duration,
 }
 

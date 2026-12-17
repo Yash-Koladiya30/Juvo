@@ -13,10 +13,10 @@ use super::model::Model;
 use super::planner::{plan, PlanEvent, PlanInput};
 use crate::action::{Action, Target};
 use crate::audit::{AuditEntry, AuditLog, AuditResult};
-use crate::eyes::{ElementList, ListOptions};
-use crate::guard::{Guard, GuardContext, PendingConfirmation, RunState, Verdict};
+use crate::eyes::{ElementList, ListOptions, NumberedElement};
+use crate::guard::{DenyReason, Guard, GuardContext, PendingConfirmation, RunState, Verdict};
 use crate::hands::{Hands, HandsError, Outcome, Via};
-use crate::platform::{Platform, PlatformError, TreeScope};
+use crate::platform::{Platform, PlatformError, Role, TreeScope};
 use crate::stop::StopSwitch;
 
 /// Asks the user to approve a sensitive action (the confirm card).
@@ -47,14 +47,23 @@ pub enum SessionEvent {
     ModeChanged(crate::mode::Mode),
     /// How long the action just carried out took (timings only).
     Timing(ActionTiming),
+    /// A step was carried out, in words: `Clicked button "Save"`.
+    Completed(String),
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TurnResult {
     /// The planner said done.
     Done(String),
-    /// The turn ended without done; look again and re-plan.
+    /// The planned steps were carried out; read the new screen and go on.
+    LookAgain,
+    /// The planner said done before seeing the screen its steps led to. Read
+    /// it and let the planner confirm. Holds the summary it gave.
+    Unconfirmed(String),
+    /// Something did not work; look again and plan differently.
     NeedsReplan(String),
+    /// The step or time limit was reached; the task cannot go on.
+    LimitReached(String),
     Paused,
     Stopped,
 }
@@ -82,6 +91,53 @@ fn verb(a: &Action) -> &'static str {
         Action::Open { .. } => "opening the app",
         _ => "that step",
     }
+}
+
+/// What was done, for the planner's history and the Juvo Bar. Leaves out
+/// typed text: the field's new value is on screen when it may be shown.
+fn describe(a: &Action, target: Option<&NumberedElement>) -> String {
+    let on = |preposition: &str| match target {
+        Some(t) => {
+            let place = t
+                .context
+                .as_ref()
+                .map_or(String::new(), |c| format!(" in \"{c}\""));
+            format!(
+                "{preposition}{} \"{}\"{place}",
+                t.role.label(),
+                t.name.trim()
+            )
+        }
+        None => String::new(),
+    };
+    match a {
+        Action::Click { .. } if target.is_some() => format!("Clicked {}", on("")),
+        Action::Click { .. } => "Clicked a position on screen".into(),
+        Action::Type { .. } => format!("Typed the text{}", on(" into ")),
+        Action::Key { keys, .. } if keys.len() > 1 => format!("Pressed {}", keys.join("+")),
+        Action::Key { .. } => "Pressed a key".into(),
+        Action::Scroll { direction, .. } => {
+            format!(
+                "Scrolled {}{}",
+                format!("{direction:?}").to_lowercase(),
+                on(" in ")
+            )
+        }
+        Action::Open { app, .. } => format!("Opened {app}"),
+        Action::Wait { .. } => "Waited".into(),
+        Action::Say { text } => format!("Told the user: {text}"),
+        Action::Done { .. } => "Finished".into(),
+    }
+}
+
+/// What can be operated on a screen. When this changes the user is looking
+/// at something new; a changed label or value is the same place.
+fn controls(list: &ElementList) -> Vec<(&Role, &str)> {
+    list.elements
+        .iter()
+        .filter(|e| !e.actions.is_empty())
+        .map(|e| (&e.role, e.name.as_str()))
+        .collect()
 }
 
 fn via_name(v: Via) -> &'static str {
@@ -128,16 +184,17 @@ impl Session<'_> {
         let _ = log.record(&entry);
     }
 
-    /// Whether the screen's element list differs from `before` within the
-    /// settle time.
-    fn changed_since(&self, before: &str) -> bool {
+    /// The new element list, once it differs from `before` within the settle
+    /// time.
+    fn change_since(&self, before: &ElementList) -> Option<ElementList> {
+        let before = before.render();
         let end = Instant::now() + self.settle;
         loop {
-            if self.snapshot().is_ok_and(|l| l.render() != before) {
-                return true;
+            if let Some(now) = self.snapshot().ok().filter(|l| l.render() != before) {
+                return Some(now);
             }
             if Instant::now() >= end {
-                return false;
+                return None;
             }
             std::thread::sleep(Duration::from_millis(50));
         }
@@ -209,9 +266,9 @@ impl Session<'_> {
                     }
                     Err(reason) => {
                         events(SessionEvent::Denied {
-                            reason: format!("{reason:?}"),
+                            reason: reason.to_string(),
                         });
-                        TurnResult::NeedsReplan(format!("not allowed: {reason:?}"))
+                        TurnResult::NeedsReplan(reason.to_string())
                     }
                 });
             }
@@ -249,7 +306,7 @@ impl Session<'_> {
                 Verdict::ShowOnly { .. } => continue,
                 Verdict::Deny(reason) => {
                     events(SessionEvent::Denied {
-                        reason: format!("{reason:?}"),
+                        reason: reason.to_string(),
                     });
                     self.record(
                         &action,
@@ -257,10 +314,10 @@ impl Session<'_> {
                         ctx,
                         None,
                         AuditResult::Denied {
-                            reason: format!("{reason:?}"),
+                            reason: reason.to_string(),
                         },
                     );
-                    return Some(TurnResult::NeedsReplan(format!("not allowed: {reason:?}")));
+                    return Some(TurnResult::NeedsReplan(reason.to_string()));
                 }
             };
             let execute_start = Instant::now();
@@ -329,14 +386,21 @@ impl Session<'_> {
         let hands = Hands::new(self.platform, self.stop.token()).with_halo(self.halo);
         let countdown = Duration::from_secs(ctx.limits.confirm_countdown_secs.into());
         let mut step = 0;
+        // An earlier action of this turn led to a different screen, so the
+        // planner has not seen what is there now.
+        let mut moved_on = false;
+        // Set while the turn has only talked or only shown steps; such a turn
+        // has nothing new to look at, so it ends the task.
+        let mut closing: Option<String> = None;
 
         // Judges and carries out one action; `Break` ends the turn.
         let mut act = |action: Action, line_ms: f64| -> ControlFlow<TurnResult> {
             ctx.run_state = self.stop.run_state();
-            let target_name = match action.target() {
-                Some(Target::Element { id }) => list.get(id).map(|e| e.name.clone()),
+            let target = match action.target() {
+                Some(Target::Element { id }) => list.get(id),
                 _ => None,
             };
+            let target_name = target.map(|e| e.name.clone());
             events(SessionEvent::Step {
                 why: action.why().map(str::to_owned),
                 target: target_name.clone(),
@@ -372,6 +436,7 @@ impl Session<'_> {
                         });
                     }
                     self.record(&action, &list, ctx, None, AuditResult::Done);
+                    closing = Some("showed the steps".into());
                     return ControlFlow::Continue(());
                 }
                 Verdict::Confirm(pending) => {
@@ -391,8 +456,12 @@ impl Session<'_> {
                         ));
                     }
                 }
-                Verdict::Deny(reason) => {
-                    let reason = format!("{reason:?}");
+                // Planned ahead for a screen it had not seen yet.
+                Verdict::Deny(DenyReason::UnknownElement(_)) if step > 0 => {
+                    return ControlFlow::Break(TurnResult::LookAgain);
+                }
+                Verdict::Deny(denied) => {
+                    let reason = denied.to_string();
                     events(SessionEvent::Denied {
                         reason: reason.clone(),
                     });
@@ -405,20 +474,18 @@ impl Session<'_> {
                             reason: reason.clone(),
                         },
                     );
-                    return ControlFlow::Break(match ctx.run_state {
-                        RunState::Stopped => TurnResult::Stopped,
-                        RunState::Paused => TurnResult::Paused,
-                        RunState::Running => {
-                            TurnResult::NeedsReplan(format!("not allowed: {reason}"))
+                    return ControlFlow::Break(match denied {
+                        DenyReason::Stopped => TurnResult::Stopped,
+                        DenyReason::Paused => TurnResult::Paused,
+                        DenyReason::StepLimit | DenyReason::TimeLimit => {
+                            TurnResult::LimitReached(reason)
                         }
+                        _ => TurnResult::NeedsReplan(reason),
                     });
                 }
             };
             let execute_start = Instant::now();
-            let before = action
-                .is_mutating()
-                .then(|| self.snapshot().map(|l| l.render()).ok())
-                .flatten();
+            let before = action.is_mutating().then(|| self.snapshot().ok()).flatten();
             self.stop.set_acting(true);
             let outcome = hands.execute(&approval);
             self.stop.set_acting(false);
@@ -436,10 +503,18 @@ impl Session<'_> {
                     step += 1;
                     if let (Some(b), Outcome::Acted(_)) = (&before, &o) {
                         let effect_start = Instant::now();
-                        let changed = self.changed_since(b);
+                        let after = self.change_since(b);
                         timing.effect_ms = ms_since(effect_start);
-                        if !changed {
+                        if let Some(after) = &after {
+                            if controls(after) != controls(b) {
+                                moved_on = true;
+                                // This action, recorded below, belongs to
+                                // the screen it left.
+                                ctx.before_this_screen = ctx.recent.len() + 1;
+                            }
+                        } else {
                             events(SessionEvent::Timing(timing));
+                            events(SessionEvent::Completed(describe(&action, target)));
                             ctx.steps_taken += 1;
                             ctx.recent.push(action.clone());
                             self.record(
@@ -472,7 +547,18 @@ impl Session<'_> {
                         _ => None,
                     };
                     events(SessionEvent::Timing(timing));
+                    if !matches!(action, Action::Done { .. }) {
+                        events(SessionEvent::Completed(describe(&action, target)));
+                    }
+                    closing = match &o {
+                        Outcome::Said(t) if step == 1 || closing.is_some() => Some(t.clone()),
+                        _ => None,
+                    };
                     match o {
+                        // Claimed without having seen the new screen.
+                        Outcome::Finished(s) if moved_on => {
+                            return ControlFlow::Break(TurnResult::Unconfirmed(s));
+                        }
                         Outcome::Said(t) => events(SessionEvent::Said(t)),
                         Outcome::Finished(s) => {
                             if let Some(d) = self.decider {
@@ -495,7 +581,7 @@ impl Session<'_> {
                         Outcome::WaitForElement { text, .. } => match waited {
                             Some(Ok(false)) => {
                                 return ControlFlow::Break(TurnResult::NeedsReplan(format!(
-                                    "\"{text}\" did not appear"
+                                    "\"{text}\" did not appear; go by what is on screen now"
                                 )));
                             }
                             Some(Err(r)) => return ControlFlow::Break(r),
@@ -524,6 +610,7 @@ impl Session<'_> {
                     );
                     ControlFlow::Break(match e {
                         HandsError::Stopped => TurnResult::Stopped,
+                        HandsError::StaleTarget if step > 0 => TurnResult::LookAgain,
                         HandsError::StaleTarget => {
                             TurnResult::NeedsReplan("the screen changed".into())
                         }
@@ -562,7 +649,14 @@ impl Session<'_> {
         if let Err(e) = planned {
             return TurnResult::NeedsReplan(format!("planner failed: {e}"));
         }
-        result.unwrap_or_else(|| TurnResult::NeedsReplan("the plan ended without done".into()))
+        match result {
+            Some(r) => r,
+            None => match closing {
+                Some(summary) => TurnResult::Done(summary),
+                None if step > 0 => TurnResult::LookAgain,
+                None => TurnResult::NeedsReplan("nothing was planned".into()),
+            },
+        }
     }
 }
 

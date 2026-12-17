@@ -25,11 +25,6 @@ pub struct TaskOutcome {
     pub used_instant: bool,
 }
 
-/// Describes past actions for the planner's "done so far" list.
-fn history_line(a: &crate::action::Action) -> String {
-    serde_json::to_string(a).unwrap_or_default()
-}
-
 pub fn run_task(
     session: &Session<'_>,
     request: &str,
@@ -43,7 +38,13 @@ pub fn run_task(
                 TurnResult::Done(s) => TaskResult::Done(s),
                 TurnResult::Stopped => TaskResult::Stopped,
                 TurnResult::Paused => TaskResult::Paused,
-                TurnResult::NeedsReplan(why) => TaskResult::GaveUp(why),
+                TurnResult::NeedsReplan(why) | TurnResult::LimitReached(why) => {
+                    TaskResult::GaveUp(why)
+                }
+                // Instant intents finish in one go.
+                TurnResult::LookAgain | TurnResult::Unconfirmed(_) => {
+                    TaskResult::Done("done".into())
+                }
             };
             return TaskOutcome {
                 result,
@@ -53,67 +54,47 @@ pub fn run_task(
             };
         }
     }
-    let mut problems: Vec<String> = Vec::new();
+    let mut history: Vec<String> = Vec::new();
     let mut turns = 0;
     let mut replans = 0;
     let timeout = Duration::from_secs(ctx.limits.task_timeout_secs.into());
-    loop {
+    let result = loop {
         if ctx.task_started.elapsed() > timeout {
-            return TaskOutcome {
-                result: TaskResult::GaveUp("ran out of time".into()),
-                turns,
-                replans,
-                used_instant: false,
-            };
+            break TaskResult::GaveUp("ran out of time".into());
         }
         let mut input = PlanInput::new(request, "");
-        input.history = ctx.recent.iter().map(history_line).collect();
-        input
-            .history
-            .extend(problems.iter().map(|p| format!("Problem: {p}")));
+        input.history.clone_from(&history);
         turns += 1;
-        match session.run_turn(input, ctx, events) {
-            TurnResult::Done(s) => {
-                return TaskOutcome {
-                    result: TaskResult::Done(s),
-                    turns,
-                    replans,
-                    used_instant: false,
-                }
+        let turn = session.run_turn(input, ctx, &mut |e| {
+            if let SessionEvent::Completed(step) = &e {
+                history.push(step.clone());
             }
-            TurnResult::Stopped => {
-                return TaskOutcome {
-                    result: TaskResult::Stopped,
-                    turns,
-                    replans,
-                    used_instant: false,
-                }
-            }
-            TurnResult::Paused => {
-                return TaskOutcome {
-                    result: TaskResult::Paused,
-                    turns,
-                    replans,
-                    used_instant: false,
-                }
-            }
+            events(e);
+        });
+        match turn {
+            TurnResult::Done(s) => break TaskResult::Done(s),
+            TurnResult::Stopped => break TaskResult::Stopped,
+            TurnResult::Paused => break TaskResult::Paused,
+            TurnResult::LimitReached(why) => break TaskResult::GaveUp(why),
+            // Every such turn carried out a step, so the step limit ends it.
+            TurnResult::LookAgain => {}
+            TurnResult::Unconfirmed(summary) => history.push(format!(
+                "Expected result: {summary} If the screen shows that, use done."
+            )),
             TurnResult::NeedsReplan(why) => {
-                let hard_limit = why.contains("StepLimit")
-                    || why.contains("TimeLimit")
-                    || why.contains("Repeated");
-                if hard_limit || replans >= ctx.limits.max_replans {
-                    return TaskOutcome {
-                        result: TaskResult::GaveUp(why),
-                        turns,
-                        replans,
-                        used_instant: false,
-                    };
+                if replans >= ctx.limits.max_replans {
+                    break TaskResult::GaveUp(why);
                 }
                 replans += 1;
-                problems.push(why);
-                problems.truncate(6);
+                history.push(format!("Problem: {why}"));
             }
         }
+    };
+    TaskOutcome {
+        result,
+        turns,
+        replans,
+        used_instant: false,
     }
 }
 

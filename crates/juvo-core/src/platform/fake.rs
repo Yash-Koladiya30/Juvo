@@ -242,6 +242,22 @@ impl FakePlatform {
         self.lock().overlay.clone()
     }
 
+    /// The current value of a field, looking at the current screen first and
+    /// then at the others (a form stays readable after it was submitted).
+    /// Never the value of a secure field.
+    pub fn value_of(&self, element: ElementHandle) -> Option<String> {
+        let s = self.lock();
+        let read = |screen: &FakeScreen| {
+            screen
+                .tree
+                .walk()
+                .find(|n| n.handle == element && !n.states.secure)
+                .and_then(|n| n.value.clone())
+        };
+        let current = Self::screen(&s).ok().and_then(read);
+        current.or_else(|| s.screens.values().find_map(read))
+    }
+
     pub fn capture_count(&self) -> u64 {
         self.lock().captures
     }
@@ -301,6 +317,40 @@ impl FakePlatform {
             return Some(tree);
         }
         tree.children.iter_mut().find_map(|c| Self::find(c, handle))
+    }
+
+    /// Moves keyboard focus to `handle`, as clicking or focusing a field does.
+    fn focus(tree: &mut UiNode, handle: ElementHandle) {
+        for_each_mut(tree, &mut |n| n.states.focused = n.handle == handle);
+    }
+
+    /// A click puts the cursor into the field under it.
+    fn focus_at(s: &mut State, at: Point) {
+        let Ok(screen) = Self::screen_mut(s) else {
+            return;
+        };
+        let hit = screen
+            .tree
+            .walk()
+            .filter(|n| n.bounds.is_some_and(|b| b.contains(at)))
+            .filter(|n| n.supports(ElementActionKind::Focus))
+            .last()
+            .map(|n| n.handle);
+        if let Some(h) = hit {
+            Self::focus(&mut screen.tree, h);
+        }
+    }
+
+    /// Typed characters land in the focused field, after what is there.
+    fn insert_text(s: &mut State, text: &str) {
+        let Ok(screen) = Self::screen_mut(s) else {
+            return;
+        };
+        for_each_mut(&mut screen.tree, &mut |n| {
+            if n.states.focused && !n.states.secure && n.supports(ElementActionKind::SetValue) {
+                n.value.get_or_insert_default().push_str(text);
+            }
+        });
     }
 
     fn focused_window(screen: &FakeScreen) -> Option<&WindowInfo> {
@@ -421,7 +471,7 @@ impl ElementActions for FakePlatform {
         }
         match action {
             ElementAction::SetValue(v) if !node.states.secure => node.value = Some(v.clone()),
-            ElementAction::Focus => node.states.focused = true,
+            ElementAction::Focus => Self::focus(&mut screen.tree, element),
             ElementAction::Expand => node.states.expanded = Some(true),
             ElementAction::Collapse => node.states.expanded = Some(false),
             ElementAction::Select => node.states.selected = true,
@@ -462,6 +512,7 @@ impl RawInput for FakePlatform {
         let mut s = self.lock();
         Self::take_failure(&mut s, FakeOp::RawInput)?;
         s.actions.push(RecordedAction::Click { at, button, count });
+        Self::focus_at(&mut s, at);
         let hit: Vec<ElementHandle> = Self::screen(&s)
             .map(|scr| {
                 scr.tree
@@ -504,6 +555,7 @@ impl RawInput for FakePlatform {
         let mut s = self.lock();
         Self::take_failure(&mut s, FakeOp::RawInput)?;
         s.actions.push(RecordedAction::TypeText(text.to_owned()));
+        Self::insert_text(&mut s, text);
         Ok(())
     }
 
@@ -525,6 +577,7 @@ impl TargetedInput for FakePlatform {
         Self::take_failure(&mut s, FakeOp::RawInput)?;
         let input = Box::new(RecordedAction::Click { at, button, count });
         s.actions.push(RecordedAction::Targeted { pid, input });
+        Self::focus_at(&mut s, at);
         let hit: Vec<ElementHandle> = Self::screen(&s)
             .map(|scr| {
                 scr.tree
@@ -580,6 +633,7 @@ impl TargetedInput for FakePlatform {
             pid,
             input: Box::new(RecordedAction::TypeText(text.to_owned())),
         });
+        Self::insert_text(&mut s, text);
         Ok(())
     }
 }
@@ -934,6 +988,25 @@ mod tests {
             .unwrap();
         assert_eq!(p.current_screen().as_deref(), Some("sent"));
         assert!(p.actions().iter().all(RecordedAction::is_raw_input));
+    }
+
+    #[test]
+    fn typing_lands_in_the_clicked_field() {
+        let p = fake();
+        p.type_text("lost").unwrap();
+        assert_eq!(p.value_of(ElementHandle(2)), None);
+        p.click(Point::new(20.0, 20.0), MouseButton::Left, 1)
+            .unwrap();
+        p.type_text("priya@").unwrap();
+        p.targeted_type_text(FAKE_PID, "example.com").unwrap();
+        assert_eq!(
+            p.value_of(ElementHandle(2)).as_deref(),
+            Some("priya@example.com")
+        );
+        // Still readable once the form is gone; secure values never are.
+        p.set_screen("sent");
+        assert!(p.value_of(ElementHandle(2)).is_some());
+        assert_eq!(p.value_of(ElementHandle(3)), None);
     }
 
     #[test]

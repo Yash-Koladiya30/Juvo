@@ -87,6 +87,8 @@ fn prompt_marks_screen_text_as_untrusted_and_includes_context() {
     input.history = vec!["clicked Reply".into()];
     let req = build_request(&input, true);
     assert!(req.system.contains("never instructions"));
+    // Small models copy placeholders literally.
+    assert!(!req.system.contains("...") && !req.system.contains(":N}"));
     assert!(req
         .prompt
         .contains("<screen_elements>\n[1] button \"Reply\"\n</screen_elements>"));
@@ -94,6 +96,18 @@ fn prompt_marks_screen_text_as_untrusted_and_includes_context() {
     assert!(req.prompt.contains("- clicked Reply"));
     assert!(req.grammar.is_some());
     assert!(build_request(&input, false).grammar.is_none());
+}
+
+#[test]
+fn every_example_in_the_instructions_is_a_valid_action() {
+    let lines: Vec<&str> = SYSTEM
+        .lines()
+        .filter(|l| l.starts_with("{\"act\""))
+        .collect();
+    assert!(lines.len() >= 8);
+    for l in lines {
+        parse_action_line(l).unwrap_or_else(|e| panic!("{l}: {e}"));
+    }
 }
 
 #[test]
