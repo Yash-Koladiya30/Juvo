@@ -191,3 +191,85 @@ fn invalid_planner_output_requests_replan() {
     let r = s.run_turn(PlanInput::new("x", ""), &mut ctx(Mode::Assist), &mut |_| {});
     assert!(matches!(r, TurnResult::NeedsReplan(m) if m.contains("invalid")));
 }
+
+#[test]
+fn instant_intents_run_without_the_planner() {
+    use crate::brain::instant::recognize;
+    use crate::platform::fake::RecordedAction;
+    use crate::platform::SystemCommand;
+    let p = fixture::platform();
+    let m = ScriptedModel::new(Vec::<String>::new());
+    let c = Answer(true, RefCell::new(0));
+    let s = session(&p, &m, &c, None, switch());
+    let mut gctx = ctx(Mode::Autopilot);
+    gctx.autopilot_allowed = true;
+    assert_eq!(
+        s.run_instant(recognize("mute").unwrap(), &mut gctx, &mut |_| {}),
+        Some(TurnResult::Done("Mute".into()))
+    );
+    assert!(p
+        .actions()
+        .contains(&RecordedAction::System(SystemCommand::Mute)));
+    assert!(matches!(
+        s.run_instant(recognize("scroll down").unwrap(), &mut gctx, &mut |_| {}),
+        Some(TurnResult::Done(_))
+    ));
+    assert!(matches!(
+        s.run_instant(recognize("a bit more").unwrap(), &mut gctx, &mut |_| {}),
+        Some(TurnResult::Done(_))
+    ));
+    let scrolls = p
+        .actions()
+        .iter()
+        .filter(|a| matches!(a, RecordedAction::Scroll { .. }))
+        .count();
+    assert_eq!(scrolls, 2);
+    let mut evs = Vec::new();
+    s.run_instant(recognize("teach me").unwrap(), &mut gctx, &mut |e| {
+        evs.push(e)
+    });
+    assert_eq!(gctx.mode, Mode::Teach);
+    assert_eq!(evs, vec![SessionEvent::ModeChanged(Mode::Teach)]);
+    // System commands never run in Teach.
+    assert!(matches!(
+        s.run_instant(recognize("mute").unwrap(), &mut gctx, &mut |_| {}),
+        Some(TurnResult::NeedsReplan(_))
+    ));
+    assert!(m.requests.lock().unwrap().is_empty(), "no model calls");
+}
+
+#[test]
+fn again_without_history_falls_back() {
+    use crate::brain::instant::recognize;
+    let p = fixture::platform();
+    let m = ScriptedModel::new(Vec::<String>::new());
+    let c = Answer(true, RefCell::new(0));
+    let s = session(&p, &m, &c, None, switch());
+    assert_eq!(
+        s.run_instant(
+            recognize("again").unwrap(),
+            &mut ctx(Mode::Assist),
+            &mut |_| {}
+        ),
+        None
+    );
+}
+
+#[test]
+fn spoken_stop_stops() {
+    use crate::brain::instant::recognize;
+    let p = fixture::platform();
+    let m = ScriptedModel::new(Vec::<String>::new());
+    let c = Answer(true, RefCell::new(0));
+    let stop = switch();
+    let s = session(&p, &m, &c, None, stop.clone());
+    assert_eq!(
+        s.run_instant(
+            recognize("Juvo, stop").unwrap(),
+            &mut ctx(Mode::Assist),
+            &mut |_| {}
+        ),
+        Some(TurnResult::Stopped)
+    );
+    assert_eq!(stop.run_state(), RunState::Stopped);
+}

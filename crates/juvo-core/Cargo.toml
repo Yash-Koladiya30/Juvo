@@ -23,7 +23,7 @@ keyring = { version = "3.6", features = ["apple-native"] }
 libc = "0.2"
 block2 = "0.6"
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSRunningApplication"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSRunningApplication", "NSEvent", "NSGraphicsContext", "objc2-core-graphics"] }
 objc2-application-services = "0.3"
 objc2-core-foundation = "0.3"
 objc2-core-graphics = "0.3"
@@ -45,7 +45,11 @@ windows = { version = "0.101", features = [
     "Win32_Graphics_Dxgi",
     "Win32_Graphics_Dxgi_Common",
     "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
     "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Shutdown",
     "Win32_System_SystemInformation",
     "Win32_System_Ole",
     "Win32_System_Threading",

@@ -125,6 +125,13 @@ impl<'p> Hands<'p> {
         r
     }
 
+    /// Runs an approved system command (volume, media, lock, screenshot).
+    pub fn system(&self, approval: &crate::guard::SystemApproval) -> Result<Outcome, HandsError> {
+        self.check_stop()?;
+        self.platform.system(approval.command())?;
+        Ok(Outcome::Acted(Via::Internal))
+    }
+
     pub fn execute(&self, approval: &Approval) -> Result<Outcome, HandsError> {
         if approval.is_expired() {
             return Err(HandsError::Expired);

@@ -5,24 +5,8 @@
 use crate::action::{Action, Target, WaitUntil};
 use crate::mode::Mode;
 use crate::platform::ScrollDirection;
+pub use crate::platform::SystemCommand;
 use crate::stop::is_stop_phrase;
-
-/// OS-level commands that are not app actions (volume, media, lock…).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SystemCommand {
-    VolumeUp,
-    VolumeDown,
-    VolumeSet(u8),
-    Mute,
-    Unmute,
-    BrightnessUp,
-    BrightnessDown,
-    PlayPause,
-    NextTrack,
-    PreviousTrack,
-    LockScreen,
-    Screenshot,
-}
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum InstantIntent {

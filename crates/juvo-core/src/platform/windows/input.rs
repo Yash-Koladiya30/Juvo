@@ -418,3 +418,29 @@ impl RawInput for WinInput {
         Ok(())
     }
 }
+
+impl WinInput {
+    /// Taps one virtual key (media and volume keys), tagged as Juvo's.
+    pub(crate) fn virtual_key(&self, vk: u16) -> PlatformResult<()> {
+        self.virtual_chord(&[vk])
+    }
+
+    /// Presses virtual keys in order and releases them in reverse.
+    pub(crate) fn virtual_chord(&self, vks: &[u16]) -> PlatformResult<()> {
+        let inputs: Vec<INPUT> = chord_sequence(vks)
+            .into_iter()
+            .map(|(v, down)| {
+                key_input(
+                    v,
+                    0,
+                    if down {
+                        KEYBD_EVENT_FLAGS(0)
+                    } else {
+                        KEYEVENTF_KEYUP
+                    },
+                )
+            })
+            .collect();
+        send(&inputs)
+    }
+}

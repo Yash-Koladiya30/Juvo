@@ -6,11 +6,13 @@
 mod capture;
 mod input;
 mod monitor;
+mod system;
 mod uia;
 
 pub use capture::WinScreenSource;
 pub use input::WinInput;
 pub use monitor::WinInputMonitor;
+pub use system::WinSystem;
 pub use uia::WinAccessibility;
 
 /// Moves a COM interface pointer into shared state. UIA elements may be

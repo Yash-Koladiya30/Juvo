@@ -53,6 +53,7 @@ pub enum RecordedAction {
         pid: u32,
         input: Box<RecordedAction>,
     },
+    System(SystemCommand),
 }
 
 impl RecordedAction {
@@ -687,6 +688,15 @@ impl SecretStore for FakePlatform {
         let mut s = self.lock();
         Self::take_failure(&mut s, FakeOp::Secret)?;
         s.secrets.remove(key);
+        Ok(())
+    }
+}
+
+impl SystemControl for FakePlatform {
+    fn system(&self, command: SystemCommand) -> PlatformResult<()> {
+        let mut s = self.lock();
+        Self::take_failure(&mut s, FakeOp::RawInput)?;
+        s.actions.push(RecordedAction::System(command));
         Ok(())
     }
 }

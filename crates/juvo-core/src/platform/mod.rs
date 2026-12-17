@@ -23,6 +23,7 @@ pub mod macos;
 mod overlay;
 mod permissions;
 mod secrets;
+mod system;
 mod tree;
 #[allow(dead_code)] // used by the OS implementations
 pub(crate) mod tree_rules;
@@ -45,6 +46,7 @@ pub use input::{
 pub use overlay::{Overlay, OverlayItem, OverlayScene};
 pub use permissions::{Permission, PermissionStatus, Permissions};
 pub use secrets::{Secret, SecretStore};
+pub use system::{SystemCommand, SystemControl};
 pub use tree::{
     AccessibilityTree, ElementAction, ElementActionKind, ElementActions, ElementHandle,
     ElementStates, ElementSummary, Role, TreeScope, UiNode,
@@ -63,6 +65,7 @@ pub trait Platform:
     + AppControl
     + Overlay
     + SecretStore
+    + SystemControl
     + Permissions
     + Send
     + Sync
@@ -79,6 +82,7 @@ impl<T> Platform for T where
         + AppControl
         + Overlay
         + SecretStore
+        + SystemControl
         + Permissions
         + Send
         + Sync
@@ -101,6 +105,7 @@ mod tests {
         _: &dyn AppControl,
         _: &dyn Overlay,
         _: &dyn SecretStore,
+        _: &dyn SystemControl,
         _: &dyn Permissions,
         _: &dyn Platform,
     ) {

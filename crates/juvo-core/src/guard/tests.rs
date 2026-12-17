@@ -281,3 +281,25 @@ fn assist_uses_targeted_input_without_asking_when_pid_known() {
     assert_eq!(a.targeted_pid(), Some(77));
     assert!(!a.raw_input_allowed());
 }
+
+#[test]
+fn system_commands_respect_mode_and_state() {
+    use crate::platform::SystemCommand;
+    let g = Guard::new();
+    assert_eq!(
+        g.check_system(SystemCommand::Mute, &ctx(Mode::Assist))
+            .unwrap()
+            .command(),
+        SystemCommand::Mute
+    );
+    assert_eq!(
+        g.check_system(SystemCommand::Mute, &ctx(Mode::Preview)),
+        Err(DenyReason::ModeForbids(Mode::Preview))
+    );
+    let mut c = ctx(Mode::Assist);
+    c.run_state = RunState::Stopped;
+    assert_eq!(
+        g.check_system(SystemCommand::LockScreen, &c),
+        Err(DenyReason::Stopped)
+    );
+}

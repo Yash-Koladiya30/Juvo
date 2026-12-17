@@ -170,6 +170,18 @@ impl PendingConfirmation {
     }
 }
 
+/// A system command (volume, lock…) the guard allowed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SystemApproval {
+    command: crate::platform::SystemCommand,
+}
+
+impl SystemApproval {
+    pub fn command(&self) -> crate::platform::SystemCommand {
+        self.command
+    }
+}
+
 /// What the guard decided.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Verdict {
@@ -189,6 +201,23 @@ pub struct Guard;
 impl Guard {
     pub fn new() -> Self {
         Self
+    }
+
+    /// Judges a system command. These change no app content, but still
+    /// respect stop/pause and never run in Preview or Teach.
+    pub fn check_system(
+        &self,
+        command: crate::platform::SystemCommand,
+        ctx: &GuardContext,
+    ) -> Result<SystemApproval, DenyReason> {
+        match ctx.run_state {
+            RunState::Stopped => Err(DenyReason::Stopped),
+            RunState::Paused => Err(DenyReason::Paused),
+            RunState::Running if matches!(ctx.mode, Mode::Preview | Mode::Teach) => {
+                Err(DenyReason::ModeForbids(ctx.mode))
+            }
+            RunState::Running => Ok(SystemApproval { command }),
+        }
     }
 
     /// Judges one action. `resolve` looks up numbered element IDs in the

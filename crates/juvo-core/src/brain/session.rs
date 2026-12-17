@@ -6,6 +6,7 @@ use std::ops::ControlFlow;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use super::instant::{repeat_of, InstantIntent};
 use super::model::Model;
 use super::planner::{plan, PlanEvent, PlanInput};
 use crate::action::{Action, Target};
@@ -41,6 +42,7 @@ pub enum SessionEvent {
     },
     Said(String),
     Finished(String),
+    ModeChanged(crate::mode::Mode),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -126,6 +128,110 @@ impl Session<'_> {
             }
             std::thread::sleep(Duration::from_millis(100));
         }
+    }
+
+    /// Runs an instant intent without the planner. Returns `None` when the
+    /// intent cannot run (e.g. "again" with nothing to repeat), so the
+    /// caller can fall back to the planner.
+    pub fn run_instant(
+        &self,
+        intent: InstantIntent,
+        ctx: &mut GuardContext,
+        events: &mut dyn FnMut(SessionEvent),
+    ) -> Option<TurnResult> {
+        let guard = Guard::new();
+        let hands = Hands::new(self.platform, self.stop.token()).with_halo(self.halo);
+        ctx.run_state = self.stop.run_state();
+        let actions = match intent {
+            InstantIntent::Stop => {
+                self.stop.stop();
+                return Some(TurnResult::Stopped);
+            }
+            InstantIntent::SetMode(mode) => {
+                ctx.mode = mode;
+                events(SessionEvent::ModeChanged(mode));
+                return Some(TurnResult::Done(format!("{mode:?} mode")));
+            }
+            InstantIntent::System(cmd) => {
+                return Some(match guard.check_system(cmd, ctx) {
+                    Ok(approval) => match hands.system(&approval) {
+                        Ok(_) => TurnResult::Done(format!("{cmd:?}")),
+                        Err(e) => TurnResult::NeedsReplan(e.to_string()),
+                    },
+                    Err(reason) => {
+                        events(SessionEvent::Denied {
+                            reason: format!("{reason:?}"),
+                        });
+                        TurnResult::NeedsReplan(format!("not allowed: {reason:?}"))
+                    }
+                });
+            }
+            InstantIntent::Again => vec![repeat_of(ctx.recent.last())?],
+            InstantIntent::Actions(a) => a,
+        };
+        let list = self.snapshot().unwrap_or_default();
+        for action in actions {
+            ctx.run_state = self.stop.run_state();
+            let approval = match guard.check(&action, ctx, |id| list.get(id)) {
+                Verdict::Allow(a) => a,
+                Verdict::Confirm(pending) => {
+                    let countdown = Duration::from_secs(ctx.limits.confirm_countdown_secs.into());
+                    events(SessionEvent::Confirming {
+                        reason: format!("{:?}", pending.reason),
+                    });
+                    if !self.confirmer.confirm(&pending, countdown) {
+                        events(SessionEvent::Cancelled);
+                        self.record(&action, &list, ctx, None, AuditResult::Cancelled);
+                        return Some(TurnResult::NeedsReplan("the user cancelled a step".into()));
+                    }
+                    pending.accept()
+                }
+                Verdict::ShowOnly { .. } => continue,
+                Verdict::Deny(reason) => {
+                    events(SessionEvent::Denied {
+                        reason: format!("{reason:?}"),
+                    });
+                    self.record(
+                        &action,
+                        &list,
+                        ctx,
+                        None,
+                        AuditResult::Denied {
+                            reason: format!("{reason:?}"),
+                        },
+                    );
+                    return Some(TurnResult::NeedsReplan(format!("not allowed: {reason:?}")));
+                }
+            };
+            self.stop.set_acting(true);
+            let r = hands.execute(&approval);
+            self.stop.set_acting(false);
+            match r {
+                Ok(o) => {
+                    ctx.steps_taken += 1;
+                    ctx.recent.push(action.clone());
+                    let via = if let Outcome::Acted(v) = o {
+                        Some(v)
+                    } else {
+                        None
+                    };
+                    self.record(&action, &list, ctx, via, AuditResult::Done);
+                }
+                Err(e) => {
+                    self.record(
+                        &action,
+                        &list,
+                        ctx,
+                        None,
+                        AuditResult::Failed {
+                            reason: e.to_string(),
+                        },
+                    );
+                    return Some(TurnResult::NeedsReplan(e.to_string()));
+                }
+            }
+        }
+        Some(TurnResult::Done("done".into()))
     }
 
     /// Plans and executes one turn against the current screen.
