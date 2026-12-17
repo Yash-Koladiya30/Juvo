@@ -24,6 +24,10 @@ mod overlay;
 mod permissions;
 mod secrets;
 mod tree;
+#[allow(dead_code)] // used by the OS implementations
+pub(crate) mod tree_rules;
+#[cfg(any(target_os = "windows", test))]
+pub(crate) mod uia_map;
 #[cfg(target_os = "windows")]
 pub mod windows;
 

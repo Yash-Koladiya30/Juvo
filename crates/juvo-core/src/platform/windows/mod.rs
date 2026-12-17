@@ -4,5 +4,14 @@
 //! avoid confusion with this module's name.
 
 mod capture;
+mod uia;
 
 pub use capture::WinScreenSource;
+pub use uia::WinAccessibility;
+
+/// Moves a COM interface pointer into shared state. UIA elements may be
+/// used from any thread (UIA proxies are free-threaded) and each is only
+/// used by one caller at a time behind a mutex.
+struct SendBox<T>(T);
+// SAFETY: see the type docs.
+unsafe impl<T> Send for SendBox<T> {}

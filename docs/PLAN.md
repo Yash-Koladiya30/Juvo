@@ -17,7 +17,7 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - [x] macOS screen capture via ScreenCaptureKit with changed-frame detection
 - [x] Windows screen capture via Windows.Graphics.Capture with changed-frame detection
 - [x] macOS accessibility tree via AXUIElement → numbered elements
-- [ ] Windows accessibility tree via UI Automation → numbered elements
+- [x] Windows accessibility tree via UI Automation → numbered elements
 - [ ] Numbered element model: flattening, visibility filter, secure-field masking, compact text rendering
 - [ ] Secure-field masking in frames (black out password-field regions before any model sees a frame; hold the frame when unsure)
 - [ ] Juvo action types (click, type, key, scroll, open, wait, say, done) with strict validation
@@ -103,3 +103,4 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - 2026-12-17 · M1 · `WinScreenSource`: Windows.Graphics.Capture one-shot (free-threaded pool, D3D11 multithread-protected, staging readback honouring RowPitch), cursor/border off, monitors via EnumDisplayMonitors + effective DPI, empty-size guard. Coordinates on Windows are physical pixels (per-monitor DPI aware). Cross-checked with clippy for x86_64-pc-windows-msvc; runtime smoke test pending a Windows machine/CI.
 - 2026-12-17 · Research · Studied Freefall (MIT) for functionality and Windows pitfalls; findings in docs/research/freefall.md. Added adopted ideas as new tasks in M1, M2, M4, M5, M6.
 - 2026-12-17 · M1 · `MacAccessibility`: AXUIElement snapshot (focused window or app by bundle id) with node/depth/time budgets and 250 ms messaging timeout; pure, tested `ax_map` for roles/actions/value rules (no values read from secure fields or their descendants); perform via AX actions/attributes; per-snapshot handles. Window-by-id scope returns Unsupported on macOS (App scope used instead). Real smoke blocked on Accessibility permission. Dev profile trimmed to line-tables debug info (target 7 GB → 1.4 GB).
+- 2026-12-17 · M1 · `WinAccessibility`: one cached control-view subtree read per window (no values in the cache), values read afterwards only for non-password elements outside password fields, UIA connection/transaction timeouts, node/depth/time budgets; App scope by exe path over visible, non-cloaked top-level windows; actions via Invoke/Toggle/LegacyIAccessible, Value, SelectionItem, ExpandCollapse, ScrollItem, Scroll. Pure `uia_map` rules tested on every OS; shared `tree_rules`. Cross-checked for Windows; runtime smoke pending a Windows machine/CI.

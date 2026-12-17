@@ -70,3 +70,13 @@ cargo test -p juvo-core mac_ax_smoke -- --ignored --nocapture
 ```
 
 Prints only the node count and time taken.
+
+### Windows accessibility tree (`platform::windows::uia`)
+
+Focus any window, then:
+
+```sh
+cargo test -p juvo-core win_uia_smoke -- --ignored --nocapture
+```
+
+Prints only the node count and time taken.
