@@ -5,10 +5,12 @@ mod ax_map;
 mod capture;
 mod input;
 mod keys;
+mod monitor;
 
 pub use ax::MacAccessibility;
 pub use capture::MacScreenSource;
 pub use input::MacInput;
+pub use monitor::MacInputMonitor;
 
 /// Moves a non-`Send` Objective-C object out of a completion handler.
 /// Safe here because the sender never touches the object after sending,
