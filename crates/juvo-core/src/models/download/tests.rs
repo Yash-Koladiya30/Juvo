@@ -9,6 +9,11 @@ use std::sync::Arc;
 /// Minimal HTTP/1.1 file server with Range support. Returns base URL and a
 /// request counter. `ignore_range` makes it answer 200 to range requests.
 fn serve(body: Vec<u8>, ignore_range: bool) -> (String, Arc<AtomicUsize>) {
+    serve_at_most(body, ignore_range, usize::MAX)
+}
+
+/// Like [`serve`], but drops every connection after `limit` bytes.
+fn serve_at_most(body: Vec<u8>, ignore_range: bool, limit: usize) -> (String, Arc<AtomicUsize>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
     let hits = Arc::new(AtomicUsize::new(0));
@@ -39,7 +44,7 @@ fn serve(body: Vec<u8>, ignore_range: bool) -> (String, Arc<AtomicUsize>) {
                 part.len()
             );
             let _ = stream.write_all(head.as_bytes());
-            let _ = stream.write_all(part);
+            let _ = stream.write_all(&part[..part.len().min(limit)]);
         }
     });
     (format!("http://127.0.0.1:{}", addr.port()), hits)
@@ -110,6 +115,43 @@ fn resumes_partial_downloads() {
         std::fs::read(dir.path().join("test-model/m.gguf")).unwrap(),
         d
     );
+}
+
+#[test]
+fn dropped_connections_resume_on_their_own() {
+    let d = data();
+    // Ten connections are needed, more than the attempts allowed without
+    // progress: each one that brings data starts the count again.
+    let (url, hits) = serve_at_most(d.clone(), false, 100_000);
+    let dir = tempfile::tempdir().unwrap();
+    let dl = Downloader::new(dir.path(), StopToken::new()).with_retry_delay(Duration::ZERO);
+    let m = model(&url, &d, sha(&d));
+    dl.download(&m, &mut |_| {}).unwrap();
+    assert!(dl.is_installed(&m));
+    assert_eq!(hits.load(Ordering::SeqCst), 10);
+}
+
+#[test]
+fn gives_up_when_no_data_arrives() {
+    let d = data();
+    let (url, hits) = serve_at_most(d.clone(), false, 0);
+    let dir = tempfile::tempdir().unwrap();
+    let dl = Downloader::new(dir.path(), StopToken::new()).with_retry_delay(Duration::ZERO);
+    let m = model(&url, &d, sha(&d));
+    assert!(dl.download(&m, &mut |_| {}).is_err());
+    assert_eq!(hits.load(Ordering::SeqCst), MAX_ATTEMPTS as usize);
+}
+
+#[test]
+fn only_connection_problems_are_retried() {
+    let io = |k| DownloadError::Io(io::Error::from(k));
+    assert!(io(io::ErrorKind::ConnectionReset).is_transient());
+    assert!(io(io::ErrorKind::UnexpectedEof).is_transient());
+    assert!(DownloadError::Status(503).is_transient());
+    assert!(!io(io::ErrorKind::StorageFull).is_transient());
+    assert!(!DownloadError::Status(404).is_transient());
+    assert!(!DownloadError::Cancelled.is_transient());
+    assert!(!DownloadError::Checksum { file: "f".into() }.is_transient());
 }
 
 #[test]

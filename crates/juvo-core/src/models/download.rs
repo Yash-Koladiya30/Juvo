@@ -6,7 +6,7 @@
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use sha2::{Digest, Sha256};
 
@@ -16,6 +16,8 @@ use crate::stop::StopToken;
 /// Free space kept on top of what a download needs.
 const DISK_MARGIN: u64 = 512 * 1024 * 1024;
 const CHUNK: usize = 256 * 1024;
+/// Failed attempts in a row, without any new data, before giving up.
+const MAX_ATTEMPTS: u32 = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Progress {
@@ -33,6 +35,8 @@ pub enum DownloadError {
     InsecureUrl,
     #[error("download failed: {0}")]
     Http(String),
+    #[error("download failed: the server answered {0}")]
+    Status(u16),
     #[error("{file}: checksum does not match; the file was deleted")]
     Checksum { file: String },
     #[error("{file}: size does not match")]
@@ -43,11 +47,32 @@ pub enum DownloadError {
     Io(#[from] io::Error),
 }
 
+impl DownloadError {
+    /// Worth trying again: the connection failed, not the request or the disk.
+    fn is_transient(&self) -> bool {
+        use io::ErrorKind as K;
+        match self {
+            DownloadError::Http(_) => true,
+            DownloadError::Status(s) => *s == 408 || *s == 429 || *s >= 500,
+            DownloadError::Io(e) => !matches!(
+                e.kind(),
+                K::StorageFull
+                    | K::QuotaExceeded
+                    | K::PermissionDenied
+                    | K::ReadOnlyFilesystem
+                    | K::NotFound
+            ),
+            _ => false,
+        }
+    }
+}
+
 /// Downloads model files into `<root>/<model id>/`.
 pub struct Downloader {
     root: PathBuf,
     agent: ureq::Agent,
     stop: StopToken,
+    retry_delay: Duration,
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -81,7 +106,14 @@ impl Downloader {
             root: root.into(),
             agent,
             stop,
+            retry_delay: Duration::from_secs(2),
         }
+    }
+
+    /// Pause after the first failed attempt; later ones wait longer.
+    pub fn with_retry_delay(mut self, delay: Duration) -> Self {
+        self.retry_delay = delay;
+        self
     }
 
     pub fn model_dir(&self, model: &ModelEntry) -> PathBuf {
@@ -140,7 +172,7 @@ impl Downloader {
         for (i, f) in model.files.iter().enumerate() {
             let target = dir.join(&f.name);
             if !fs::metadata(&target).is_ok_and(|m| m.len() == f.size) {
-                self.fetch(f, &dir, &mut |n| {
+                self.fetch_resuming(f, &dir, &mut |n| {
                     on_progress(Progress {
                         file_index: i,
                         file_count: model.files.len(),
@@ -165,6 +197,46 @@ impl Downloader {
         match fs::remove_dir_all(self.model_dir(model)) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
             r => r,
+        }
+    }
+
+    /// Fetches a file, picking up where it stopped when the connection drops.
+    fn fetch_resuming(
+        &self,
+        f: &ModelFile,
+        dir: &Path,
+        on_bytes: &mut dyn FnMut(u64),
+    ) -> Result<(), DownloadError> {
+        let part = part_path(dir, f);
+        let have = || fs::metadata(&part).map_or(0, |m| m.len());
+        let mut failures = 0;
+        loop {
+            let before = have();
+            match self.fetch(f, dir, on_bytes) {
+                Err(e) if e.is_transient() => {
+                    failures = if have() > before { 1 } else { failures + 1 };
+                    if failures >= MAX_ATTEMPTS {
+                        return Err(e);
+                    }
+                    self.pause(self.retry_delay * failures)?;
+                }
+                r => return r,
+            }
+        }
+    }
+
+    /// Sleeps in short slices so a cancel is noticed quickly.
+    fn pause(&self, total: Duration) -> Result<(), DownloadError> {
+        let end = Instant::now() + total;
+        loop {
+            if self.stop.is_stopped() {
+                return Err(DownloadError::Cancelled);
+            }
+            let left = end.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Ok(());
+            }
+            std::thread::sleep(left.min(Duration::from_millis(100)));
         }
     }
 
@@ -213,7 +285,7 @@ impl Downloader {
                         have = 0;
                     }
                 }
-                s => return Err(DownloadError::Http(format!("HTTP {s}"))),
+                s => return Err(DownloadError::Status(s)),
             }
             let mut body = resp.into_body().into_reader();
             let mut buf = vec![0u8; CHUNK];
