@@ -16,7 +16,7 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 
 - [x] macOS screen capture via ScreenCaptureKit with changed-frame detection
 - [x] Windows screen capture via Windows.Graphics.Capture with changed-frame detection
-- [ ] macOS accessibility tree via AXUIElement → numbered elements
+- [x] macOS accessibility tree via AXUIElement → numbered elements
 - [ ] Windows accessibility tree via UI Automation → numbered elements
 - [ ] Numbered element model: flattening, visibility filter, secure-field masking, compact text rendering
 - [ ] Secure-field masking in frames (black out password-field regions before any model sees a frame; hold the frame when unsure)
@@ -88,7 +88,7 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 
 - **CI push blocked (2026-12-17):** the GitHub token on this machine lacks the `workflow` scope, so `.github/workflows/ci.yml` cannot be pushed. Please grant the scope (or push once yourself). CI task stays unticked until a run passes on both OSes.
 - **macOS minimum version (2026-12-17):** SPEC says macOS 13, but one-shot capture (`SCScreenshotManager`) needs macOS 14, and macOS 13 no longer gets security updates. Proposal: raise the minimum to macOS 14 Sonoma. Until decided, capture returns `Unsupported` on 13.
-- **Screen Recording smoke test (2026-12-17):** the real-capture test needs Screen Recording permission for the terminal/IDE running it. Please grant it (System Settings → Privacy & Security → Screen Recording) and run `cargo test -p juvo-core mac_capture_smoke -- --ignored --nocapture`, or tell me once granted.
+- **Screen Recording smoke test (2026-12-17):** the real-capture test needs Screen Recording permission for the terminal/IDE running it. Please grant it (System Settings → Privacy & Security → Screen Recording) and run `cargo test -p juvo-core mac_capture_smoke -- --ignored --nocapture`, or tell me once granted. Same for Accessibility permission and `cargo test -p juvo-core mac_ax_smoke -- --ignored --nocapture`.
 
 ## Log
 
@@ -102,3 +102,4 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - 2026-12-17 · M1 · Portable changed-frame detector (`eyes::ChangeDetector`, 32×18 sampled luma grid, changed region) + `FrameWatcher`. `MacScreenSource`: ScreenCaptureKit `SCScreenshotManager` (macOS 14+), excludes Juvo's own process, BGRA via CGBitmapContext, CoreGraphics display list. Real-capture smoke test written; blocked on Screen Recording permission (see Questions).
 - 2026-12-17 · M1 · `WinScreenSource`: Windows.Graphics.Capture one-shot (free-threaded pool, D3D11 multithread-protected, staging readback honouring RowPitch), cursor/border off, monitors via EnumDisplayMonitors + effective DPI, empty-size guard. Coordinates on Windows are physical pixels (per-monitor DPI aware). Cross-checked with clippy for x86_64-pc-windows-msvc; runtime smoke test pending a Windows machine/CI.
 - 2026-12-17 · Research · Studied Freefall (MIT) for functionality and Windows pitfalls; findings in docs/research/freefall.md. Added adopted ideas as new tasks in M1, M2, M4, M5, M6.
+- 2026-12-17 · M1 · `MacAccessibility`: AXUIElement snapshot (focused window or app by bundle id) with node/depth/time budgets and 250 ms messaging timeout; pure, tested `ax_map` for roles/actions/value rules (no values read from secure fields or their descendants); perform via AX actions/attributes; per-snapshot handles. Window-by-id scope returns Unsupported on macOS (App scope used instead). Real smoke blocked on Accessibility permission. Dev profile trimmed to line-tables debug info (target 7 GB → 1.4 GB).

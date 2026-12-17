@@ -1,7 +1,10 @@
 //! macOS implementations of the platform traits.
 
+mod ax;
+mod ax_map;
 mod capture;
 
+pub use ax::MacAccessibility;
 pub use capture::MacScreenSource;
 
 /// Moves a non-`Send` Objective-C object out of a completion handler.

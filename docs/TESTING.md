@@ -60,3 +60,13 @@ cargo test -p juvo-core win_capture_smoke -- --ignored --nocapture
 ```
 
 Expected: `captured WxH in …` matching the primary monitor's physical resolution.
+
+### macOS accessibility tree (`platform::macos::ax`)
+
+Grant Accessibility to the terminal or IDE, focus any app window, then:
+
+```sh
+cargo test -p juvo-core mac_ax_smoke -- --ignored --nocapture
+```
+
+Prints only the node count and time taken.
