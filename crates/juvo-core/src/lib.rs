@@ -15,6 +15,9 @@ pub mod stop;
 pub mod voice;
 pub mod wake;
 
+#[cfg(test)]
+mod e2e_tests;
+
 use serde::Serialize;
 
 /// Basic information about the running build, shown in the UI.

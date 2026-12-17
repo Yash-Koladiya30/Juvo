@@ -112,6 +112,19 @@ impl<'p> Hands<'p> {
         self
     }
 
+    /// Preview/Teach: shows the Focus Halo on a target without acting.
+    /// Needs no approval because it changes nothing in other apps.
+    pub fn show(&self, target: &NumberedElement) -> Result<(), HandsError> {
+        self.platform.show_overlay(&OverlayScene {
+            items: vec![OverlayItem::Halo {
+                rect: target.bounds,
+            }],
+        })?;
+        let r = self.sleep(self.halo);
+        let _ = self.platform.clear_overlay();
+        r
+    }
+
     pub fn execute(&self, approval: &Approval) -> Result<Outcome, HandsError> {
         if approval.is_expired() {
             return Err(HandsError::Expired);

@@ -80,3 +80,10 @@ cargo test -p juvo-core win_uia_smoke -- --ignored --nocapture
 ```
 
 Prints only the node count and time taken.
+
+## Fixture app
+
+`pnpm tauri dev -- -- --fixture` opens the Juvo Fixture window (name, password pre-filled
+with `fixture-secret-7Q9`, Save, Delete account with a confirm dialog, a list). Use it for
+manual real-OS checks of capture, accessibility trees and input. Automated end-to-end tests
+use the scripted model `platform::fake::fixture` instead (`crates/juvo-core/src/e2e_tests.rs`).
