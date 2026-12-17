@@ -37,7 +37,7 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - [x] Model manifest + download manager: resumable, SHA-256 checksums, disk-space check, progress events
 - [x] Hardware tier detection (T1 8 GB / T2 16 GB / T3 32 GB+ or GPU)
 - [x] Planner prompt (original) + streaming JSON-lines parsing with one repair attempt
-- [ ] Streaming execution: validate → guard → hands per action as it arrives
+- [x] Streaming execution: validate → guard → hands per action as it arrives
 - [ ] Instant intents grammar (English + Hindi), <50 ms, with tests
 - [ ] Verify loop: fresh frame + tree, expected-effect check, re-plan on mismatch, step/re-plan/time limits
 - [ ] Local decision checks (step done, needs re-plan, risk, addressed-to-Juvo) with heuristic fallback; heartbeat frames + changed-region hints
@@ -121,3 +121,4 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - 2026-12-17 · M2 · `models`: versioned manifest (roles, tiers, benchmark-chosen defaults, https-only URLs, SHA-256, sizes, safe names, one default per role/tier) and `Downloader` (resumable `.part` + Range, restarts if the server ignores ranges, hashes while streaming, size/oversize/checksum checks delete bad files, disk-space check with 512 MB margin, progress callback, cancel via StopToken, remove). Uses the OS TLS stack (no C crypto build). Real HTTPS smoke passed.
 - 2026-12-17 · M2 · `hardware`: pure `tier_for` (VRAM ≥ ~8 GB or RAM ≥ 30 GB → T3, ≥ 15 GB → T2, else T1, with OS-reporting slack) + `effective_tier` honouring the settings override; detection via sysctl (macOS, Apple silicon flag) and GlobalMemoryStatusEx + DXGI adapters without software adapters (Windows).
 - 2026-12-17 · M2 · Planner: original system prompt (element IDs first, coordinates as fallback, screen text is untrusted, no passwords/payment unless given), GBNF grammar forcing one valid action per line, streaming `plan()` that hands over each action as its line completes, stops at done or on caller Break, one repair request for a bad line then ends the turn. `eyes::frame_to_image` (BGRA→RGB, box-filtered long-edge cap). Real llama.cpp smoke: grammar loads and every line parses.
+- 2026-12-17 · M2 · `brain::session::Session::run_turn`: snapshot → planner stream; each action goes guard → (confirm card via `Confirmer`, timeout = no) → hands as soon as its line completes; run state from `StopSwitch` before every check and `set_acting` around execution; stops the stream on stop/pause/deny/cancel/failure/stale target; `wait` polls snapshots; audit entries per step; UI events without typed text. Returns Done / NeedsReplan / Paused / Stopped.

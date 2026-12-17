@@ -3,3 +3,4 @@
 pub mod grammar;
 pub mod model;
 pub mod planner;
+pub mod session;
