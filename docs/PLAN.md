@@ -1,0 +1,80 @@
+# Juvo — Build Plan
+
+Work top to bottom. Tick a task only when it is implemented, tested and all checks pass. See [SPEC.md](SPEC.md).
+
+## M0 Foundation
+
+- [ ] Tauri 2 app scaffold with TypeScript UI (pnpm) and Rust Cargo workspace (`core/` crate with module stubs: wake, ears, eyes, brain, hands, guard, skills, voice, platform, settings, audit)
+- [ ] Lint/format/test tooling: rustfmt, clippy, ESLint, Prettier, TypeScript strict, Vitest; `pnpm lint`, `pnpm typecheck`, `pnpm test` scripts
+- [ ] CI on GitHub Actions for macOS and Windows runners running all checks
+- [ ] `platform/` traits: ScreenSource, AccessibilityTree, ElementActions, RawInput, UserInputMonitor, AppControl, Overlay, SecretStore
+- [ ] `FakePlatform` test double implementing every trait with scripted screens/trees and an action recorder
+- [ ] Settings: versioned config file in app-data, defaults, migrations, tests
+- [ ] SecretStore implementations for macOS Keychain and Windows Credential Manager (tests via FakePlatform; manual smoke check documented)
+
+## M1 Eyes & Hands
+
+- [ ] macOS screen capture via ScreenCaptureKit with changed-frame detection
+- [ ] Windows screen capture via Windows.Graphics.Capture with changed-frame detection
+- [ ] macOS accessibility tree via AXUIElement → numbered elements
+- [ ] Windows accessibility tree via UI Automation → numbered elements
+- [ ] Numbered element model: flattening, visibility filter, secure-field masking, compact text rendering
+- [ ] Juvo action types (click, type, key, scroll, open, wait, say, done) with strict validation
+- [ ] `guard/`: modes, confirm rules, deny rules, Private Window scope, limits, stop/pause state, approval tokens
+- [ ] `hands/` executor: accessibility actions first, raw input fallback (Autopilot only), refuses actions without guard token
+- [ ] Stop (Esc twice, "Juvo, stop") and pause-on-user-input
+- [ ] Audit log: write, read, filter, delete; never stores screen content, typed text or audio
+- [ ] Fixture test app (cross-platform) with known buttons, fields, lists and a password field
+- [ ] End-to-end tests in Preview mode against fixture via FakePlatform (and opt-in real-OS smoke tests that never move the real pointer in CI)
+
+## M2 Brain
+
+- [ ] llama.cpp integration (Rust bindings), GPU/Metal/CPU backends
+- [ ] Model manifest + download manager: resumable, SHA-256 checksums, disk-space check, progress events
+- [ ] Hardware tier detection (T1 8 GB / T2 16 GB / T3 32 GB+ or GPU)
+- [ ] Planner prompt (original) + streaming JSON-lines parsing with one repair attempt
+- [ ] Streaming execution: validate → guard → hands per action as it arrives
+- [ ] Instant intents grammar (English + Hindi), <50 ms, with tests
+- [ ] Verify loop: fresh frame + tree, expected-effect check, re-plan on mismatch, step/re-plan/time limits
+- [ ] `bench/` suite: task scenarios, success rate, first-action latency, tokens/s, memory; per-tier model selection written to manifest
+
+## M3 Voice
+
+- [ ] Push-to-talk on configurable hotkey (default Ctrl+Space)
+- [ ] Local STT (Whisper-class) English + Hindi with VAD and streaming partials; audio never written to disk
+- [ ] "Hey Juvo" wake word with an open-source engine; sensitivity and off switch; idle CPU <2%
+- [ ] Optional local TTS for summaries and confirmations (off by default)
+
+## M4 UI
+
+- [ ] Juvo Bar: listening, thinking, plan, progress, paused, confirm, summary states; mode + where-data-goes indicator
+- [ ] Focus Halo overlay (click-through, breathes once, reduce-motion aware)
+- [ ] Progress Ribbon (3 px violet→teal, reduce-motion aware)
+- [ ] Teach mode overlays (arrows, numbered badges, captions)
+- [ ] Confirm card with 10 s countdown, default cancel, voice/keyboard confirm
+- [ ] Onboarding: permissions with live checks, tier + model download, mic/wake test, modes, first command
+- [ ] Settings screens (general, modes & safety, models, privacy, skills, about)
+- [ ] Audit log viewer (search, filter, export, delete all)
+- [ ] Accessibility pass: keyboard nav, screen-reader labels, WCAG 2.2 AA contrast
+
+## M5 Skills
+
+- [ ] Skill schema (versioned JSON): intent phrases, parameters, UI-selector steps
+- [ ] "Save as Skill" offer after successful multi-step task
+- [ ] Skill matcher with confidence threshold
+- [ ] Fast replay through guard + verify, per-step fallback to planner, offer to update
+- [ ] Skills management UI (rename, edit phrases, delete, run)
+- [ ] Import/export JSON with review-before-first-run
+
+## M6 Ship
+
+- [ ] Optional cloud providers (OpenAI-compatible, Anthropic, Gemini, Ollama/LM Studio), off by default, keys in keychain, destination shown in bar, "never send screenshots" option
+- [ ] macOS signing + notarization + stapled `.dmg`
+- [ ] Windows MSIX and MSI signing
+- [ ] Auto-update with signed feeds
+- [ ] Performance pass against all SPEC targets on reference machines (both OSes)
+- [ ] User docs, privacy notice, release notes; en-US/en-GB/en-CA/en-IN + Hindi strings
+
+## Questions for owner
+
+## Log
