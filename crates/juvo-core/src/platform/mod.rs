@@ -16,6 +16,8 @@ mod geometry;
 mod input;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub mod keychain;
+#[cfg(target_os = "macos")]
+pub mod macos;
 mod overlay;
 mod permissions;
 mod secrets;

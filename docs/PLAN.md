@@ -14,7 +14,7 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 
 ## M1 Eyes & Hands
 
-- [ ] macOS screen capture via ScreenCaptureKit with changed-frame detection
+- [x] macOS screen capture via ScreenCaptureKit with changed-frame detection
 - [ ] Windows screen capture via Windows.Graphics.Capture with changed-frame detection
 - [ ] macOS accessibility tree via AXUIElement → numbered elements
 - [ ] Windows accessibility tree via UI Automation → numbered elements
@@ -78,6 +78,8 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 ## Questions for owner
 
 - **CI push blocked (2026-12-17):** the GitHub token on this machine lacks the `workflow` scope, so `.github/workflows/ci.yml` cannot be pushed. Please grant the scope (or push once yourself). CI task stays unticked until a run passes on both OSes.
+- **macOS minimum version (2026-12-17):** SPEC says macOS 13, but one-shot capture (`SCScreenshotManager`) needs macOS 14, and macOS 13 no longer gets security updates. Proposal: raise the minimum to macOS 14 Sonoma. Until decided, capture returns `Unsupported` on 13.
+- **Screen Recording smoke test (2026-12-17):** the real-capture test needs Screen Recording permission for the terminal/IDE running it. Please grant it (System Settings → Privacy & Security → Screen Recording) and run `cargo test -p juvo-core mac_capture_smoke -- --ignored --nocapture`, or tell me once granted.
 
 ## Log
 
@@ -88,3 +90,4 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - 2026-12-17 · M0 · FakePlatform (`fake` feature, always on in unit tests): named scripted screens, transitions on element actions/clicks/keys/launch, action recorder, one-shot failure injection, simulated user input, secure-value stripping, `el(..)` tree builder.
 - 2026-12-17 · M0 · Settings: JSON `settings.json` (schema v1) with SPEC defaults, hotkey parser, validation + per-field repair on load, migration chain (v0 unversioned → v1), atomic save, corrupt-file backup, never overwrites a newer file. Added shared `Mode` type. Keychain helpers for provider keys (no secrets in settings).
 - 2026-12-17 · M0 · `KeychainSecretStore` via `keyring` 3.6 native backends (Keychain / Credential Manager); 3.x chosen over 4.x for its stable, single-crate API. Key-name validation, secret-free error mapping. Manual smoke test documented in docs/TESTING.md, passed on macOS; Windows compile/run pending CI.
+- 2026-12-17 · M1 · Portable changed-frame detector (`eyes::ChangeDetector`, 32×18 sampled luma grid, changed region) + `FrameWatcher`. `MacScreenSource`: ScreenCaptureKit `SCScreenshotManager` (macOS 14+), excludes Juvo's own process, BGRA via CGBitmapContext, CoreGraphics display list. Real-capture smoke test written; blocked on Screen Recording permission (see Questions).

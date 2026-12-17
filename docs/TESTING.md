@@ -32,3 +32,21 @@ leftover `app.juvo.desktop.smoke-test` entry.
 | Date       | OS                 | Result |
 | ---------- | ------------------ | ------ |
 | 2026-12-17 | macOS 26.6 (arm64) | passed |
+
+### macOS screen capture (`platform::macos::capture`)
+
+Grant Screen Recording to the terminal or IDE first, then:
+
+```sh
+cargo test -p juvo-core mac_capture_smoke -- --ignored --nocapture
+```
+
+Captures the primary display once and prints only its size and capture time.
+Expected: `captured WxH in …` and `1 passed`.
+
+## Windows compile check without CI
+
+```sh
+rustup target add x86_64-pc-windows-msvc
+cargo clippy -p juvo-core --all-targets --target x86_64-pc-windows-msvc -- -D warnings
+```

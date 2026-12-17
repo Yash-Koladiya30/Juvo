@@ -1,0 +1,12 @@
+//! macOS implementations of the platform traits.
+
+mod capture;
+
+pub use capture::MacScreenSource;
+
+/// Moves a non-`Send` Objective-C object out of a completion handler.
+/// Safe here because the sender never touches the object after sending,
+/// and the receiver is the only user afterwards.
+struct SendBox<T>(T);
+// SAFETY: see the type docs; ownership is handed over exactly once.
+unsafe impl<T> Send for SendBox<T> {}
