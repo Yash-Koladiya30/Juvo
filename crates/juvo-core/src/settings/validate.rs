@@ -5,6 +5,7 @@ use std::ops::RangeInclusive;
 use super::hotkey::Hotkey;
 use super::model::{CloudProviderKind, Settings};
 use crate::mode::Mode;
+use crate::providers::BaseUrl;
 
 pub const UI_LOCALES: [&str; 5] = ["en-US", "en-GB", "en-CA", "en-IN", "hi-IN"];
 
@@ -101,13 +102,20 @@ impl Settings {
         for (i, p) in self.cloud.providers.iter().enumerate() {
             let field = format!("cloud.providers[{i}].base_url");
             match &p.base_url {
-                Some(u) if !(u.starts_with("https://") || u.starts_with("http://")) => {
-                    issue(&mut out, &field, "must start with http:// or https://")
+                Some(u) => {
+                    if let Err(e) = BaseUrl::parse(u) {
+                        issue(&mut out, &field, e);
+                    }
                 }
                 None if p.kind == CloudProviderKind::OpenAiCompatible => {
                     issue(&mut out, &field, "required for OpenAI-compatible providers")
                 }
-                _ => {}
+                None => {}
+            }
+        }
+        if let Some(id) = &self.models.planner {
+            if !self.cloud.providers.iter().any(|p| p.id() == *id) {
+                issue(&mut out, "models.planner", "no such provider");
             }
         }
         out
@@ -136,6 +144,7 @@ impl Settings {
                 "models.idle_unload_secs" => {
                     self.models.idle_unload_secs = d.models.idle_unload_secs
                 }
+                "models.planner" => self.models.planner = None,
                 _ if f.starts_with("safety.") => self.safety = d.safety.clone(),
                 _ if f.starts_with("cloud.providers[") => {
                     // Keep the provider but switch it off until the user fixes it.
@@ -235,6 +244,25 @@ mod tests {
             .validate()
             .iter()
             .all(|i| i.field == "cloud.providers[0].base_url"));
+    }
+
+    #[test]
+    fn a_missing_planner_falls_back_to_the_built_in_model() {
+        let mut s = Settings::default();
+        s.models.planner = Some("ollama".into());
+        assert_eq!(s.repair().len(), 1);
+        assert_eq!(s.models.planner, None);
+
+        s.cloud.providers = vec![CloudProvider {
+            kind: CloudProviderKind::Ollama,
+            enabled: true,
+            base_url: None,
+            model: None,
+            send_screenshots: true,
+        }];
+        s.models.planner = Some("ollama".into());
+        assert!(s.repair().is_empty());
+        assert_eq!(s.models.planner.as_deref(), Some("ollama"));
     }
 
     #[test]

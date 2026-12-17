@@ -79,8 +79,40 @@ pub enum ModelError {
     NoVision,
     #[error("prompt is too long for the model's context")]
     ContextOverflow,
+    #[error("cannot reach {0}")]
+    Unreachable(String),
+    #[error("the API key was not accepted")]
+    Unauthorized,
+    #[error("the provider does not offer this model")]
+    UnknownModel,
+    #[error("the provider is limiting requests, or the account is out of credit")]
+    RateLimited,
+    #[error("the provider is overloaded")]
+    Overloaded,
+    #[error("the model declined this request")]
+    Refused,
+    #[error("the model took too long to answer")]
+    Timeout,
+    /// Never put a provider's own error text here: it can repeat the prompt.
     #[error("model error: {0}")]
     Backend(String),
+}
+
+impl ModelError {
+    /// Asking again about a fresh look at the screen cannot help.
+    pub fn is_lasting(&self) -> bool {
+        match self {
+            ModelError::NotLoaded
+            | ModelError::NoVision
+            | ModelError::Unreachable(_)
+            | ModelError::Unauthorized
+            | ModelError::UnknownModel
+            | ModelError::RateLimited
+            | ModelError::Overloaded
+            | ModelError::Refused => true,
+            ModelError::ContextOverflow | ModelError::Timeout | ModelError::Backend(_) => false,
+        }
+    }
 }
 
 /// A text (optionally vision) model that streams its output.

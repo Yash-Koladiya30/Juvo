@@ -7,6 +7,7 @@
 //! keychain via `platform::SecretStore`.
 
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 use crate::mode::Mode;
 use crate::platform::AppId;
@@ -145,6 +146,8 @@ pub struct Models {
     pub tier_override: Option<HardwareTier>,
     /// Unload local models after this many idle seconds.
     pub idle_unload_secs: u32,
+    /// Which model plans: a [`CloudProvider::id`], or `None` for Juvo's own.
+    pub planner: Option<String>,
 }
 
 impl Default for Models {
@@ -152,6 +155,7 @@ impl Default for Models {
         Self {
             tier_override: None,
             idle_unload_secs: 300,
+            planner: None,
         }
     }
 }
@@ -159,19 +163,37 @@ impl Default for Models {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CloudProviderKind {
-    OpenAiCompatible,
+    OpenAi,
     Anthropic,
     Gemini,
     Ollama,
     LmStudio,
+    /// Any other server that speaks OpenAI's chat format: Jan, llama.cpp,
+    /// vLLM, a company gateway. Always has a `base_url`.
+    OpenAiCompatible,
 }
 
-/// One optional cloud (or local-server) model provider. The API key is not
-/// here: it is stored in the keychain under [`CloudProvider::secret_key`].
+impl CloudProviderKind {
+    fn id(self) -> &'static str {
+        match self {
+            CloudProviderKind::OpenAi => "openai",
+            CloudProviderKind::Anthropic => "anthropic",
+            CloudProviderKind::Gemini => "gemini",
+            CloudProviderKind::Ollama => "ollama",
+            CloudProviderKind::LmStudio => "lm_studio",
+            CloudProviderKind::OpenAiCompatible => "openai_compatible",
+        }
+    }
+}
+
+/// One optional model provider: a cloud service or a server on this computer
+/// or network. The API key is not here: it is stored in the keychain under
+/// [`CloudProvider::secret_key`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CloudProvider {
     pub kind: CloudProviderKind,
     pub enabled: bool,
+    /// `None` = the provider's usual address.
     pub base_url: Option<String>,
     pub model: Option<String>,
     /// When false, only element lists and text are sent, never screenshots.
@@ -184,23 +206,33 @@ fn yes() -> bool {
 }
 
 impl CloudProvider {
+    /// Names this provider in settings and the keychain. A custom address is
+    /// part of it, so changing the address also leaves the old key behind: a
+    /// key is only ever sent to the server it was entered for.
+    pub fn id(&self) -> String {
+        let kind = self.kind.id();
+        match &self.base_url {
+            None => kind.to_owned(),
+            Some(url) => {
+                let url = url.trim().trim_end_matches('/').to_ascii_lowercase();
+                let hash = Sha256::digest(url.as_bytes());
+                let short: String = hash.iter().take(8).map(|b| format!("{b:02x}")).collect();
+                format!("{kind}.{short}")
+            }
+        }
+    }
+
     /// Keychain entry name for this provider's API key.
     pub fn secret_key(&self) -> String {
-        let kind = match self.kind {
-            CloudProviderKind::OpenAiCompatible => "openai_compatible",
-            CloudProviderKind::Anthropic => "anthropic",
-            CloudProviderKind::Gemini => "gemini",
-            CloudProviderKind::Ollama => "ollama",
-            CloudProviderKind::LmStudio => "lm_studio",
-        };
-        format!("cloud.{kind}.api_key")
+        format!("cloud.{}.api_key", self.id())
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Cloud {
-    /// Master switch. Off by default: Juvo is fully local unless turned on.
+    /// Master switch for anything that leaves this computer. Off by default.
+    /// Servers on this computer only need their own `enabled`.
     pub enabled: bool,
     pub providers: Vec<CloudProvider>,
 }

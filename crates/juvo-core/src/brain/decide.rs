@@ -187,7 +187,9 @@ impl Decider for ModelDecider<'_> {
             out.push_str(t);
             ControlFlow::Continue(())
         });
-        match (ok, out.trim()) {
+        // Models without grammar support may answer "Yes.".
+        let answer = out.trim().trim_end_matches('.').to_lowercase();
+        match (ok, answer.as_str()) {
             (Ok(_), "yes") => true,
             (Ok(_), "no") => {
                 // A model may never lower risk below the heuristic floor.

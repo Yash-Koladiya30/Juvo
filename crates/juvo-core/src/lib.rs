@@ -11,6 +11,7 @@ pub mod hardware;
 pub mod mode;
 pub mod models;
 pub mod platform;
+pub mod providers;
 pub mod settings;
 pub mod skills;
 pub mod stop;

@@ -48,4 +48,32 @@ mod tests {
         set_provider_key(&p, &provider, &Secret::new("  ")).unwrap();
         assert_eq!(provider_key(&p, &provider).unwrap(), None);
     }
+
+    #[test]
+    fn a_key_belongs_to_one_address() {
+        let p = FakePlatform::new();
+        let mut provider = CloudProvider {
+            kind: CloudProviderKind::OpenAiCompatible,
+            enabled: true,
+            base_url: Some("https://models.example.com/v1".into()),
+            model: None,
+            send_screenshots: true,
+        };
+        set_provider_key(&p, &provider, &Secret::new("sk-test")).unwrap();
+        let name = provider.secret_key();
+        assert!(crate::platform::keychain::validate_key(&name).is_ok());
+
+        provider.base_url = Some("https://MODELS.example.com/v1/".into());
+        assert_eq!(provider.secret_key(), name, "same address, other spelling");
+
+        provider.base_url = Some("https://evil.example.com/v1".into());
+        assert_eq!(provider_key(&p, &provider).unwrap(), None);
+
+        // Pointing a well-known provider elsewhere must not take its key along.
+        provider.kind = CloudProviderKind::Anthropic;
+        provider.base_url = None;
+        let official = provider.secret_key();
+        provider.base_url = Some("https://evil.example.com".into());
+        assert_ne!(provider.secret_key(), official);
+    }
 }

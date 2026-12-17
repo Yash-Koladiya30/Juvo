@@ -38,9 +38,9 @@ pub fn run_task(
                 TurnResult::Done(s) => TaskResult::Done(s),
                 TurnResult::Stopped => TaskResult::Stopped,
                 TurnResult::Paused => TaskResult::Paused,
-                TurnResult::NeedsReplan(why) | TurnResult::LimitReached(why) => {
-                    TaskResult::GaveUp(why)
-                }
+                TurnResult::NeedsReplan(why)
+                | TurnResult::LimitReached(why)
+                | TurnResult::ModelFailed(why) => TaskResult::GaveUp(why),
                 // Instant intents finish in one go.
                 TurnResult::LookAgain | TurnResult::Unconfirmed(_) => {
                     TaskResult::Done("done".into())
@@ -75,7 +75,9 @@ pub fn run_task(
             TurnResult::Done(s) => break TaskResult::Done(s),
             TurnResult::Stopped => break TaskResult::Stopped,
             TurnResult::Paused => break TaskResult::Paused,
-            TurnResult::LimitReached(why) => break TaskResult::GaveUp(why),
+            TurnResult::LimitReached(why) | TurnResult::ModelFailed(why) => {
+                break TaskResult::GaveUp(why)
+            }
             // Every such turn carried out a step, so the step limit ends it.
             TurnResult::LookAgain => {}
             TurnResult::Unconfirmed(summary) => history.push(format!(

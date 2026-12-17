@@ -29,7 +29,12 @@ fn id(p: &FakePlatform, name: &str) -> u32 {
     .id
 }
 
-fn run(p: &FakePlatform, m: &ScriptedModel, request: &str, limits: Safety) -> TaskOutcome {
+fn run(
+    p: &FakePlatform,
+    m: &dyn crate::brain::model::Model,
+    request: &str,
+    limits: Safety,
+) -> TaskOutcome {
     let s = Session {
         platform: p,
         model: m,
@@ -239,4 +244,37 @@ fn clicking_a_text_field_puts_the_cursor_in_it_without_the_mouse() {
     );
     assert_eq!(o.result, TaskResult::Done("ok".into()));
     assert!(!p.actions().iter().any(RecordedAction::is_raw_input));
+}
+
+#[test]
+fn a_model_that_cannot_be_used_ends_the_task_at_once() {
+    use crate::brain::model::{GenRequest, GenStats, Model, ModelError};
+    use std::ops::ControlFlow;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct NoKey(AtomicUsize);
+    impl Model for NoKey {
+        fn name(&self) -> &str {
+            "no-key"
+        }
+        fn supports_vision(&self) -> bool {
+            false
+        }
+        fn generate(
+            &self,
+            _: &GenRequest,
+            _: &mut dyn FnMut(&str) -> ControlFlow<()>,
+        ) -> Result<GenStats, ModelError> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Err(ModelError::Unauthorized)
+        }
+    }
+    let p = fixture::platform();
+    let m = NoKey(AtomicUsize::new(0));
+    let out = run(&p, &m, "save this form please", Safety::default());
+    assert_eq!(
+        out.result,
+        TaskResult::GaveUp("the API key was not accepted".into())
+    );
+    assert_eq!(m.0.load(Ordering::SeqCst), 1, "asking again cannot help");
 }

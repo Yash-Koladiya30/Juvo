@@ -64,6 +64,8 @@ pub enum TurnResult {
     NeedsReplan(String),
     /// The step or time limit was reached; the task cannot go on.
     LimitReached(String),
+    /// The model cannot be used at all (no connection, wrong key, refused).
+    ModelFailed(String),
     Paused,
     Stopped,
 }
@@ -646,8 +648,10 @@ impl Session<'_> {
                 }
             }
         });
-        if let Err(e) = planned {
-            return TurnResult::NeedsReplan(format!("planner failed: {e}"));
+        match planned {
+            Err(e) if e.is_lasting() => return TurnResult::ModelFailed(e.to_string()),
+            Err(e) => return TurnResult::NeedsReplan(format!("planner failed: {e}")),
+            Ok(_) => {}
         }
         match result {
             Some(r) => r,
