@@ -164,6 +164,8 @@ impl Default for Models {
 #[serde(rename_all = "snake_case")]
 pub enum CloudProviderKind {
     OpenAi,
+    /// The user's ChatGPT plan, through "Sign in with ChatGPT". No API key.
+    ChatGpt,
     Anthropic,
     Gemini,
     Ollama,
@@ -177,6 +179,7 @@ impl CloudProviderKind {
     fn id(self) -> &'static str {
         match self {
             CloudProviderKind::OpenAi => "openai",
+            CloudProviderKind::ChatGpt => "chatgpt",
             CloudProviderKind::Anthropic => "anthropic",
             CloudProviderKind::Gemini => "gemini",
             CloudProviderKind::Ollama => "ollama",

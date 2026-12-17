@@ -13,9 +13,18 @@ pub struct Request {
     pub path: String,
     pub headers: Vec<(String, String)>,
     pub body: Value,
+    /// The body as sent, for forms.
+    pub raw: String,
 }
 
 impl Request {
+    /// One field of a form.
+    pub fn field(&self, name: &str) -> Option<String> {
+        form_urlencoded::parse(self.raw.as_bytes())
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.into_owned())
+    }
+
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers
             .iter()
@@ -151,5 +160,6 @@ fn read(stream: &std::net::TcpStream) -> Option<Request> {
         path,
         headers,
         body: serde_json::from_slice(&body).unwrap_or_default(),
+        raw: String::from_utf8_lossy(&body).into_owned(),
     })
 }

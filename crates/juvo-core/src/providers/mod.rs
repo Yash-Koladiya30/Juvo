@@ -7,11 +7,13 @@
 //! allows that. Keys come from the OS keychain. Nothing here logs prompts,
 //! answers or a provider's error text, which can repeat the prompt.
 //!
-//! Juvo does not read other apps' sign-ins (Claude, ChatGPT, Gemini): see
-//! "Questions for owner" in docs/PLAN.md.
+//! A ChatGPT plan can be used through OpenAI's own sign-in ([`chatgpt`]).
+//! Juvo never reads the sign-ins of other apps, and Claude and Gemini need an
+//! API key, because their terms do not let other apps use a plan.
 
 mod anthropic;
 mod base_url;
+pub mod chatgpt;
 mod connect;
 pub mod discover;
 mod gemini;
@@ -20,12 +22,16 @@ mod image;
 mod ollama;
 mod openai;
 mod remote;
+mod responses;
 mod stream;
 #[cfg(test)]
 mod test_server;
 
 pub use base_url::BaseUrl;
-pub use connect::{connect, connect_planner, list_models, ConnectError, Connection};
+pub use connect::{
+    connect, connect_chatgpt, connect_planner, list_chatgpt_models, list_models, ConnectError,
+    Connection,
+};
 pub use remote::RemoteModel;
 
 /// Where a request goes. The bar shows this for every request.

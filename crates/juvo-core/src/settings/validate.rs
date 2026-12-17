@@ -102,6 +102,9 @@ impl Settings {
         for (i, p) in self.cloud.providers.iter().enumerate() {
             let field = format!("cloud.providers[{i}].base_url");
             match &p.base_url {
+                Some(_) if p.kind == CloudProviderKind::ChatGpt => {
+                    issue(&mut out, &field, "cannot be changed for ChatGPT")
+                }
                 Some(u) => {
                     if let Err(e) = BaseUrl::parse(u) {
                         issue(&mut out, &field, e);

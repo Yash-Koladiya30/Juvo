@@ -12,6 +12,9 @@ use super::image::jpeg_base64;
 use super::stream::{Events, Framing, ThinkFilter};
 use crate::brain::model::{GenRequest, GenStats, Model, ModelError};
 
+/// Some providers take no length limit, so Juvo stops a runaway answer here.
+const MAX_BYTES_PER_TOKEN: usize = 16;
+
 /// Extra tries when a provider is briefly overloaded.
 const RETRIES: u32 = 2;
 
@@ -82,7 +85,11 @@ impl RemoteModel {
             .collect();
         match &failure.field {
             // Naming a field Juvo cannot do without leaves nothing to try.
-            Some(named) => sent.into_iter().filter(|f| named == f).collect(),
+            // It may name a part of a field, as in "reasoning.effort".
+            Some(named) => {
+                let top = named.split(['.', '[']).next().unwrap_or(named);
+                sent.into_iter().filter(|f| top == *f).collect()
+            }
             None => sent,
         }
     }
@@ -159,6 +166,7 @@ impl Model for RemoteModel {
         };
 
         let mut stopped = false;
+        let mut left = request.max_tokens as usize * MAX_BYTES_PER_TOKEN;
         while let Some(data) = events.next().map_err(|e| self.http.read_error(&e))? {
             if data.trim() == "[DONE]" {
                 finished = true;
@@ -172,7 +180,10 @@ impl Model for RemoteModel {
             stats.prompt_tokens = reply.prompt_tokens.unwrap_or(stats.prompt_tokens);
             stats.output_tokens = reply.output_tokens.unwrap_or(stats.output_tokens);
             finished |= reply.finished;
-            if hand_over(&think.push(&reply.text), &mut stats).is_break() {
+            let text = think.push(&reply.text);
+            let too_much = text.len() > left;
+            left = left.saturating_sub(text.len());
+            if hand_over(&text, &mut stats).is_break() || too_much {
                 stopped = true;
                 break;
             }

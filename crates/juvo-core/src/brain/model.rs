@@ -83,6 +83,10 @@ pub enum ModelError {
     Unreachable(String),
     #[error("the API key was not accepted")]
     Unauthorized,
+    #[error("sign in with ChatGPT again")]
+    SignedOut,
+    #[error("this ChatGPT account cannot be used here; check its plan and settings")]
+    PlanUnavailable,
     #[error("the provider does not offer this model")]
     UnknownModel,
     #[error("the provider is limiting requests, or the account is out of credit")]
@@ -106,6 +110,8 @@ impl ModelError {
             | ModelError::NoVision
             | ModelError::Unreachable(_)
             | ModelError::Unauthorized
+            | ModelError::SignedOut
+            | ModelError::PlanUnavailable
             | ModelError::UnknownModel
             | ModelError::RateLimited
             | ModelError::Overloaded

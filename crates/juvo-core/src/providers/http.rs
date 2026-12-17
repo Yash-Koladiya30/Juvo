@@ -2,6 +2,7 @@
 //! errors that never carry what a server wrote.
 
 use std::io::{self, BufReader, Read};
+use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::Value;
@@ -9,6 +10,7 @@ use ureq::http::Response;
 use ureq::{Agent, Body, Error as UreqError};
 
 use super::base_url::{BaseUrl, Place};
+use super::responses::plan_error;
 use crate::brain::model::ModelError;
 
 /// Only the start of an error answer is read.
@@ -16,11 +18,42 @@ const MAX_ERROR_BODY: u64 = 64 << 10;
 /// Model lists can be long, but not this long.
 const MAX_JSON_BODY: u64 = 16 << 20;
 
+/// A sign-in whose token changes over time.
+pub(super) trait Bearer: Send + Sync {
+    fn token(&self) -> Result<String, ModelError>;
+    /// The server turned the last token down: get a new one next time.
+    fn forget(&self);
+}
+
 pub(super) struct Http {
     agent: Agent,
     base: BaseUrl,
     /// Includes the API key, so this type has no `Debug`.
     headers: Vec<(&'static str, String)>,
+    bearer: Option<Arc<dyn Bearer>>,
+}
+
+/// HTTP settings every connection shares.
+pub(super) fn agent(place: Place, connect: Duration, wait: Duration) -> Agent {
+    let mut config = Agent::config_builder()
+        .user_agent("Juvo")
+        .tls_config(
+            ureq::tls::TlsConfig::builder()
+                .provider(ureq::tls::TlsProvider::NativeTls)
+                .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+                .build(),
+        )
+        .http_status_as_error(false)
+        // A redirect could carry the prompt and key to another host.
+        .max_redirects(0)
+        .max_redirects_will_error(false)
+        .timeout_connect(Some(connect))
+        .timeout_recv_response(Some(wait))
+        .timeout_per_read(Some(wait));
+    if place != Place::Internet {
+        config = config.proxy(None);
+    }
+    config.build().new_agent()
 }
 
 /// Why a request failed, with what the caller needs to react.
@@ -66,29 +99,17 @@ impl Http {
         connect: Duration,
         wait: Duration,
     ) -> Self {
-        let mut config = Agent::config_builder()
-            .user_agent("Juvo")
-            .tls_config(
-                ureq::tls::TlsConfig::builder()
-                    .provider(ureq::tls::TlsProvider::NativeTls)
-                    .root_certs(ureq::tls::RootCerts::PlatformVerifier)
-                    .build(),
-            )
-            .http_status_as_error(false)
-            // A redirect could carry the prompt and key to another host.
-            .max_redirects(0)
-            .max_redirects_will_error(false)
-            .timeout_connect(Some(connect))
-            .timeout_recv_response(Some(wait))
-            .timeout_per_read(Some(wait));
-        if base.place() != Place::Internet {
-            config = config.proxy(None);
-        }
         Self {
-            agent: config.build().new_agent(),
+            agent: agent(base.place(), connect, wait),
             base,
             headers,
+            bearer: None,
         }
+    }
+
+    pub fn with_bearer(mut self, bearer: Arc<dyn Bearer>) -> Self {
+        self.bearer = Some(bearer);
+        self
     }
 
     /// The same connection settings for another part of the same server.
@@ -97,6 +118,7 @@ impl Http {
             agent: self.agent.clone(),
             base,
             headers: self.headers.clone(),
+            bearer: self.bearer.clone(),
         }
     }
 
@@ -105,33 +127,67 @@ impl Http {
     }
 
     pub fn get(&self, path: &str) -> Result<Value, Failure> {
-        let mut req = self.agent.get(format!("{}{path}", self.base.as_str()));
-        for (k, v) in &self.headers {
-            req = req.header(*k, v);
-        }
-        self.json(req.call())
+        let url = format!("{}{path}", self.base.as_str());
+        self.json(self.signed(|headers| {
+            let mut req = self.agent.get(&url);
+            for (k, v) in headers {
+                req = req.header(*k, v);
+            }
+            req.call()
+        })?)
     }
 
     pub fn post(&self, path: &str, body: &Value) -> Result<Value, Failure> {
-        self.json(self.send(path, body))
+        self.json(self.send(path, body)?)
     }
 
     /// Posts and returns the answer as it arrives. Dropping the reader
     /// closes the connection, which stops the model.
     pub fn stream(&self, path: &str, body: &Value) -> Result<BufReader<impl Read>, Failure> {
-        let resp = self.check(self.send(path, body))?;
+        let resp = self.check(self.send(path, body)?)?;
         Ok(BufReader::new(resp.into_body().into_reader()))
     }
 
-    fn send(&self, path: &str, body: &Value) -> Result<Response<Body>, UreqError> {
-        let mut req = self
-            .agent
-            .post(format!("{}{path}", self.base.as_str()))
-            .header("content-type", "application/json");
-        for (k, v) in &self.headers {
-            req = req.header(*k, v);
+    fn send(&self, path: &str, body: &Value) -> Result<Result<Response<Body>, UreqError>, Failure> {
+        let url = format!("{}{path}", self.base.as_str());
+        let body = body.to_string();
+        self.signed(|headers| {
+            let mut req = self
+                .agent
+                .post(&url)
+                .header("content-type", "application/json");
+            for (k, v) in headers {
+                req = req.header(*k, v);
+            }
+            req.send(body.as_str())
+        })
+    }
+
+    /// Adds the headers. A sign-in gets one more chance with a new token.
+    fn signed(
+        &self,
+        call: impl Fn(&[(&'static str, String)]) -> Result<Response<Body>, UreqError>,
+    ) -> Result<Result<Response<Body>, UreqError>, Failure> {
+        let Some(bearer) = &self.bearer else {
+            return Ok(call(&self.headers));
+        };
+        let mut tries = 0;
+        loop {
+            let token = bearer.token().map_err(|error| Failure {
+                error,
+                status: None,
+                field: None,
+            })?;
+            let mut headers = self.headers.clone();
+            headers.push(("authorization", format!("Bearer {token}")));
+            let result = call(&headers);
+            let turned_down = result.as_ref().is_ok_and(|r| r.status().as_u16() == 401);
+            if !turned_down || tries > 0 {
+                return Ok(result);
+            }
+            tries += 1;
+            bearer.forget();
         }
-        req.send(body.to_string())
     }
 
     fn json(&self, result: Result<Response<Body>, UreqError>) -> Result<Value, Failure> {
@@ -203,7 +259,9 @@ fn failure(status: u16, body: &Value) -> Failure {
     let bad_key = body["error"]["details"]
         .as_array()
         .is_some_and(|d| d.iter().any(|x| x["reason"] == "API_KEY_INVALID"));
+    let of_plan = code("code").starts_with("subscription_sharing_");
     let error = match status {
+        _ if of_plan => plan_error(&body["error"]),
         _ if too_long => ModelError::ContextOverflow,
         _ if bad_key => ModelError::Unauthorized,
         300..=399 => ModelError::Backend("the server tried to send Juvo elsewhere".into()),

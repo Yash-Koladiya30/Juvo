@@ -14,6 +14,11 @@ fn provider(kind: Kind, url: Option<&str>, model: &str) -> CloudProvider {
     }
 }
 
+/// No ChatGPT sign-in.
+fn nobody() -> Arc<ChatGpt> {
+    Arc::new(ChatGpt::new(Arc::new(FakePlatform::new())))
+}
+
 fn key() -> Secret {
     Secret::new("sk-test")
 }
@@ -255,17 +260,21 @@ fn the_chosen_planner_is_used_or_reported_never_replaced() {
     let s = ollama_server();
     let keys = FakePlatform::new();
     let mut settings = Settings::default();
-    assert!(connect_planner(&settings, &keys).unwrap().is_none());
+    assert!(connect_planner(&settings, &keys, &nobody())
+        .unwrap()
+        .is_none());
 
     let p = provider(Kind::Ollama, Some(&s.url), "mine");
     settings.models.planner = Some(p.id());
     settings.cloud.providers = vec![p];
-    let c = connect_planner(&settings, &keys).unwrap().unwrap();
+    let c = connect_planner(&settings, &keys, &nobody())
+        .unwrap()
+        .unwrap();
     assert_eq!(c.model.name(), "mine");
 
     settings.cloud.providers[0].enabled = false;
     assert_eq!(
-        connect_planner(&settings, &keys).map(|_| ()),
+        connect_planner(&settings, &keys, &nobody()).map(|_| ()),
         Err(ConnectError::Off)
     );
 }
@@ -279,7 +288,9 @@ fn the_planner_key_comes_from_the_keychain() {
     let mut settings = Settings::default();
     settings.models.planner = Some(p.id());
     settings.cloud.providers = vec![p];
-    connect_planner(&settings, &keys).unwrap().unwrap();
+    connect_planner(&settings, &keys, &nobody())
+        .unwrap()
+        .unwrap();
     assert_eq!(
         s.requests()[0].header("authorization"),
         Some("Bearer from-keychain")

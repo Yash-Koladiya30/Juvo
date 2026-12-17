@@ -1,14 +1,18 @@
 //! From a provider in the settings to a model Juvo can use.
 
+use std::sync::Arc;
+
 use serde_json::{json, Value};
 
 use super::anthropic::{self, Anthropic};
 use super::base_url::{BaseUrl, Place};
+use super::chatgpt::ChatGpt;
 use super::gemini::{self, Gemini};
 use super::http::{Failure, Http};
 use super::ollama::{self, Ollama};
 use super::openai::{self, can_chat, Flavor, OpenAi};
 use super::remote::{Api, RemoteModel};
+use super::responses::Responses;
 use super::{Destination, ModelInfo};
 use crate::brain::model::ModelError;
 use crate::platform::{PlatformError, Secret, SecretStore};
@@ -17,6 +21,7 @@ use crate::settings::{CloudProvider, CloudProviderKind as Kind, Settings};
 
 const LM_STUDIO_URL: &str = "http://127.0.0.1:1234/v1";
 const OLLAMA_CLOUD: &str = "Ollama Cloud";
+const CHATGPT: &str = "your ChatGPT plan";
 
 pub struct Connection {
     pub model: RemoteModel,
@@ -34,6 +39,8 @@ pub enum ConnectError {
     NoModel,
     #[error("add an API key first")]
     NoKey,
+    #[error("sign in with ChatGPT first")]
+    NotSignedIn,
     #[error("the server address {0}")]
     Address(&'static str),
     #[error(transparent)]
@@ -52,6 +59,7 @@ impl From<Failure> for ConnectError {
 pub fn connect_planner(
     settings: &Settings,
     secrets: &dyn SecretStore,
+    chatgpt: &Arc<ChatGpt>,
 ) -> Result<Option<Connection>, ConnectError> {
     let Some(id) = &settings.models.planner else {
         return Ok(None);
@@ -64,6 +72,9 @@ pub fn connect_planner(
         .find(|p| p.id() == *id)
         .filter(|p| p.enabled)
         .ok_or(ConnectError::Off)?;
+    if provider.kind == Kind::ChatGpt {
+        return connect_chatgpt(provider, chatgpt, settings.cloud.enabled).map(Some);
+    }
     let key = provider_key(secrets, provider).map_err(ConnectError::Keychain)?;
     connect(provider, key.as_ref(), settings.cloud.enabled).map(Some)
 }
@@ -75,15 +86,7 @@ pub fn connect(
     key: Option<&Secret>,
     allow_cloud: bool,
 ) -> Result<Connection, ConnectError> {
-    let model = provider
-        .model
-        .as_deref()
-        .map(str::trim)
-        .filter(|m| !m.is_empty())
-        .ok_or(ConnectError::NoModel)?;
-    if !is_model_id(model) {
-        return Err(ModelError::UnknownModel.into());
-    }
+    let model = chosen_model(provider)?;
     let server = Server::new(provider, key, allow_cloud)?;
     let mut destination = server.destination.clone();
     let http = server.http;
@@ -119,6 +122,8 @@ pub fn connect(
                 }),
             )
         }
+        // `Server::new` has already sent this one to `connect_chatgpt`.
+        Kind::ChatGpt => return Err(ConnectError::NotSignedIn),
         Kind::Ollama => {
             let tags = http.get("/api/tags")?;
             let tag = find_tag(&tags, model).ok_or(ModelError::UnknownModel)?;
@@ -187,6 +192,81 @@ pub fn list_models(
     )?)
 }
 
+/// Connects to a model the user's ChatGPT plan pays for.
+pub fn connect_chatgpt(
+    provider: &CloudProvider,
+    chatgpt: &Arc<ChatGpt>,
+    allow_cloud: bool,
+) -> Result<Connection, ConnectError> {
+    let model = chosen_model(provider)?;
+    let server = plan_server(provider, chatgpt, allow_cloud)?;
+    let offered = server_models(Kind::ChatGpt, &server.http, &server.destination)?;
+    if !offered.iter().any(|m| m.id == model) {
+        return Err(ModelError::UnknownModel.into());
+    }
+    Ok(Connection {
+        model: RemoteModel::new(
+            model.to_owned(),
+            provider.send_screenshots,
+            server.http,
+            Box::new(Responses {
+                model: model.into(),
+            }),
+        ),
+        destination: server.destination,
+    })
+}
+
+/// The models the signed-in plan includes, best first as OpenAI orders them.
+pub fn list_chatgpt_models(
+    provider: &CloudProvider,
+    chatgpt: &Arc<ChatGpt>,
+    allow_cloud: bool,
+) -> Result<Vec<ModelInfo>, ConnectError> {
+    let server = plan_server(provider, chatgpt, allow_cloud)?;
+    Ok(server_models(
+        Kind::ChatGpt,
+        &server.http,
+        &server.destination,
+    )?)
+}
+
+fn plan_server(
+    provider: &CloudProvider,
+    chatgpt: &Arc<ChatGpt>,
+    allow_cloud: bool,
+) -> Result<Server, ConnectError> {
+    let destination = Destination::Cloud(CHATGPT.into());
+    allowed(&destination, allow_cloud)?;
+    if provider.base_url.is_some() {
+        // The sign-in must never reach another server.
+        return Err(ConnectError::Address("cannot be changed for ChatGPT"));
+    }
+    let account = chatgpt.account().map_err(ConnectError::Keychain)?;
+    if !account.is_some_and(|a| a.signed_in) {
+        return Err(ConnectError::NotSignedIn);
+    }
+    let base = BaseUrl::parse(chatgpt.api_url()).map_err(ConnectError::Address)?;
+    Ok(Server {
+        http: Http::new(base, Vec::new()).with_bearer(chatgpt.clone()),
+        destination,
+    })
+}
+
+fn chosen_model(provider: &CloudProvider) -> Result<&str, ConnectError> {
+    let model = provider
+        .model
+        .as_deref()
+        .map(str::trim)
+        .filter(|m| !m.is_empty())
+        .ok_or(ConnectError::NoModel)?;
+    if is_model_id(model) {
+        Ok(model)
+    } else {
+        Err(ModelError::UnknownModel.into())
+    }
+}
+
 /// A server Juvo may talk to. Building one is what checks that.
 struct Server {
     http: Http,
@@ -200,6 +280,7 @@ impl Server {
         allow_cloud: bool,
     ) -> Result<Self, ConnectError> {
         let (default, name, needs_key) = match provider.kind {
+            Kind::ChatGpt => return Err(ConnectError::NotSignedIn),
             Kind::Anthropic => (Some(anthropic::URL), "Anthropic", true),
             Kind::OpenAi => (Some(openai::URL), "OpenAI", true),
             Kind::Gemini => (Some(gemini::URL), "Google Gemini", true),
@@ -300,6 +381,11 @@ pub(super) fn server_models(
                     m["capabilities"]["image_input"]["supported"].as_bool(),
                 )
             })
+            .collect(),
+        Kind::ChatGpt => array(&http.get("/models")?["models"])
+            .iter()
+            .filter(|m| m["visibility"] == "list")
+            .map(|m| info(&text(&m["slug"]), &text(&m["display_name"]), None))
             .collect(),
         Kind::Gemini => array(&http.get("/v1beta/models?pageSize=1000")?["models"])
             .iter()
