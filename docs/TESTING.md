@@ -1,0 +1,34 @@
+# Testing Juvo
+
+## Automated checks
+
+Run before every commit (CI runs the same on macOS and Windows):
+
+```sh
+cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+pnpm lint && pnpm typecheck && pnpm test
+```
+
+Automated tests never touch the real mouse, keyboard, screen or keychain. They use
+`juvo_core::platform::fake::FakePlatform` (feature `fake`, always on in unit tests).
+
+## Manual smoke checks
+
+These touch the real OS and are `#[ignore]`d. Run them by hand on a developer machine
+(macOS and Windows) when the code they cover changes.
+
+### Keychain (`platform::keychain`)
+
+```sh
+cargo test -p juvo-core keychain_smoke -- --ignored
+```
+
+Writes, overwrites, reads and deletes `smoke.test_key` under the service
+`app.juvo.desktop.smoke-test`, then checks it is gone. Expected: `1 passed`.
+On macOS the first run may show a Keychain access prompt; choose "Always Allow".
+Afterwards, Keychain Access (macOS) or Credential Manager (Windows) should show no
+leftover `app.juvo.desktop.smoke-test` entry.
+
+| Date       | OS                 | Result |
+| ---------- | ------------------ | ------ |
+| 2026-12-17 | macOS 26.6 (arm64) | passed |
