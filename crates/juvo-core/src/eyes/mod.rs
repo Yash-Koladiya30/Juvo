@@ -5,6 +5,8 @@
 
 mod change;
 mod elements;
+mod mask;
 
 pub use change::{ChangeDetector, ChangeResult, FrameWatcher};
 pub use elements::{ElementList, ListOptions, NumberedElement};
+pub use mask::{mask_secure_fields, HoldReason, Masked};
