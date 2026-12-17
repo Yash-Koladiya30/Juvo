@@ -5,7 +5,7 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 ## M0 Foundation
 
 - [x] Tauri 2 app scaffold with TypeScript UI (pnpm) and Rust Cargo workspace (`core/` crate with module stubs: wake, ears, eyes, brain, hands, guard, skills, voice, platform, settings, audit)
-- [ ] Lint/format/test tooling: rustfmt, clippy, ESLint, Prettier, TypeScript strict, Vitest; `pnpm lint`, `pnpm typecheck`, `pnpm test` scripts
+- [x] Lint/format/test tooling: rustfmt, clippy, ESLint, Prettier, TypeScript strict, Vitest; `pnpm lint`, `pnpm typecheck`, `pnpm test` scripts
 - [ ] CI on GitHub Actions for macOS and Windows runners running all checks
 - [ ] `platform/` traits: ScreenSource, AccessibilityTree, ElementActions, RawInput, UserInputMonitor, AppControl, Overlay, SecretStore
 - [ ] `FakePlatform` test double implementing every trait with scripted screens/trees and an action recorder
@@ -80,3 +80,4 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 ## Log
 
 - 2026-12-17 · M0 · Tauri 2 + Vite/TS scaffold, Cargo workspace (`juvo-core`, `juvo-app`), module stubs, original app icon. Mobile icons removed (out of scope).
+- 2026-12-17 · M0 · ESLint (typescript-eslint strict type-checked), Prettier, Vitest (jsdom), rustfmt config. TypeScript pinned to 6.0.x because typescript-eslint does not yet support TS 7.

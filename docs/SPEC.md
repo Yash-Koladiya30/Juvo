@@ -1,6 +1,6 @@
 # Juvo — Product Specification
 
-> **Juvo** (from Latin *iuvo*, "I help") is a local-first voice and screen assistant that operates your Mac or Windows PC for you.
+> **Juvo** (from Latin _iuvo_, "I help") is a local-first voice and screen assistant that operates your Mac or Windows PC for you.
 
 Status: v1 draft · Owner: product owner · Markets: United States, United Kingdom, Canada, India
 
@@ -35,37 +35,37 @@ Juvo runs **entirely on the user's device by default**: no account, no API key, 
 
 ### 2.1 Target users
 
-| Persona | Need |
-|---|---|
-| **Busy professional** | Offload repetitive multi-app chores (file this, reply to that, fill this form). |
-| **Accessibility user** | Motor or vision limits make mouse-heavy work slow or painful; voice-first control of any app. |
-| **Less technical user** | Wants to be *shown* how to do something (Teach mode) rather than search for help. |
-| **Privacy-conscious user** | Wants an assistant that does not send screen or voice to a server. |
+| Persona                    | Need                                                                                          |
+| -------------------------- | --------------------------------------------------------------------------------------------- |
+| **Busy professional**      | Offload repetitive multi-app chores (file this, reply to that, fill this form).               |
+| **Accessibility user**     | Motor or vision limits make mouse-heavy work slow or painful; voice-first control of any app. |
+| **Less technical user**    | Wants to be _shown_ how to do something (Teach mode) rather than search for help.             |
+| **Privacy-conscious user** | Wants an assistant that does not send screen or voice to a server.                            |
 
 ### 2.2 Example requests
 
 - "Open Settings and turn on dark mode."
-- "Mute." / "Volume to 30." / "Open Spotify." *(instant intents, no model)*
+- "Mute." / "Volume to 30." / "Open Spotify." _(instant intents, no model)_
 - "Rename the files in this folder to include today's date."
-- "Copy the totals from this spreadsheet into a new email to my manager." *(confirm before send)*
-- "Show me how to add a page number in Word." *(Teach mode)*
-- "Hey Juvo, do my weekly report." *(saved Skill)*
+- "Copy the totals from this spreadsheet into a new email to my manager." _(confirm before send)_
+- "Show me how to add a page number in Word." _(Teach mode)_
+- "Hey Juvo, do my weekly report." _(saved Skill)_
 - Hindi: "स्क्रीनशॉट लो" ("take a screenshot").
 
 ---
 
 ## 3. Platforms and requirements
 
-| | macOS | Windows |
-|---|---|---|
-| Minimum OS | macOS 13 Ventura | Windows 10 22H2 (Windows 11 recommended) |
-| CPU | Apple silicon (M1+); Intel best-effort | x86-64 with AVX2; ARM64 best-effort |
-| RAM | 8 GB minimum, 16 GB recommended | 8 GB minimum, 16 GB recommended |
-| Screen capture | ScreenCaptureKit | Windows.Graphics.Capture |
-| Accessibility | AXUIElement | UI Automation |
-| Synthetic input | CGEvent | SendInput |
-| Permissions | Screen Recording, Accessibility, Microphone | Microphone; UIAccess where needed for elevated windows |
-| Packaging | Signed + notarized `.dmg` | Signed MSIX and MSI |
+|                 | macOS                                       | Windows                                                |
+| --------------- | ------------------------------------------- | ------------------------------------------------------ |
+| Minimum OS      | macOS 13 Ventura                            | Windows 10 22H2 (Windows 11 recommended)               |
+| CPU             | Apple silicon (M1+); Intel best-effort      | x86-64 with AVX2; ARM64 best-effort                    |
+| RAM             | 8 GB minimum, 16 GB recommended             | 8 GB minimum, 16 GB recommended                        |
+| Screen capture  | ScreenCaptureKit                            | Windows.Graphics.Capture                               |
+| Accessibility   | AXUIElement                                 | UI Automation                                          |
+| Synthetic input | CGEvent                                     | SendInput                                              |
+| Permissions     | Screen Recording, Accessibility, Microphone | Microphone; UIAccess where needed for elevated windows |
+| Packaging       | Signed + notarized `.dmg`                   | Signed MSIX and MSI                                    |
 
 Juvo must never act on elevated/admin windows without telling the user it cannot or asking them to complete that step.
 
@@ -82,12 +82,12 @@ Juvo must never act on elevated/admin windows without telling the user it cannot
 
 ### 4.2 Modes
 
-| Mode | What Juvo does | Input it uses | Default |
-|---|---|---|---|
-| **Preview** | Plans and highlights each target with the Focus Halo; performs nothing. | None | — |
-| **Assist** | Acts through accessibility APIs (press, set value, focus, invoke) without taking the user's mouse pointer. Falls back to asking if an action needs raw input. | Accessibility actions | **Yes** |
-| **Autopilot** | Uses the real mouse and keyboard when accessibility cannot do the job. Opt-in per session or in settings. | Accessibility + synthetic input | — |
-| **Teach** | Draws arrows, numbered labels and short captions showing the user how to do the task. Never clicks or types. | None | — |
+| Mode          | What Juvo does                                                                                                                                                | Input it uses                   | Default |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ------- |
+| **Preview**   | Plans and highlights each target with the Focus Halo; performs nothing.                                                                                       | None                            | —       |
+| **Assist**    | Acts through accessibility APIs (press, set value, focus, invoke) without taking the user's mouse pointer. Falls back to asking if an action needs raw input. | Accessibility actions           | **Yes** |
+| **Autopilot** | Uses the real mouse and keyboard when accessibility cannot do the job. Opt-in per session or in settings.                                                     | Accessibility + synthetic input | —       |
+| **Teach**     | Draws arrows, numbered labels and short captions showing the user how to do the task. Never clicks or types.                                                  | None                            | —       |
 
 The current mode is always visible in the Juvo Bar and can be switched by voice ("Juvo, teach me") or click.
 
@@ -132,16 +132,16 @@ core/
 
 All OS access goes through traits in `platform/`. Nothing above `platform/` calls OS APIs directly.
 
-| Trait | Responsibility | macOS | Windows |
-|---|---|---|---|
-| `ScreenSource` | Frames of a display or single window, change detection | ScreenCaptureKit | Windows.Graphics.Capture |
-| `AccessibilityTree` | Snapshot of UI elements: role, name, value, bounds, state, actions | AXUIElement | UI Automation |
-| `ElementActions` | Press, focus, set value, select, scroll into view, expand | AX actions | UIA patterns (Invoke, Value, Selection, Scroll, ExpandCollapse) |
-| `RawInput` | Mouse move/click/scroll, key events, text | CGEvent | SendInput |
-| `UserInputMonitor` | Detect real user mouse/keyboard activity | CGEventTap (listen-only) | Low-level hooks (listen-only) |
-| `AppControl` | Launch/focus apps, list windows | NSWorkspace | Shell / Win32 |
-| `Overlay` | Click-through transparent overlay windows | NSWindow level | Layered topmost window |
-| `SecretStore` | Read/write secrets | Keychain | Credential Manager |
+| Trait               | Responsibility                                                     | macOS                    | Windows                                                         |
+| ------------------- | ------------------------------------------------------------------ | ------------------------ | --------------------------------------------------------------- |
+| `ScreenSource`      | Frames of a display or single window, change detection             | ScreenCaptureKit         | Windows.Graphics.Capture                                        |
+| `AccessibilityTree` | Snapshot of UI elements: role, name, value, bounds, state, actions | AXUIElement              | UI Automation                                                   |
+| `ElementActions`    | Press, focus, set value, select, scroll into view, expand          | AX actions               | UIA patterns (Invoke, Value, Selection, Scroll, ExpandCollapse) |
+| `RawInput`          | Mouse move/click/scroll, key events, text                          | CGEvent                  | SendInput                                                       |
+| `UserInputMonitor`  | Detect real user mouse/keyboard activity                           | CGEventTap (listen-only) | Low-level hooks (listen-only)                                   |
+| `AppControl`        | Launch/focus apps, list windows                                    | NSWorkspace              | Shell / Win32                                                   |
+| `Overlay`           | Click-through transparent overlay windows                          | NSWindow level           | Layered topmost window                                          |
+| `SecretStore`       | Read/write secrets                                                 | Keychain                 | Credential Manager                                              |
 
 `FakePlatform` implements every trait in memory with scripted screens and trees, records every action, and is the only platform used in tests.
 
@@ -155,6 +155,7 @@ All OS access goes through traits in `platform/`. Nothing above `platform/` call
   [13] textfield "Subject" value="Q3 numbers"
   [14] link "Attach file"
   ```
+
 - Password fields and fields marked secure are listed with role only (`[15] secure_field`) and their values are **never** read.
 - Optional set-of-marks: element IDs can be drawn onto the downscaled frame for the vision model.
 
@@ -214,11 +215,11 @@ After each action (or batch of quick actions), Juvo captures a fresh frame + tre
 
 - **Hardware tiers** auto-detected at first run and on settings open:
 
-  | Tier | Detection | Default stack |
-  |---|---|---|
-  | **T1** | 8 GB RAM, no capable GPU | Small VLM, quantized; instant intents + Skills carry more load |
-  | **T2** | 16 GB RAM or Apple silicon 16 GB | Mid VLM |
-  | **T3** | 32 GB+ RAM or discrete GPU ≥8 GB VRAM | Largest supported VLM |
+  | Tier   | Detection                             | Default stack                                                  |
+  | ------ | ------------------------------------- | -------------------------------------------------------------- |
+  | **T1** | 8 GB RAM, no capable GPU              | Small VLM, quantized; instant intents + Skills carry more load |
+  | **T2** | 16 GB RAM or Apple silicon 16 GB      | Mid VLM                                                        |
+  | **T3** | 32 GB+ RAM or discrete GPU ≥8 GB VRAM | Largest supported VLM                                          |
 
 - **Model choice is benchmark-driven.** The default model for each tier is chosen by running the suite in `bench/` (task success, first-action latency, tokens/s, memory) and recorded in a versioned manifest. Models are never hard-coded from memory.
 - **Download manager:** resumable downloads, SHA-256 verification against the manifest, disk-space check, clear progress UI, delete/redownload in settings. Model files live in the app data folder.
@@ -290,12 +291,12 @@ The card shows exactly what will happen ("Send email to priya@… with 1 attachm
 
 ### 8.1 Palette
 
-| Name | Hex | Use |
-|---|---|---|
-| Deep Indigo | `#1E1B4B` | Primary surfaces, text on light |
+| Name        | Hex       | Use                                         |
+| ----------- | --------- | ------------------------------------------- |
+| Deep Indigo | `#1E1B4B` | Primary surfaces, text on light             |
 | Juvo Violet | `#7C3AED` | Brand accent, primary buttons, ribbon start |
-| Aurora Teal | `#2DD4BF` | Focus Halo, success, ribbon end |
-| Soft White | `#F8FAFC` | Text on dark, light surfaces |
+| Aurora Teal | `#2DD4BF` | Focus Halo, success, ribbon end             |
+| Soft White  | `#F8FAFC` | Text on dark, light surfaces                |
 
 Typography: **Inter** for UI, **JetBrains Mono** for plans, element IDs and logs. Both bundled.
 
@@ -323,14 +324,14 @@ Typography: **Inter** for UI, **JetBrains Mono** for plans, element IDs and logs
 
 ## 9. Performance targets
 
-| Metric | Target |
-|---|---|
-| Instant intent, final transcript → action dispatched | **< 50 ms** |
-| First planner action on a 16 GB machine | **< 1.5 s** from end of request |
-| Idle CPU (wake word on) | **< 2 %** |
-| Idle RAM (models unloaded) | **< 300 MB** |
-| Stop latency (Esc Esc / "Juvo, stop") | < 100 ms to halt input |
-| Focus Halo pre-action pause | ≈ 300 ms (0 with reduce-motion) |
+| Metric                                               | Target                          |
+| ---------------------------------------------------- | ------------------------------- |
+| Instant intent, final transcript → action dispatched | **< 50 ms**                     |
+| First planner action on a 16 GB machine              | **< 1.5 s** from end of request |
+| Idle CPU (wake word on)                              | **< 2 %**                       |
+| Idle RAM (models unloaded)                           | **< 300 MB**                    |
+| Stop latency (Esc Esc / "Juvo, stop")                | < 100 ms to halt input          |
+| Focus Halo pre-action pause                          | ≈ 300 ms (0 with reduce-motion) |
 
 Targets are measured by the `bench/` suite and tracked per release on reference machines for both OSes.
 
