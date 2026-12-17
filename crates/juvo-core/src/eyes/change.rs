@@ -154,6 +154,10 @@ pub struct FrameWatcher<'a> {
     source: &'a dyn ScreenSource,
     target: CaptureTarget,
     detector: ChangeDetector,
+    /// Hand over an unchanged frame anyway after this long (keeps the
+    /// planner's view fresh, e.g. for slow animations).
+    heartbeat: Option<std::time::Duration>,
+    last_sent: Option<std::time::Instant>,
 }
 
 impl<'a> FrameWatcher<'a> {
@@ -162,14 +166,31 @@ impl<'a> FrameWatcher<'a> {
             source,
             target,
             detector: ChangeDetector::new(),
+            heartbeat: None,
+            last_sent: None,
         }
     }
 
-    /// Captures now. Returns the frame if it differs from the last one seen.
+    pub fn with_heartbeat(mut self, every: std::time::Duration) -> Self {
+        self.heartbeat = Some(every);
+        self
+    }
+
+    /// Captures now. Returns the frame if it differs from the last one seen,
+    /// or if the heartbeat interval passed since the last frame handed over.
     pub fn poll(&mut self) -> PlatformResult<Option<(Frame, ChangeResult)>> {
         let frame = self.source.capture(self.target)?;
         let change = self.detector.observe(&frame);
-        Ok(change.changed.then_some((frame, change)))
+        let due = match (self.heartbeat, self.last_sent) {
+            (Some(every), Some(t)) => t.elapsed() >= every,
+            _ => false,
+        };
+        if change.changed || due {
+            self.last_sent = Some(std::time::Instant::now());
+            Ok(Some((frame, change)))
+        } else {
+            Ok(None)
+        }
     }
 
     /// Captures now and always returns the frame (e.g. for verification),
@@ -306,5 +327,27 @@ mod tests {
         let (_, change) = watcher.capture_fresh().unwrap();
         assert!(!change.changed);
         assert_eq!(p.capture_count(), 4);
+    }
+
+    #[test]
+    fn heartbeat_sends_unchanged_frames_after_interval() {
+        let p = FakePlatform::new();
+        let w = window(1, "app", "A", Rect::new(0.0, 0.0, 64.0, 36.0));
+        p.add_screen(
+            "a",
+            FakeScreen {
+                tree: el(1, Role::Window, "A"),
+                windows: vec![w],
+                fill: [0, 0, 0, 255],
+            },
+        );
+        let mut watcher =
+            FrameWatcher::new(&p, CaptureTarget::Window(crate::platform::WindowId(1)))
+                .with_heartbeat(std::time::Duration::from_millis(30));
+        assert!(watcher.poll().unwrap().is_some());
+        assert!(watcher.poll().unwrap().is_none());
+        std::thread::sleep(std::time::Duration::from_millis(40));
+        let (_, change) = watcher.poll().unwrap().expect("heartbeat frame");
+        assert!(!change.changed);
     }
 }

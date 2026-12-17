@@ -146,6 +146,18 @@ impl Approval {
     pub fn is_expired(&self) -> bool {
         self.issued.elapsed() > APPROVAL_TTL
     }
+
+    /// Turns this approval back into a confirmation request. Always the
+    /// stricter direction, so any checker may do it (e.g. a risk decision).
+    pub fn require_confirmation(self, reason: ConfirmReason) -> PendingConfirmation {
+        PendingConfirmation {
+            reason,
+            raw_needed: self.raw_input_allowed,
+            targeted_pid: self.targeted_pid,
+            action: self.action,
+            target: self.target,
+        }
+    }
 }
 
 /// An action waiting for the user's yes/no on the confirm card.

@@ -1,5 +1,6 @@
 //! Instant intents, skill matching, the planner and the verify loop.
 
+pub mod decide;
 pub mod grammar;
 pub mod instant;
 pub mod model;

@@ -43,6 +43,7 @@ fn run(p: &FakePlatform, m: &ScriptedModel, request: &str, limits: Safety) -> Ta
         halo: Duration::ZERO,
         use_grammar: true,
         settle: Duration::from_millis(100),
+        decider: None,
     };
     let mut ctx = GuardContext::new(Mode::Assist, limits);
     ctx.target_app = Some(AppId(fixture::APP.into()));

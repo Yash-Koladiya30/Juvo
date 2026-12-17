@@ -51,6 +51,7 @@ fn session<'a>(
         halo: Duration::ZERO,
         use_grammar: true,
         settle: Duration::from_millis(150),
+        decider: None,
     }
 }
 
@@ -287,5 +288,32 @@ fn no_visible_change_requests_replan() {
     assert_eq!(
         r,
         TurnResult::NeedsReplan("no visible change after clicking".into())
+    );
+}
+
+#[test]
+fn decider_can_add_confirmations_and_reject_false_done() {
+    use crate::brain::decide::{Decider, Question};
+    struct Paranoid;
+    impl Decider for Paranoid {
+        fn decide(&self, q: &Question) -> bool {
+            match q {
+                Question::Risky { .. } => true,
+                Question::StepDone { .. } => false,
+                _ => false,
+            }
+        }
+    }
+    let p = fixture::platform();
+    let name = id(&p, "Name");
+    let m = ScriptedModel::new([format!("{{\"act\":\"type\",\"target\":{{\"id\":{name}}},\"text\":\"a\"}}\n{{\"act\":\"done\",\"summary\":\"ok\"}}\n")]);
+    let c = Answer(true, RefCell::new(0));
+    let mut s = session(&p, &m, &c, None, switch());
+    s.decider = Some(&Paranoid);
+    let r = s.run_turn(PlanInput::new("x", ""), &mut ctx(Mode::Assist), &mut |_| {});
+    assert_eq!(*c.1.borrow(), 1, "the ordinary typing step now asked first");
+    assert_eq!(
+        r,
+        TurnResult::NeedsReplan("the screen does not show the task is finished".into())
     );
 }

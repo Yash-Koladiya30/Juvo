@@ -6,6 +6,7 @@ use std::ops::ControlFlow;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use super::decide::{Decider, Question};
 use super::instant::{repeat_of, InstantIntent};
 use super::model::Model;
 use super::planner::{plan, PlanEvent, PlanInput};
@@ -66,6 +67,8 @@ pub struct Session<'a> {
     pub use_grammar: bool,
     /// How long to wait for a changing action's effect to show on screen.
     pub settle: Duration,
+    /// Extra risk and done checks; can only add confirmations, never remove them.
+    pub decider: Option<&'a dyn Decider>,
 }
 
 fn verb(a: &Action) -> &'static str {
@@ -299,7 +302,26 @@ impl Session<'_> {
                 why: action.why().map(str::to_owned),
                 target: target_name.clone(),
             });
-            let approval = match guard.check(&action, ctx, |id| list.get(id)) {
+            let verdict = match (guard.check(&action, ctx, |id| list.get(id)), self.decider) {
+                (Verdict::Allow(a), Some(d)) if action.is_mutating() => {
+                    let q = Question::Risky {
+                        action: verb(&action).into(),
+                        target_label: target_name.clone(),
+                        app: ctx.target_app.as_ref().map(|a| a.0.clone()),
+                    };
+                    if d.decide(&q) {
+                        Verdict::Confirm(a.require_confirmation(
+                            crate::guard::ConfirmReason::Sensitive(
+                                "this step looks sensitive".into(),
+                            ),
+                        ))
+                    } else {
+                        Verdict::Allow(a)
+                    }
+                }
+                (v, _) => v,
+            };
+            let approval = match verdict {
                 Verdict::Allow(a) => a,
                 Verdict::ShowOnly { target } => {
                     if let Some(t) = target {
@@ -388,6 +410,21 @@ impl Session<'_> {
                     match o {
                         Outcome::Said(t) => events(SessionEvent::Said(t)),
                         Outcome::Finished(s) => {
+                            if let Some(d) = self.decider {
+                                let elements =
+                                    self.snapshot().map(|l| l.render()).unwrap_or_default();
+                                let q = Question::StepDone {
+                                    request: input.request.clone(),
+                                    summary: s.clone(),
+                                    elements,
+                                };
+                                if !d.decide(&q) {
+                                    result = Some(TurnResult::NeedsReplan(
+                                        "the screen does not show the task is finished".into(),
+                                    ));
+                                    return ControlFlow::Break(());
+                                }
+                            }
                             events(SessionEvent::Finished(s.clone()));
                             result = Some(TurnResult::Done(s));
                             return ControlFlow::Break(());
