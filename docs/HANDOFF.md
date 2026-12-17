@@ -5,6 +5,25 @@ Read this first when resuming on any machine. If the owner just says "continue",
 
 Last updated: 2026-12-18.
 
+## Owner: start here on the next computer (Hinglish)
+
+1. Naye computer par project lijiye: `git clone https://github.com/Yash-Koladiya30/Juvo.git`
+   (pehle se hai to us folder mein `git pull`).
+2. Claude Code kholiye aur likhiye: **continue**. Baaki setup Claude is file se dekh lega.
+3. Yeh cheezein sirf aap kar sakte hain:
+   - **ChatGPT login try karna:** `cargo run --release -p juvo-bench -- sign-in`. Browser mein
+     login karke allow kijiye. Terminal mein aapke plan ke models dikhne chahiye.
+   - **Mic try karna:** `pnpm tauri dev`, phir Ctrl+Space daba kar boliye. "Listening…" dikhna
+     chahiye. Abhi yeh sirf awaaz sunta hai; awaaz se text banana agla kaam hai.
+   - **Windows PC ho to:** Juvo wahan asli screen par kabhi nahi chala. `docs/TESTING.md` ke
+     Windows wale tests chala kar result batayein.
+   - **16 GB ya 32 GB RAM wala computer ho to:** `bench/README.md` ke tests chalayein, taaki us
+     size ke liye sabse achha model chuna ja sake.
+4. Jo GitHub par nahi hai, isliye naye computer par dobara karna hoga: AI models ka download
+   (`bench/models`, 10 GB), ChatGPT login, aur API keys.
+
+Poori kaam ki list: `docs/PLAN.md`.
+
 ## How to resume
 
 1. Set up the machine (once per machine):
@@ -106,7 +125,6 @@ Other crates:
 
 See "Questions for owner" in `docs/PLAN.md`:
 
-- which licence Juvo gets (it is free; an open-source licence fits OpenAI's rules for the ChatGPT sign-in)
 - running the bench suite on 16 GB and 32 GB machines
 - raising the macOS minimum to 14
 - the permission grants for the smoke tests
