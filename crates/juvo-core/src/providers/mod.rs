@@ -28,6 +28,7 @@ mod stream;
 #[cfg(test)]
 mod test_server;
 mod transcribe;
+pub mod updates;
 
 pub use base_url::BaseUrl;
 pub use connect::{

@@ -142,15 +142,16 @@ Things that went wrong and are worth knowing:
 
 ## Next step
 
-**First: run the app for real** (owner, see the top of this file) and fix what shows up. Then,
-at the owner's request ("do all of it", 2026-12-18), the things Freefall has and Juvo lacks,
+**First: run the app for real** (owner, see the top of this file) and fix what shows up. All
+four items below are built (2026-12-18) but, like everything else, not yet run. They came from
+the owner's request ("do all of it", 2026-12-18), the things Freefall has and Juvo lacks,
 one commit each. Tick them off here as they land:
 
 1. [x] A clear "what is sent, and to whom" block in Setup, with the one-app Private Window
        picker right there (`privacy.private_window_app` exists in the settings and the guard).
 2. [x] Spoken replies (PLAN M3 TTS): the system's own voice first, so nothing is downloaded.
 3. [x] "Remember …" preferences (PLAN M5): local, viewable, deletable.
-4. [ ] A daily update check (PLAN M6), off unless the user turns it on.
+4. [x] A daily update check (PLAN M6), off unless the user turns it on.
 
 Not planned: Freefall's always-listening "Live" mode (Juvo has "Hey Juvo") and its pointer
 tolerance setting.

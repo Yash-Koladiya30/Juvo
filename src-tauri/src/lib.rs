@@ -11,6 +11,7 @@ mod preferences;
 mod privacy;
 mod setup;
 mod tray;
+mod updates;
 
 use juvo_core::settings::{Hotkey, Settings, SettingsStore};
 use juvo_core::AppInfo;
@@ -61,6 +62,7 @@ pub fn run() {
             app.manage(Listening::start(app.handle(), &hotkey, languages, wake));
             // Without the icon Juvo still works from its window and the talk key.
             let _ = tray::install(app.handle());
+            updates::start(app.handle(), settings.general.update_check_daily);
             if fixture {
                 // Test fixture window for end-to-end checks (`--fixture`).
                 tauri::WebviewWindowBuilder::new(
@@ -105,6 +107,10 @@ pub fn run() {
             setup::setup_restart,
             preferences::settings_get,
             preferences::settings_set,
+            updates::update_status,
+            updates::update_check,
+            updates::update_set_daily,
+            updates::update_open,
             notes::notes_list,
             notes::notes_add,
             notes::notes_remove,

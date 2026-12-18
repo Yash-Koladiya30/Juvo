@@ -30,6 +30,7 @@ import { startBar } from "./bar-start";
 import { renderNotes, type Note } from "./notes";
 import { renderSharing, type Sharing } from "./sharing";
 import { renderTryout } from "./tryout";
+import { renderUpdates, type UpdateFound, type UpdateStatus, type UpdateView } from "./updates";
 import { renderSettings, type Issue, type Settings, type SettingsView } from "./settings";
 import {
   firstSetup,
@@ -231,6 +232,39 @@ async function startAccounts(
     }
   });
   return view.status;
+}
+
+/** The update check on the Settings screen. */
+function startUpdates(root: HTMLElement): () => void {
+  let view: UpdateView | undefined;
+  const show = (next: UpdateView): void => {
+    view = next;
+    renderUpdates(root, next, {
+      check: () => {
+        show({ ...next, checking: true, found: null });
+        invoke<UpdateFound>("update_check")
+          .then((found) => {
+            if (view) show({ ...view, checking: false, found });
+          })
+          .catch(() => {
+            if (view) show({ ...view, checking: false, found: { state: "failed" } });
+          });
+      },
+      setDaily: (on) => {
+        void invoke<boolean>("update_set_daily", { on }).then((daily) => {
+          if (view) show({ ...view, status: { ...view.status, daily } });
+        });
+      },
+      open: () => {
+        ask("update_open");
+      },
+    });
+  };
+  return () => {
+    void invoke<UpdateStatus>("update_status").then((status) => {
+      show({ status, checking: false, found: view?.found ?? null });
+    });
+  };
 }
 
 /** What Juvo remembers: read again each time the Settings tab opens. */
@@ -444,12 +478,15 @@ async function boot(): Promise<void> {
   const loadActivity = startActivity(activity);
   const settingsBody = document.createElement("div");
   const notesBody = document.createElement("div");
-  settings.append(settingsBody, notesBody);
+  const updatesBody = document.createElement("div");
+  settings.append(settingsBody, notesBody, updatesBody);
+  const loadUpdates = startUpdates(updatesBody);
   const loadSettingsBody = startSettings(settingsBody, info);
   const loadNotes = startNotes(notesBody);
   const loadSettings = (): void => {
     loadSettingsBody();
     loadNotes();
+    loadUpdates();
   };
   const select = (tab: string): void => {
     renderTabs(tabs, TABS, tab, select);

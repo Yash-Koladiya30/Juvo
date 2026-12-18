@@ -63,6 +63,9 @@ pub struct General {
     pub speech_languages: Vec<SpeechLanguage>,
     /// UI locale: en-US, en-GB, en-CA, en-IN or hi-IN.
     pub ui_locale: String,
+    /// Ask once a day whether a newer Juvo exists. Off by default: Juvo
+    /// makes no request the user did not ask for.
+    pub update_check_daily: bool,
 }
 
 impl Default for General {
@@ -73,6 +76,7 @@ impl Default for General {
             wake_sensitivity: 0.5,
             speech_languages: vec![SpeechLanguage::English, SpeechLanguage::Hindi],
             ui_locale: "en-US".into(),
+            update_check_daily: false,
         }
     }
 }
