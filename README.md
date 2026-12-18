@@ -118,12 +118,6 @@ Tests never touch the real mouse or keyboard: they run on an in-memory platform.
 - [docs/TESTING.md](docs/TESTING.md): checks to run by hand
 - [bench/README.md](bench/README.md): how models are measured and chosen
 
-## The character
-
-<img src="assets/mascot/juvo-face-turnaround.png" width="100%" alt="Juvo's mascot from the front, three-quarter, side, back and top: a glossy sky-blue sprite with a white face, big dark eyes, fin ears and a curl ending in a glowing dot.">
-
-The dot on its curl lights up when Juvo listens. Masters, including a 3D model, are in [assets/mascot](assets/mascot).
-
 ## Licence
 
 [MIT](LICENSE). Free and open source.
