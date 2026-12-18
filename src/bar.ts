@@ -249,8 +249,12 @@ function build(root: HTMLElement, actions: BarActions): Parts {
   root.classList.add("juvo-bar");
   root.replaceChildren();
 
-  const mark = el("span", "juvo-bar-mark");
-  mark.setAttribute("aria-hidden", "true");
+  // The mascot; purely decorative here, the status line says what is going on.
+  const mark = el("img", "juvo-bar-mark");
+  mark.src = "/juvo.png";
+  mark.alt = "";
+  mark.width = 32;
+  mark.height = 32;
 
   const middle = el("div", "juvo-bar-middle");
   const line = el("p", "juvo-bar-line");

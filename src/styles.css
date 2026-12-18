@@ -270,25 +270,24 @@ body {
   padding: 12px 14px;
 }
 
-/* The mark: a white ring segment with the sky focus dot. */
+/* The mascot. A soft sky glow shows that Juvo is busy. */
 .juvo-bar-mark {
   flex: none;
-  width: 14px;
-  height: 14px;
-  margin-top: 4px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  background: var(--juvo-sky);
-  box-shadow: 0 0 0 4px rgb(62 182 255 / 22%);
+  transition: filter 200ms ease-out;
 }
 
-.juvo-bar[data-phase="idle"] .juvo-bar-mark,
-.juvo-bar[data-phase="summary"] .juvo-bar-mark {
-  box-shadow: none;
+.juvo-bar[data-phase="listening"] .juvo-bar-mark,
+.juvo-bar[data-phase="thinking"] .juvo-bar-mark,
+.juvo-bar[data-phase="working"] .juvo-bar-mark,
+.juvo-bar[data-phase="confirm"] .juvo-bar-mark {
+  filter: drop-shadow(0 0 6px rgb(62 182 255 / 75%));
 }
 
 .juvo-bar[data-phase="paused"] .juvo-bar-mark {
-  background: var(--juvo-fog);
-  box-shadow: none;
+  filter: grayscale(0.8) opacity(0.7);
 }
 
 .juvo-bar-middle {
@@ -468,7 +467,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .juvo-bar-meter {
+  .juvo-bar-meter,
+  .juvo-bar-mark {
     transition: none;
   }
 }

@@ -137,6 +137,8 @@ describe("renderBar", () => {
     expect(root.dataset.phase).toBe("idle");
     expect(root.querySelector<HTMLSelectElement>("#juvo-mode")?.value).toBe("assist");
     expect(root.querySelector(".juvo-bar-where")?.textContent).toBe("On this device");
+    // The mascot is decoration: screen readers skip it.
+    expect(root.querySelector<HTMLImageElement>("img.juvo-bar-mark")?.alt).toBe("");
 
     const working = after(
       { state: "thinking", request: "x" },
