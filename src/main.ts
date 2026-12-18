@@ -194,9 +194,9 @@ async function startAccounts(
     useLocal: () => {
       run(null, "accounts_use", { id: null, model: null });
     },
-    signIn: () => {
-      show({ ...view, busy: "chatgpt", problem: null });
-      invoke("accounts_sign_in").catch(fail);
+    signIn: (id) => {
+      show({ ...view, busy: id, problem: null });
+      invoke("accounts_sign_in", { id }).catch(fail);
     },
     signOut: () => {
       run("chatgpt", "accounts_sign_out");

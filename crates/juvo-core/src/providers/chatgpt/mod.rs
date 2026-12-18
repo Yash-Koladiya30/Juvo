@@ -26,6 +26,7 @@ use crate::brain::model::ModelError;
 use crate::platform::{PlatformResult, Secret, SecretStore};
 
 use oauth::OAuthError;
+pub(in crate::providers) use sign_in::{read_target, reply};
 pub use sign_in::{PendingSignIn, SignInError};
 
 /// Where users see and limit what Juvo uses. Link to it next to the sign-in
@@ -250,7 +251,7 @@ impl Bearer for ChatGpt {
 }
 
 /// `n` random bytes as text that is safe in addresses.
-fn random_text(n: usize) -> Result<String, SignInError> {
+pub(in crate::providers) fn random_text(n: usize) -> Result<String, SignInError> {
     use base64::prelude::{Engine, BASE64_URL_SAFE_NO_PAD};
     let mut bytes = vec![0; n];
     getrandom::fill(&mut bytes).map_err(|_| SignInError::Local)?;

@@ -10,7 +10,9 @@ use std::time::Duration;
 use juvo_core::platform::keychain::KeychainSecretStore;
 use juvo_core::platform::{Secret, SecretStore};
 use juvo_core::providers::chatgpt::ChatGpt;
+use juvo_core::providers::chatgpt::SignInError;
 use juvo_core::providers::discover::{find_local_servers, Found};
+use juvo_core::providers::openrouter;
 use juvo_core::providers::{list_chatgpt_models, list_models};
 use juvo_core::settings::secrets::{provider_key, set_provider_key};
 use juvo_core::settings::{CloudProvider, CloudProviderKind as Kind, Settings, SettingsStore};
@@ -19,8 +21,17 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 const EVENT: &str = "accounts";
-/// The services Juvo knows by name. Each is reached at its usual address.
-const SERVICES: [Kind; 4] = [Kind::ChatGpt, Kind::Anthropic, Kind::OpenAi, Kind::Gemini];
+const OPENROUTER: &str = "OpenRouter";
+
+/// The services Juvo knows by name, each at its own fixed address.
+fn services() -> Vec<CloudProvider> {
+    let mut all: Vec<CloudProvider> = [Kind::ChatGpt, Kind::Anthropic, Kind::OpenAi, Kind::Gemini]
+        .into_iter()
+        .map(usual)
+        .collect();
+    all.push(openrouter::provider());
+    all
+}
 
 /// Kept for the life of the app. There is one `ChatGpt` only: its tokens
 /// change at every renewal, and two copies would cancel each other's.
@@ -59,6 +70,8 @@ pub struct AccountRow {
     send_screenshots: bool,
     /// Requests to it leave this computer.
     cloud: bool,
+    /// Connected by signing in on the service's page, not by typing a key.
+    sign_in: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -100,8 +113,12 @@ pub fn load_settings(app: &AppHandle) -> Settings {
         .unwrap_or_default()
 }
 
-fn is_service(kind: Kind) -> bool {
-    SERVICES.contains(&kind)
+fn is_service(p: &CloudProvider) -> bool {
+    services().iter().any(|s| s.id() == p.id())
+}
+
+fn is_openrouter(p: &CloudProvider) -> bool {
+    p.id() == openrouter::provider().id()
 }
 
 /// The provider called `id`: from the settings, else one of the known
@@ -113,7 +130,7 @@ fn provider(settings: &Settings, found: &[Found], id: &str) -> Option<CloudProvi
         .iter()
         .find(|p| p.id() == id)
         .cloned()
-        .or_else(|| SERVICES.into_iter().map(usual).find(|p| p.id() == id))
+        .or_else(|| services().into_iter().find(|p| p.id() == id))
         .or_else(|| {
             found
                 .iter()
@@ -129,7 +146,7 @@ fn choose(settings: &mut Settings, mut chosen: CloudProvider, model: String) {
     let id = chosen.id();
     chosen.enabled = true;
     chosen.model = Some(model);
-    if is_service(chosen.kind) {
+    if is_service(&chosen) {
         settings.cloud.enabled = true;
     }
     match settings.cloud.providers.iter_mut().find(|p| p.id() == id) {
@@ -149,11 +166,11 @@ fn rows(settings: &Settings, accounts: &Accounts) -> Vec<AccountRow> {
             .cloned()
     };
     let chatgpt = accounts.chatgpt.account().ok().flatten();
-    let mut out: Vec<AccountRow> = SERVICES
+    let mut out: Vec<AccountRow> = services()
         .into_iter()
-        .map(|kind| {
-            let p = saved(&usual(kind)).unwrap_or_else(|| usual(kind));
-            let (connected, email) = if kind == Kind::ChatGpt {
+        .map(|service| {
+            let p = saved(&service).unwrap_or(service);
+            let (connected, email) = if p.kind == Kind::ChatGpt {
                 let account = chatgpt.as_ref().filter(|a| a.signed_in);
                 (account.is_some(), account.and_then(|a| a.email.clone()))
             } else {
@@ -162,10 +179,11 @@ fn rows(settings: &Settings, accounts: &Accounts) -> Vec<AccountRow> {
             };
             AccountRow {
                 id: p.id(),
-                kind,
-                name: None,
+                kind: p.kind,
+                name: is_openrouter(&p).then(|| OPENROUTER.to_owned()),
                 connected,
                 email,
+                sign_in: p.kind == Kind::ChatGpt || is_openrouter(&p),
                 model: p.model,
                 send_screenshots: p.send_screenshots,
                 cloud: true,
@@ -184,6 +202,7 @@ fn rows(settings: &Settings, accounts: &Accounts) -> Vec<AccountRow> {
             model: p.model,
             send_screenshots: p.send_screenshots,
             cloud: false,
+            sign_in: false,
         });
     }
     // A program chosen earlier that is not running now is still listed.
@@ -198,6 +217,7 @@ fn rows(settings: &Settings, accounts: &Accounts) -> Vec<AccountRow> {
                 model: p.model.clone(),
                 send_screenshots: p.send_screenshots,
                 cloud: false,
+                sign_in: false,
             });
         }
     }
@@ -245,10 +265,20 @@ fn open_in_browser(url: &str) {
     let _ = command.arg(url).status();
 }
 
-/// "Sign in with ChatGPT": the user approves Juvo on OpenAI's page in
-/// their own browser. The result arrives as an `accounts` event.
+/// Signing in on a service's own page in the user's browser: "Sign in
+/// with ChatGPT" (the user's plan pays), or OpenRouter (which hands back a
+/// key on the user's account, kept in the keychain). The result arrives as
+/// an `accounts` event.
 #[tauri::command]
-pub fn accounts_sign_in(app: AppHandle, accounts: State<'_, Accounts>) -> Result<(), String> {
+pub fn accounts_sign_in(
+    app: AppHandle,
+    accounts: State<'_, Accounts>,
+    id: String,
+) -> Result<(), String> {
+    let to_openrouter = id == openrouter::provider().id();
+    if !to_openrouter && id != usual(Kind::ChatGpt).id() {
+        return Err("This one has no sign-in; it needs an API key.".into());
+    }
     let mut running = accounts
         .signing_in
         .lock()
@@ -259,15 +289,26 @@ pub fn accounts_sign_in(app: AppHandle, accounts: State<'_, Accounts>) -> Result
     let stop = StopToken::new();
     *running = Some(stop.clone());
     let chatgpt = accounts.chatgpt.clone();
+    let secrets = accounts.secrets.clone();
+    let wait = Duration::from_secs(300);
     std::thread::Builder::new()
-        .name("juvo-chatgpt-sign-in".into())
+        .name("juvo-sign-in".into())
         .spawn(move || {
-            let result = chatgpt.begin_sign_in(false).and_then(|pending| {
-                open_in_browser(pending.url());
-                pending.finish(&stop, Duration::from_secs(300))
-            });
+            let result: Result<(), SignInError> = if to_openrouter {
+                openrouter::begin_sign_in().and_then(|pending| {
+                    open_in_browser(pending.url());
+                    let key = pending.finish(&stop, wait)?;
+                    set_provider_key(secrets.as_ref(), &openrouter::provider(), &key)?;
+                    Ok(())
+                })
+            } else {
+                chatgpt.begin_sign_in(false).and_then(|pending| {
+                    open_in_browser(pending.url());
+                    pending.finish(&stop, wait).map(|_| ())
+                })
+            };
             let update = match result {
-                Ok(_) => Update::SignedIn,
+                Ok(()) => Update::SignedIn,
                 Err(e) => Update::SignInFailed {
                     problem: format!("Sign-in did not finish: {e}."),
                 },
@@ -495,5 +536,26 @@ mod tests {
             .unwrap(),
             r#"{"state":"sign_in_failed","problem":"p"}"#
         );
+    }
+
+    #[test]
+    fn openrouter_is_a_known_service_at_its_own_address() {
+        let router = openrouter::provider();
+        assert!(is_service(&router) && is_openrouter(&router));
+        assert_eq!(
+            provider(&Settings::default(), &[], &router.id()),
+            Some(router.clone())
+        );
+        // Another server of the same kind is not taken for it.
+        let other = CloudProvider {
+            base_url: Some("https://example.com/v1".into()),
+            ..router.clone()
+        };
+        assert!(!is_service(&other) && !is_openrouter(&other));
+        let mut s = Settings::default();
+        choose(&mut s, router.clone(), "some/model".into());
+        assert!(s.cloud.enabled);
+        assert_eq!(s.models.planner, Some(router.id()));
+        assert!(s.validate().is_empty());
     }
 }

@@ -21,6 +21,7 @@ mod http;
 mod image;
 mod ollama;
 mod openai;
+pub mod openrouter;
 mod remote;
 mod responses;
 mod stream;

@@ -17,6 +17,8 @@ export interface AccountRow {
   model: string | null;
   send_screenshots: boolean;
   cloud: boolean;
+  /** Connected on the service's own page, not by typing a key. */
+  sign_in: boolean;
 }
 
 export interface AccountsStatus {
@@ -40,7 +42,7 @@ export interface AccountsView {
 
 export interface AccountsActions {
   useLocal: () => void;
-  signIn: () => void;
+  signIn: (id: string) => void;
   signOut: () => void;
   saveKey: (id: string, key: string) => void;
   removeKey: (id: string) => void;
@@ -63,6 +65,14 @@ const KIND_TEXT: Record<AccountKind, { title: string; why: string }> = {
   lm_studio: { title: "LM Studio", why: "Already running on this computer." },
   open_ai_compatible: { title: "Local server", why: "Already running on this computer." },
 };
+
+function accountWhy(row: AccountRow): string {
+  // A named service of the "any server" kind is OpenRouter.
+  if (row.cloud && row.kind === "open_ai_compatible") {
+    return "One sign-in for Claude, Gemini, GPT and more. Your OpenRouter credits pay.";
+  }
+  return KIND_TEXT[row.kind].why;
+}
 
 export function accountTitle(row: AccountRow): string {
   return row.name ?? KIND_TEXT[row.kind].title;
@@ -181,7 +191,6 @@ function accountRow(
   account: AccountRow,
   actions: AccountsActions,
 ): HTMLElement {
-  const text = KIND_TEXT[account.kind];
   const inUse = view.status.using === account.id;
   const busy = view.busy === account.id;
   const state = inUse
@@ -189,15 +198,18 @@ function accountRow(
     : account.connected
       ? (account.email ?? "Connected")
       : "Not connected";
-  const item = row(accountTitle(account), text.why, state, inUse);
+  const item = row(accountTitle(account), accountWhy(account), state, inUse);
   if (account.connected) {
     item.append(connected(view, account, actions));
-  } else if (account.kind === "chat_gpt") {
+  } else if (account.sign_in) {
     const buttons = el("div", "juvo-setup-buttons");
-    const signIn = button(
-      busy ? "Waiting for your browser…" : "Continue with ChatGPT",
-      actions.signIn,
-    );
+    const label =
+      account.kind === "chat_gpt"
+        ? "Continue with ChatGPT"
+        : `Sign in with ${accountTitle(account)}`;
+    const signIn = button(busy ? "Waiting for your browser…" : label, () => {
+      actions.signIn(account.id);
+    });
     signIn.disabled = busy;
     buttons.append(signIn);
     item.append(buttons);
@@ -249,7 +261,7 @@ export function renderAccounts(
       "juvo-setup-note",
       used?.cloud
         ? `Your requests and what is on the screen go to ${accountTitle(used)}. Password fields are never sent. Your voice stays on this computer.`
-        : "Nothing leaves this computer. Claude and Gemini plans cannot be used by other apps, so those need an API key.",
+        : "Nothing leaves this computer. Claude and Gemini plans cannot be used by other apps: use an API key, or OpenRouter.",
     ),
   );
   root.replaceChildren(section);

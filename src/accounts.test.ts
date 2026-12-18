@@ -17,6 +17,7 @@ function account(over: Partial<AccountRow> & Pick<AccountRow, "id" | "kind">): A
     model: null,
     send_screenshots: true,
     cloud: true,
+    sign_in: over.kind === "chat_gpt",
     ...over,
   };
 }
@@ -64,7 +65,7 @@ describe("accounts", () => {
     expect(root.textContent).toContain("Nothing leaves this computer.");
     expect(labels()).not.toContain("Use this computer");
     press("Continue with ChatGPT");
-    expect(actions.signIn).toHaveBeenCalledOnce();
+    expect(actions.signIn).toHaveBeenCalledWith("chatgpt");
     press("Look for AI programs on this computer");
     expect(actions.find).toHaveBeenCalledOnce();
   });
@@ -170,5 +171,19 @@ describe("accounts", () => {
     const { root, labels } = draw(view);
     expect(root.querySelector('[role="alert"]')?.textContent).toBe("That key did not work.");
     expect(labels()).toContain("Waiting for your browser…");
+  });
+
+  it("offers OpenRouter as a sign-in, with no key field", () => {
+    const router = account({
+      id: "openai_compatible.abc",
+      kind: "open_ai_compatible",
+      name: "OpenRouter",
+      sign_in: true,
+    });
+    const { root, actions, press } = draw(firstAccounts(status({ accounts: [router] })));
+    expect(root.textContent).toContain("Your OpenRouter credits pay.");
+    expect(root.querySelector('input[type="password"]')).toBeNull();
+    press("Sign in with OpenRouter");
+    expect(actions.signIn).toHaveBeenCalledWith("openai_compatible.abc");
   });
 });

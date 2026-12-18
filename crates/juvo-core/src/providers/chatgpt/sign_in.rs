@@ -320,7 +320,7 @@ struct Callback {
 }
 
 /// The path and query of a GET request.
-fn read_target(stream: &TcpStream) -> Option<String> {
+pub(in crate::providers) fn read_target(stream: &TcpStream) -> Option<String> {
     let wait = Some(Duration::from_secs(2));
     stream.set_nonblocking(false).ok()?;
     stream.set_read_timeout(wait).ok()?;
@@ -338,7 +338,7 @@ fn read_target(stream: &TcpStream) -> Option<String> {
     words.next().map(str::to_owned)
 }
 
-fn reply(stream: &mut TcpStream, status: &str, text: &str) {
+pub(in crate::providers) fn reply(stream: &mut TcpStream, status: &str, text: &str) {
     let body = format!(
         "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Juvo</title>\
          <body style=\"font:18px system-ui;margin:20vh auto;max-width:30rem;text-align:center\">\
