@@ -128,3 +128,16 @@ JUVO_TEST_MODEL=/path/to/model.gguf cargo test -p juvo-llm local_model_smoke -- 
 
 Checks free text, a grammar-constrained answer, early stop and context overflow, and prints
 time to first token and tokens per second.
+
+### Apps and windows (`platform::OsApps`)
+
+Read-only (lists running apps and windows, changes nothing):
+
+```sh
+cargo test -p juvo-core mac_apps_smoke -- --ignored --nocapture   # macOS
+cargo test -p juvo-core win_apps_smoke -- --ignored --nocapture   # Windows
+```
+
+Opening and switching apps brings windows to the front, so it has no automated test. Try it
+in the running app: say or type "open Calculator", then "open Calculator" again (it should
+switch to the running one, not start a second).

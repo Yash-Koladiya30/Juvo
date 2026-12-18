@@ -9,6 +9,8 @@
 //! physical pixels on Windows (Juvo is per-monitor DPI aware). Every module
 //! on one OS uses the same space, so trees, frames, overlays and input agree.
 
+#[allow(dead_code)] // used by the OS implementations
+pub(crate) mod app_match;
 mod apps;
 mod capture;
 mod error;
@@ -42,6 +44,8 @@ pub(crate) mod win_keys;
 pub mod windows;
 
 #[cfg(target_os = "windows")]
+pub use self::windows::WinApps as OsApps;
+#[cfg(target_os = "windows")]
 pub use self::windows::WinPermissions as OsPermissions;
 pub use apps::{AppControl, AppId, AppInfo, AppRef, WindowId, WindowInfo};
 pub use capture::{CaptureTarget, DisplayId, DisplayInfo, Frame, ScreenSource};
@@ -52,6 +56,8 @@ pub use input::{
     Key, MouseButton, RawInput, ScrollDirection, TargetedInput, UserInputEvent, UserInputKind,
     UserInputListener, UserInputMonitor, JUVO_EVENT_TAG,
 };
+#[cfg(target_os = "macos")]
+pub use macos::MacApps as OsApps;
 #[cfg(target_os = "macos")]
 pub use macos::MacPermissions as OsPermissions;
 pub use microphone::{MicEvent, MicListener, MicSession, Microphone};

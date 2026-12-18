@@ -3,6 +3,7 @@
 //! The external `windows` crate is always referred to as `::windows` here to
 //! avoid confusion with this module's name.
 
+mod apps;
 mod capture;
 mod input;
 mod monitor;
@@ -10,6 +11,7 @@ mod permissions;
 mod system;
 mod uia;
 
+pub use apps::WinApps;
 pub use capture::WinScreenSource;
 pub use input::WinInput;
 pub use monitor::WinInputMonitor;

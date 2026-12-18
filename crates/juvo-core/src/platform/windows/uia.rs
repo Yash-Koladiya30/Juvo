@@ -269,7 +269,7 @@ impl Walk {
     }
 }
 
-fn is_cloaked(hwnd: HWND) -> bool {
+pub(super) fn is_cloaked(hwnd: HWND) -> bool {
     let mut cloaked: u32 = 0;
     // SAFETY: valid out-buffer of the documented size.
     unsafe {
@@ -284,7 +284,7 @@ fn is_cloaked(hwnd: HWND) -> bool {
         && cloaked != 0
 }
 
-fn process_path(pid: u32) -> Option<String> {
+pub(super) fn process_path(pid: u32) -> Option<String> {
     // SAFETY: limited-information handle, closed below.
     let h = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?;
     let mut buf = [0u16; MAX_PATH as usize * 4];

@@ -1,5 +1,6 @@
 //! macOS implementations of the platform traits.
 
+mod apps;
 mod ax;
 mod ax_map;
 mod capture;
@@ -10,6 +11,7 @@ mod permissions;
 mod shortcuts;
 mod system;
 
+pub use apps::MacApps;
 pub use ax::MacAccessibility;
 pub use capture::MacScreenSource;
 pub use input::MacInput;
