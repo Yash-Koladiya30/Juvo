@@ -102,16 +102,6 @@ function outline(path, perCurve = 24) {
   return points.map(fromDrawing);
 }
 
-function inside([x, y], polygon) {
-  let hit = false;
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const [a, b] = [polygon[i], polygon[j]];
-    if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0])
-      hit = !hit;
-  }
-  return hit;
-}
-
 // ---- shapes -------------------------------------------------------------------
 // A part is { name, color (sRGB), positions, normals, colors?, indices,
 // roughness?, glow? }.
