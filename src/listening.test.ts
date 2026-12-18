@@ -45,6 +45,19 @@ describe("listening view", () => {
     expect(said).toMatchObject({ listening: false, message: "You said: “Open the calculator.”" });
   });
 
+  it("mentions the wake word once Juvo listens for it", () => {
+    expect(after({ state: "wake_ready" })).toMatchObject({
+      wake: true,
+      message: "Say “Hey Juvo”, hold Ctrl+Space to talk, or tap it to type.",
+    });
+    const busy = after({ state: "listening" }, { state: "wake_ready" });
+    expect(busy).toMatchObject({ wake: true, message: "Listening…" });
+    const problem = nextView(firstView({ hotkey: "Ctrl+Space", problem: "hotkey_taken" }), {
+      state: "wake_ready",
+    });
+    expect(problem.message).toContain("already used");
+  });
+
   it("says so when nothing was said or speech failed", () => {
     expect(after({ state: "listening" }, { state: "no_speech" }).message).toBe(
       "I didn't hear anything. Hold Ctrl+Space and speak.",

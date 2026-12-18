@@ -196,3 +196,47 @@ fn wake_smoke() {
     assert!(hits * 10 >= tries * 6, "wake phrase missed too often");
     assert!(false_wakes <= 1, "too many false wakes");
 }
+
+/// How much of one processor core the wake word needs. Manual:
+/// `JUVO_TEST_WAKE_MODEL=/folder cargo test --release -p juvo-speech wake_cost -- --ignored --nocapture`
+#[test]
+#[ignore = "needs the wake word model folder; run manually"]
+fn wake_cost() {
+    use juvo_core::wake::{WakeSession, WakeTiming};
+    let dir = std::env::var("JUVO_TEST_WAKE_MODEL").expect("set JUVO_TEST_WAKE_MODEL");
+    let files = WakeModelFiles::in_dir(Path::new(&dir)).unwrap();
+    let minute = 60 * SAMPLE_RATE as usize;
+    // A quiet room with a little noise, and a room where someone talks all the time.
+    let quiet: Vec<f32> = (0..minute)
+        .map(|i| if i % 2 == 0 { 0.001 } else { -0.001 })
+        .collect();
+    let talk = say(
+        "They do move slowly, and nobody here is asking the computer for anything at all.",
+        None,
+    );
+    let cost = |audio: &[f32]| {
+        let wake = LocalWake::load(&files, 0.5).unwrap();
+        let mut session = WakeSession::new(Box::new(wake), WakeTiming::default());
+        let start = std::time::Instant::now();
+        for piece in audio.chunks(1_600) {
+            let _ = session.feed(piece);
+        }
+        100.0 * start.elapsed().as_secs_f64() / (audio.len() as f64 / f64::from(SAMPLE_RATE))
+    };
+    let quiet_cost = cost(&quiet);
+    eprintln!("wake cost, quiet room: {quiet_cost:.2} % of one core");
+    assert!(quiet_cost < 2.0, "idle listening must stay under 2 %");
+    if let Some(talk) = talk {
+        let chatter: Vec<f32> = talk
+            .samples()
+            .iter()
+            .copied()
+            .cycle()
+            .take(minute)
+            .collect();
+        eprintln!(
+            "wake cost, constant talking: {:.2} % of one core",
+            cost(&chatter)
+        );
+    }
+}

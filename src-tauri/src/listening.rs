@@ -1,20 +1,24 @@
-//! Push-to-talk in the app: takes the hotkey, opens the window on a tap,
-//! turns speech into text with the local speech model and tells the UI
-//! what Juvo hears. The UI turns the short codes into words.
+//! Hearing in the app: push-to-talk on the hotkey (a tap opens the window)
+//! and the "Hey Juvo" wake word. Both turn speech into text with the local
+//! speech model and tell the UI what Juvo hears. The UI turns the short
+//! codes into words.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use juvo_core::ears::{Dictation, DictationEvent, HoldTiming, PushToTalk, TalkEvent};
 use juvo_core::hardware;
 use juvo_core::models::{Downloader, Manifest, ModelRole};
 use juvo_core::platform::{
-    GlobalHotkey, OsHotkey, OsMicrophone, OsPermissions, PlatformError, PlatformResult,
+    GlobalHotkey, OsHotkey, OsMicrophone, OsPermissions, Permission, Permissions, PlatformError,
+    PlatformResult,
 };
 use juvo_core::settings::Hotkey;
 use juvo_core::settings::SpeechLanguage;
 use juvo_core::stop::StopToken;
-use juvo_speech::{LocalStt, SpeechModelFiles};
+use juvo_core::wake::{strip_wake_phrase, WakeEvent, WakeListener, WakeTiming};
+use juvo_speech::{LocalStt, LocalWake, SpeechModelFiles, WakeModelFiles};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -25,6 +29,8 @@ const EVENT: &str = "listening";
 #[derive(Clone, PartialEq, Serialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 enum Update {
+    /// Juvo now also listens for "Hey Juvo".
+    WakeReady,
     Listening,
     Level {
         level: f32,
@@ -71,6 +77,7 @@ pub struct Status {
 /// Kept for the life of the app.
 pub struct Listening {
     status: Status,
+    hearing: Speech,
     talk: Option<PushToTalk>,
     /// Holds the key until the app ends.
     _hotkey: Option<OsHotkey>,
@@ -91,13 +98,41 @@ fn hotkey_problem(e: &PlatformError) -> Problem {
     }
 }
 
-/// The speech recogniser, once its model has loaded. Empty when no speech
-/// model is installed.
-type Speech = Arc<Mutex<Option<Dictation>>>;
+/// The "Hey Juvo" settings the app was started with.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WakeSettings {
+    pub enabled: bool,
+    pub sensitivity: f32,
+}
+
+/// What push-to-talk, the wake word and the UI's commands share.
+#[derive(Default)]
+struct Hearing {
+    /// The speech recogniser, once its model has loaded. Empty when no
+    /// speech model is installed.
+    dictation: Mutex<Option<Dictation>>,
+    /// Listens for "Hey Juvo" while it exists.
+    wake: Mutex<Option<WakeListener>>,
+    /// The talk key is held: the wake word stays out of the way.
+    key_held: AtomicBool,
+}
+
+type Speech = Arc<Hearing>;
 
 fn with_speech(speech: &Speech, f: impl FnOnce(&Dictation)) -> bool {
-    let guard = speech.lock().unwrap_or_else(|e| e.into_inner());
+    let guard = speech.dictation.lock().unwrap_or_else(|e| e.into_inner());
     guard.as_ref().map(f).is_some()
+}
+
+fn cancel_wake(speech: &Speech) {
+    if let Some(w) = speech
+        .wake
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+    {
+        w.cancel();
+    }
 }
 
 fn update(event: &TalkEvent, recognising: bool) -> Option<Update> {
@@ -116,12 +151,18 @@ fn update(event: &TalkEvent, recognising: bool) -> Option<Update> {
     })
 }
 
+/// What was said, without the wake phrase if the request began with it.
 fn said(event: DictationEvent) -> Update {
     match event {
-        DictationEvent::Partial(text) => Update::Partial { text },
-        DictationEvent::Final(t) => Update::Said {
-            text: t.text,
-            language: t.language,
+        DictationEvent::Partial(text) => Update::Partial {
+            text: strip_wake_phrase(&text).to_owned(),
+        },
+        DictationEvent::Final(t) => match strip_wake_phrase(&t.text) {
+            "" => Update::NoSpeech,
+            text => Update::Said {
+                text: text.to_owned(),
+                language: t.language,
+            },
         },
         DictationEvent::NoSpeech => Update::NoSpeech,
         DictationEvent::Failed(_) => Update::Failed {
@@ -149,8 +190,80 @@ fn speech_model(root: &Path) -> Option<(String, SpeechModelFiles)> {
     Some((entry.id.clone(), files))
 }
 
-/// Loads the speech model in the background, so the app opens at once.
-fn load_speech(app: &AppHandle, languages: Vec<SpeechLanguage>, speech: &Speech) {
+/// The installed wake word model, if any.
+fn wake_model(root: &Path) -> Option<WakeModelFiles> {
+    let manifest = Manifest::bundled().ok()?;
+    let downloads = Downloader::new(root, StopToken::new());
+    let tier = hardware::tier_for(&hardware::detect());
+    let entry =
+        manifest.installed_choice(ModelRole::WakeWord, tier, |m| downloads.is_installed(m))?;
+    WakeModelFiles::in_dir(&downloads.model_dir(entry)).ok()
+}
+
+fn on_wake(app: &AppHandle, speech: &Speech, event: WakeEvent) {
+    if speech.key_held.load(Ordering::SeqCst) {
+        // Push-to-talk is in charge; forget what the wake word started.
+        if event == WakeEvent::Woke {
+            cancel_wake(speech);
+        }
+        return;
+    }
+    let update = match event {
+        WakeEvent::Woke => Update::Listening,
+        WakeEvent::Level(level) => Update::Level { level },
+        WakeEvent::SoFar(u) => {
+            with_speech(speech, |d| d.so_far(u));
+            return;
+        }
+        WakeEvent::Heard(u) => {
+            let seconds = u.duration().as_secs_f64();
+            let recognising = with_speech(speech, |d| d.finish(u));
+            Update::Heard {
+                seconds,
+                recognising,
+            }
+        }
+        WakeEvent::Cancelled => {
+            with_speech(speech, Dictation::cancel);
+            Update::Cancelled
+        }
+    };
+    let _ = app.emit(EVENT, update);
+}
+
+/// Starts listening for "Hey Juvo", if its model is installed and the
+/// microphone may be used. The OS shows its microphone indicator from here on.
+fn start_wake(app: &AppHandle, speech: &Speech, sensitivity: f32) -> Option<()> {
+    let files = wake_model(&models_dir(app)?)?;
+    let allowed = OsPermissions::new()
+        .permission_status(Permission::Microphone)
+        .ok()?;
+    if !allowed.is_usable() {
+        // Asked for the first time the user holds the talk key.
+        return None;
+    }
+    let wake = LocalWake::load(&files, sensitivity).ok()?;
+    let (ui, shared) = (app.clone(), speech.clone());
+    let listener = WakeListener::start(
+        &OsMicrophone::new(),
+        Box::new(wake),
+        WakeTiming::default(),
+        move |e| on_wake(&ui, &shared, e),
+        |_| {},
+    )
+    .ok()?;
+    *speech.wake.lock().unwrap_or_else(|e| e.into_inner()) = Some(listener);
+    let _ = app.emit(EVENT, Update::WakeReady);
+    Some(())
+}
+
+/// Loads the speech models in the background, so the app opens at once.
+fn load_speech(
+    app: &AppHandle,
+    languages: Vec<SpeechLanguage>,
+    wake: WakeSettings,
+    speech: &Speech,
+) {
     let (app, speech) = (app.clone(), speech.clone());
     let _ = std::thread::Builder::new()
         .name("juvo-speech-load".into())
@@ -165,11 +278,26 @@ fn load_speech(app: &AppHandle, languages: Vec<SpeechLanguage>, speech: &Speech)
             let dictation = Dictation::start(Arc::new(stt), languages, move |e| {
                 let _ = ui.emit(EVENT, said(e));
             });
-            *speech.lock().unwrap_or_else(|e| e.into_inner()) = dictation.ok();
+            let Ok(dictation) = dictation else { return };
+            *speech.dictation.lock().unwrap_or_else(|e| e.into_inner()) = Some(dictation);
+            // The wake word is only useful once requests can be understood.
+            if wake.enabled {
+                let _ = start_wake(&app, &speech, wake.sensitivity);
+            }
         });
 }
 
 fn on_talk(app: &AppHandle, speech: &Speech, event: &TalkEvent) {
+    match event {
+        TalkEvent::Listening => {
+            speech.key_held.store(true, Ordering::SeqCst);
+            cancel_wake(speech);
+        }
+        TalkEvent::Heard(_) | TalkEvent::Cancelled | TalkEvent::Failed(_) => {
+            speech.key_held.store(false, Ordering::SeqCst);
+        }
+        _ => {}
+    }
     let recognising = match event {
         TalkEvent::SoFar(u) => with_speech(speech, |d| d.so_far(u.clone())),
         TalkEvent::Heard(u) => with_speech(speech, |d| d.finish(u.clone())),
@@ -197,9 +325,15 @@ fn take_hotkey(hotkey: &Hotkey, talk: &PushToTalk) -> PlatformResult<OsHotkey> {
 
 impl Listening {
     /// Call from Tauri's `setup`, which runs on the main thread.
-    pub fn start(app: &AppHandle, hotkey: &Hotkey, languages: Vec<SpeechLanguage>) -> Self {
+    pub fn start(
+        app: &AppHandle,
+        hotkey: &Hotkey,
+        languages: Vec<SpeechLanguage>,
+        wake: WakeSettings,
+    ) -> Self {
         let speech: Speech = Arc::default();
-        load_speech(app, languages, &speech);
+        load_speech(app, languages, wake, &speech);
+        let hearing = speech.clone();
         let mut status = Status {
             hotkey: hotkey.to_string(),
             problem: None,
@@ -214,6 +348,7 @@ impl Listening {
             status.problem = Some(Problem::HotkeyFailed);
             return Self {
                 status,
+                hearing,
                 talk: None,
                 _hotkey: None,
             };
@@ -222,6 +357,7 @@ impl Listening {
         status.problem = taken.as_ref().err().map(hotkey_problem);
         Self {
             status,
+            hearing,
             talk: Some(talk),
             _hotkey: taken.ok(),
         }
@@ -239,6 +375,9 @@ pub fn cancel_listening(listening: State<'_, Listening>) {
     if let Some(talk) = &listening.talk {
         talk.cancel();
     }
+    // A request the wake word started is dropped too.
+    cancel_wake(&listening.hearing);
+    with_speech(&listening.hearing, Dictation::cancel);
 }
 
 #[cfg(test)]
@@ -311,5 +450,37 @@ mod tests {
     fn no_speech_model_in_an_empty_folder() {
         let dir = std::env::temp_dir().join("juvo-no-models-here");
         assert!(speech_model(&dir).is_none());
+    }
+
+    #[test]
+    fn the_wake_phrase_is_not_part_of_the_request() {
+        use juvo_core::ears::Transcript;
+        let json = |e| serde_json::to_string(&said(e)).unwrap();
+        let t = |text: &str| Transcript {
+            text: text.into(),
+            language: None,
+        };
+        assert_eq!(
+            json(DictationEvent::Final(t("Hey Juvo, open Notes."))),
+            r#"{"state":"said","text":"open Notes.","language":null}"#
+        );
+        assert_eq!(
+            json(DictationEvent::Partial("Juvo, scroll".into())),
+            r#"{"state":"partial","text":"scroll"}"#
+        );
+        // Only the wake phrase: nothing was asked.
+        assert_eq!(
+            json(DictationEvent::Final(t("Hey Juvo."))),
+            r#"{"state":"no_speech"}"#
+        );
+        assert_eq!(
+            serde_json::to_string(&Update::WakeReady).unwrap(),
+            r#"{"state":"wake_ready"}"#
+        );
+    }
+
+    #[test]
+    fn no_wake_model_in_an_empty_folder() {
+        assert!(wake_model(&std::env::temp_dir().join("juvo-no-models-here")).is_none());
     }
 }

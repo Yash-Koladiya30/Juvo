@@ -33,7 +33,11 @@ pub fn run() {
             // Loading repairs a bad hotkey, so this only fails on a bug.
             let hotkey = Hotkey::parse(&settings.general.hotkey)?;
             let languages = settings.general.speech_languages.clone();
-            app.manage(Listening::start(app.handle(), &hotkey, languages));
+            let wake = listening::WakeSettings {
+                enabled: settings.general.wake_word_enabled,
+                sensitivity: settings.general.wake_sensitivity,
+            };
+            app.manage(Listening::start(app.handle(), &hotkey, languages, wake));
             if fixture {
                 // Test fixture window for end-to-end checks (`--fixture`).
                 tauri::WebviewWindowBuilder::new(

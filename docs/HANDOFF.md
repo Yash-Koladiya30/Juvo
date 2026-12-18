@@ -71,34 +71,34 @@ exFAT has no symlinks. Git, ESLint and Vitest ignore those files. Two things nee
 - M0 Foundation: done. CI is green on macOS and Windows.
 - M1 Eyes & Hands: done. Real app opening (`OsApps`) is new and has only been smoke-tested read-only on macOS.
 - M2 Brain: done except measuring the **bench suite** on T2 and T3 hardware.
-- M3 Voice: push-to-talk and speech-to-text done (T2 default: Whisper small); wake word half built; TTS not started.
+- M3 Voice: push-to-talk, speech-to-text (T2 default: Whisper small) and the wake word are done; TTS not started.
 - M4, M5: not started. M6: connections to other models done in `providers/`, rest not started.
-- 28 unchecked tasks remain in `docs/PLAN.md` (including the bench suite).
+- 27 unchecked tasks remain in `docs/PLAN.md` (including the bench suite).
 
 ## Next step
 
-**Finish the wake word (M3), then the T2 planner benchmarks.** This Mac (16 GB M1) is a T2
-machine.
+**T2 planner benchmarks, then optional TTS, then M4.** This Mac (16 GB M1) is a T2 machine.
 
-1. Wake word: the pieces exist (`juvo_core::wake`, `juvo_speech::LocalWake`; see the PLAN
-   log). Still to do:
-   - Teach `models::Downloader` to unpack a verified `tar.bz2` (the wake model is only
-     published as
-     `https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2`,
-     sha256 `f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a`; only the
-     `*.int8.onnx` files and `tokens.txt` are needed, about 5 MB). Use pure-Rust crates so the
-     Windows cross-check keeps working. Add the manifest entry (role `wake_word`).
-   - In `src-tauri/src/listening.rs`, start a `WakeListener` when
-     `settings.general.wake_word_enabled`, feed its events to the same `Dictation`, strip the
-     wake phrase from the transcript, and ignore wake events while push-to-talk is held.
-   - Measure idle CPU (target under 2 %) and write it in the log.
-2. T2 planner runs: `juvo-bench download` and `run` for `qwen3.5-4b-q4`, `qwen3.5-9b-q4`,
+1. T2 planner runs: `juvo-bench download` and `run` for `qwen3.5-4b-q4`, `qwen3.5-9b-q4`,
    `qwen3-vl-4b-q4`, `qwen3.5-2b-q4`, then `pick`. Close other apps and do not compile while a
-   run is measuring. The network on this Mac is slow (about 300 KB/s), so downloads take hours.
-3. Then optional TTS (sherpa-onnx has it), then M4.
+   run is measuring. The network on this Mac is slow (about 300 KB/s), so downloads take hours;
+   a download that was interrupted continues where it stopped.
+2. Optional local TTS (M3's last task): sherpa-onnx, already linked by `juvo-speech`, has
+   text-to-speech; pick a voice model for English and Hindi the same measured way.
+3. M4 starts with the Juvo Bar. What the user says (by key or after "Hey Juvo") is recognised
+   and shown in the window, but not yet handed to the brain: connect `Update::Said` to
+   `brain::task::run_task` there.
 
-What the user says is recognised and shown in the window, but not yet handed to the brain:
-that connection comes with the Juvo Bar (M4).
+Try by hand when you can (nothing below has been tried with a real voice yet):
+
+```sh
+cargo run --release -p juvo-bench -- download whisper-small-int8
+cargo run --release -p juvo-bench -- download kws-zipformer-gigaspeech-3.3m
+JUVO_MODELS_DIR="$PWD/bench/models" pnpm tauri dev
+```
+
+Hold Ctrl+Space and speak; after the microphone is allowed and the app restarted, say
+"Hey Juvo, open the calculator".
 
 When planner, prompt or loop code changes, run `juvo-bench run qwen3.5-4b-q4` before and after
 (see `bench/README.md`). Known weak spot: scrolling a list to find something.
@@ -112,6 +112,7 @@ When planner, prompt or loop code changes, run `juvo-bench run qwen3.5-4b-q4` be
 | `action.rs`                                     | strict JSON-lines action format + `LineBuffer`                                                                                                                                                                                                                                                                         |
 | `guard/`                                        | policy + `rules` (deny/confirm tables, "never laxer" tests); `Approval` only constructible here                                                                                                                                                                                                                        |
 | `hands/`                                        | executes approvals: accessibility → targeted input → raw input; Focus Halo; stale-target check                                                                                                                                                                                                                         |
+| `wake/`                                         | "Hey Juvo": wake session (timed in samples), listener, wake-phrase stripping                                                                                                                                                                                                                                           |
 | `stop.rs`                                       | `StopToken`, `StopSwitch` (Esc twice / pause), spoken stop phrases                                                                                                                                                                                                                                                     |
 | `brain/`                                        | `model` trait, `planner` + `grammar`, `session` (streaming turn), `task` (verify/re-plan loop), `instant` intents, `decide` checks, `clock`                                                                                                                                                                            |
 | `ears/`                                         | push-to-talk: tap or hold, resampling, level; speech-to-text interface and dictation worker                                                                                                                                                                                                                            |

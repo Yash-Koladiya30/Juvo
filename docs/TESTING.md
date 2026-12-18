@@ -158,3 +158,16 @@ JUVO_MODELS_DIR="$PWD/bench/models" pnpm tauri dev
 ```
 
 Hold Ctrl+Space and speak: words appear while you talk, and "You said: …" when you let go.
+
+### Wake word (`juvo-speech`, `juvo_core::wake`)
+
+```sh
+cargo run --release -p juvo-bench -- download kws-zipformer-gigaspeech-3.3m
+export JUVO_TEST_WAKE_MODEL="$PWD/bench/models/kws-zipformer-gigaspeech-3.3m"
+cargo test --release -p juvo-speech wake_smoke -- --ignored --nocapture   # hears "Hey Juvo", no false wakes
+cargo test --release -p juvo-speech wake_cost -- --ignored --nocapture    # share of one core it needs
+```
+
+Both use the macOS `say` voices. With your own voice: start the app as in the speech section,
+allow the microphone by holding Ctrl+Space once, restart, then say "Hey Juvo" followed by a
+request. The window should show "Listening…" and then what you said, without "Hey Juvo".
