@@ -1,4 +1,4 @@
-//! Hearing in the app: push-to-talk on the hotkey (a tap opens the window)
+//! Hearing in the app: push-to-talk on the hotkey (a tap opens the Juvo Bar)
 //! and the "Hey Juvo" wake word. Both turn speech into text with the local
 //! speech model and tell the UI what Juvo hears. The UI turns the short
 //! codes into words.
@@ -308,11 +308,7 @@ fn on_talk(app: &AppHandle, speech: &Speech, event: &TalkEvent) {
         _ => false,
     };
     if *event == TalkEvent::Tapped {
-        if let Some(w) = app.get_webview_window("main") {
-            let _ = w.show();
-            let _ = w.unminimize();
-            let _ = w.set_focus();
-        }
+        crate::bar::open_for_typing(app);
     }
     // While talking, the app the user is working in keeps the focus.
     if let Some(u) = update(event, recognising) {

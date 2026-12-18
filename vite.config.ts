@@ -10,7 +10,12 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
     rolldownOptions: {
-      input: { main: "index.html", fixture: "fixture.html", overlay: "overlay.html" },
+      input: {
+        main: "index.html",
+        fixture: "fixture.html",
+        overlay: "overlay.html",
+        bar: "bar.html",
+      },
     },
   },
 });

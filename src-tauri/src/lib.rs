@@ -2,6 +2,7 @@
 
 mod accounts;
 mod activity;
+mod bar;
 mod brain;
 mod listening;
 mod overlay;
@@ -43,6 +44,8 @@ pub fn run() {
             app.manage(setup::Setup::default());
             // Juvo works without the overlay; it only loses its drawings.
             let _ = overlay::open(app.handle());
+            // Without its own window the bar is still in the main window.
+            let _ = bar::open(app.handle(), settings.ui.bar_position);
             app.manage(accounts::Accounts::default());
             app.manage(Brain::start(app.handle(), &settings));
             let languages = settings.general.speech_languages.clone();
@@ -79,6 +82,11 @@ pub fn run() {
             accounts::accounts_models,
             accounts::accounts_use,
             accounts::accounts_set_screenshots,
+            bar::bar_show,
+            bar::bar_hide,
+            bar::bar_resize,
+            bar::bar_remember,
+            bar::bar_open_main,
             setup::setup_status,
             setup::setup_download,
             setup::setup_cancel,

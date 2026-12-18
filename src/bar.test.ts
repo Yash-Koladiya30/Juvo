@@ -228,4 +228,26 @@ describe("renderBar", () => {
     expect(act.ask).toHaveBeenCalledExactlyOnceWith("open Notes");
     expect(input.value).toBe("");
   });
+
+  it("offers Juvo's main window only where it is asked to", () => {
+    const root = document.createElement("section");
+    const openMain = vi.fn();
+    const none = {
+      answer: vi.fn(),
+      resume: vi.fn(),
+      stop: vi.fn(),
+      setMode: vi.fn(),
+      ask: vi.fn(),
+    };
+    renderBar(root, firstBar({ hotkey: "Ctrl+Space", problem: null }), none);
+    expect(root.querySelector(".juvo-bar-more")).toBeNull();
+    // The bar and its text can be dragged; its controls cannot.
+    expect(root.hasAttribute("data-tauri-drag-region")).toBe(true);
+    expect(root.querySelector("select")?.hasAttribute("data-tauri-drag-region")).toBe(false);
+
+    const own = document.createElement("section");
+    renderBar(own, firstBar({ hotkey: "Ctrl+Space", problem: null }), { ...none, openMain });
+    own.querySelector<HTMLButtonElement>(".juvo-bar-more")?.click();
+    expect(openMain).toHaveBeenCalledOnce();
+  });
 });

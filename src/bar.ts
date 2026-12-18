@@ -213,6 +213,8 @@ export interface BarActions {
   setMode: (mode: Mode) => void;
   /** A request typed into the bar. */
   ask: (text: string) => void;
+  /** Only in the bar's own window: opens Juvo's main window. */
+  openMain?: () => void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -282,9 +284,20 @@ function build(root: HTMLElement, actions: BarActions): Parts {
   });
   const where = el("span", "juvo-bar-where");
   side.append(mode, where);
+  const openMain = actions.openMain;
+  if (openMain) {
+    const more = button("Open Juvo", "juvo-button juvo-bar-more", openMain);
+    more.title = "Activity, settings and setup";
+    side.append(more);
+  }
 
   const top = el("div", "juvo-bar-top");
   top.append(mark, middle, side);
+  // In its own window the bar is moved by dragging these parts; controls
+  // are left out so they still take clicks.
+  for (const part of [root, top, mark, middle, line]) {
+    part.setAttribute("data-tauri-drag-region", "");
+  }
   const card = el("div", "juvo-bar-card");
   card.addEventListener("keydown", (event) => {
     if (card.dataset.kind !== "confirm" || event.target !== card) return;

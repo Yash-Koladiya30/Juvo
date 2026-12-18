@@ -1,0 +1,22 @@
+/* The Juvo Bar in its own window: the window is the bar. */
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+/* The system's frosted glass shows through; the window casts the shadow. */
+#bar.juvo-bar {
+  background: rgb(20 30 48 / 72%);
+  border-radius: 18px;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  #bar.juvo-bar {
+    background: var(--juvo-slate);
+  }
+}

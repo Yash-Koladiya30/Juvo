@@ -605,3 +605,8 @@ body {
 .juvo-choice-card .juvo-button {
   align-self: flex-start;
 }
+
+.juvo-bar-more {
+  padding: 2px 10px;
+  font-size: 0.8rem;
+}
