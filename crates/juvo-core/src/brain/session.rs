@@ -437,6 +437,7 @@ impl Session<'_> {
             InstantIntent::Actions(a) => a,
         };
         let summary = instant_summary(&actions);
+        let (count, mut only_shown) = (actions.len(), 0);
         // Reading the screen is slow; instant actions only need it when a
         // repeated action names an element.
         let observe_start = Instant::now();
@@ -465,7 +466,10 @@ impl Session<'_> {
                     }
                     pending.accept()
                 }
-                Verdict::ShowOnly { .. } => continue,
+                Verdict::ShowOnly { .. } => {
+                    only_shown += 1;
+                    continue;
+                }
                 Verdict::Deny(reason) => {
                     events(SessionEvent::Denied {
                         reason: reason.to_string(),
@@ -525,6 +529,14 @@ impl Session<'_> {
                     return Some(TurnResult::NeedsReplan(e.to_string()));
                 }
             }
+        }
+        if count > 0 && only_shown == count {
+            // Preview and Teach show; they never act.
+            return Some(TurnResult::Done(format!(
+                "{} Nothing was done in {:?} mode.",
+                would_summary(&summary),
+                ctx.mode
+            )));
         }
         Some(TurnResult::Done(summary))
     }
@@ -856,6 +868,22 @@ impl Session<'_> {
 
 #[cfg(test)]
 mod tests;
+
+/// "Opened Calculator." as what would have happened: "Would open Calculator."
+fn would_summary(done: &str) -> String {
+    let past = [
+        ("Opened ", "open "),
+        ("Scrolled ", "scroll "),
+        ("Pressed ", "press "),
+        ("Typed ", "type "),
+    ];
+    past.iter()
+        .find_map(|(p, now)| {
+            done.strip_prefix(p)
+                .map(|rest| format!("Would {now}{rest}"))
+        })
+        .unwrap_or_else(|| "Shown only.".into())
+}
 
 /// What an instant command did, in a few words for the bar. Typed text is
 /// not repeated.

@@ -530,3 +530,20 @@ fn instant_commands_say_what_they_did() {
     let typed = said("type my secret plan");
     assert!(!typed.contains("secret"), "typed text is not repeated");
 }
+
+#[test]
+fn preview_says_nothing_was_done() {
+    use crate::brain::instant::recognize;
+    let p = fixture::platform();
+    let m = ScriptedModel::new(Vec::<String>::new());
+    let c = Answer(true, RefCell::new(0));
+    let s = session(&p, &m, &c, None, switch());
+    let mut gctx = ctx(Mode::Preview);
+    assert_eq!(
+        s.run_instant(recognize("scroll down").unwrap(), &mut gctx, &mut |_| {}),
+        Some(TurnResult::Done(
+            "Would scroll down. Nothing was done in Preview mode.".into()
+        ))
+    );
+    assert!(p.actions().is_empty(), "nothing was done");
+}
