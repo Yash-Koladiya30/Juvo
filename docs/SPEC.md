@@ -10,11 +10,11 @@ Status: v1 draft · Owner: product owner · Markets: United States, United Kingd
 
 Juvo listens for a spoken or typed request ("Hey Juvo, attach the latest invoice PDF to a reply to Priya"), looks at the screen, plans the steps, and carries them out by clicking, typing and navigating apps the way a person would. It shows what it is about to do, does it, checks the result and reports back.
 
-Juvo runs **entirely on the user's device by default**: no account, no API key, no internet needed. Cloud models are an optional add-on, off by default.
+Juvo can run **entirely on the user's device**: no account, no API key, no internet needed. It can also plan with a model the user already has (their ChatGPT plan, an API key, a program on their computer). The user chooses at first run; there is no hidden default, and Juvo has no servers of its own.
 
 ### 1.1 Principles
 
-1. **Local first.** Everything works offline on supported hardware. Nothing leaves the device unless the user turns it on, and the UI always says where data is going.
+1. **Local first, the user's choice.** Everything works offline on supported hardware. At first run the user picks who does the thinking: this computer (private, one download) or their own account (quick to start, screen content goes to that company). Nothing leaves the device unless the user chose it, the UI always says where data is going, and speech is always recognised on the device.
 2. **The user is in charge.** Juvo stops instantly when asked, pauses when the user touches the mouse or keyboard, and asks before anything consequential.
 3. **Fast where it can be.** Simple commands run without any model call. Complex tasks start acting within about a second and a half.
 4. **Accessibility before pixels.** Juvo targets real UI elements through the OS accessibility APIs. Raw coordinates are a last resort.
@@ -231,7 +231,7 @@ After each action (or batch of quick actions), Juvo captures a fresh frame + tre
 
 - **Local servers:** Ollama, LM Studio, and any server that speaks OpenAI's chat format (Jan, llama.cpp, KoboldCpp, GPT4All, LocalAI, vLLM, Docker Model Runner). Juvo finds the running ones when the user opens the model settings.
 - **Cloud services with the user's own API key:** Anthropic, OpenAI, Google Gemini, and OpenAI-compatible addresses.
-- **Off by default.** Each provider is enabled in settings, with a clear explanation of what is sent (frames, element lists, request text). Anything that leaves the computer also needs the master "allow cloud" switch, including servers on the local network and cloud models reached through a local program (such as Ollama's `:cloud` models).
+- **Never on by itself.** A provider is used only after the user picks it, at first run or in Setup, with a clear explanation of what is sent (frames, element lists, request text). Anything that leaves the computer also needs the master "allow cloud" switch, including servers on the local network and cloud models reached through a local program (such as Ollama's `:cloud` models).
 - API keys stored only in the OS keychain; never in config files or logs. A key belongs to one server address and is never sent to another.
 - The Juvo Bar shows the destination for every request (e.g., "→ Anthropic", "→ Ollama on this device"). Juvo never switches provider by itself: if the chosen one fails, it says so.
 - Per-provider policy: "never send screenshots" (element list only) option.
@@ -333,7 +333,7 @@ Typography: **Sora** for the name and headings, **IBM Plex Sans** for UI (it cov
 
 ### 8.4 Other screens
 
-- **Onboarding:** welcome → permissions (with live check) → hardware tier + model download → mic + wake word test → mode explanation → try a first command.
+- **Onboarding:** welcome → who does the thinking (this computer, or the user's account) → permissions (with live check) → model download for what was chosen → mic + wake word test → mode explanation → try a first command.
 - **Settings:** general (hotkey, wake word, language), modes & safety, models (local/cloud), privacy (Private Window, audit retention, telemetry), Skills, about.
 - **Audit log viewer:** searchable table, filters by date/app/result, export, delete all.
 

@@ -15,6 +15,7 @@ import {
   type AccountsUpdate,
   type AccountsView,
 } from "./accounts";
+import { choiceNeeded, renderChoice } from "./choice";
 import { renderShell, renderTabs, type AppInfo } from "./app";
 import { firstBar, nextBar, renderBar, type BarActions, type BarUpdate, type Mode } from "./bar";
 import type { ListeningStatus } from "./listening";
@@ -158,7 +159,10 @@ function startSettings(root: HTMLElement, about: AppInfo): () => void {
 }
 
 /** Who does the thinking: this computer, or an account the user has. */
-async function startAccounts(root: HTMLElement, changed: () => void): Promise<void> {
+async function startAccounts(
+  root: HTMLElement,
+  changed: (status: AccountsStatus) => void,
+): Promise<AccountsStatus> {
   let view: AccountsView = firstAccounts(await invoke<AccountsStatus>("accounts_status"));
   const show = (next: AccountsView): void => {
     view = next;
@@ -180,7 +184,7 @@ async function startAccounts(root: HTMLElement, changed: () => void): Promise<vo
     for (const account of status.accounts) {
       if (account.connected && !view.models[account.id]) loadModels(account.id);
     }
-    changed();
+    changed(status);
   };
   const run = (busy: string | null, command: string, args?: Record<string, unknown>): void => {
     show({ ...view, busy, problem: null });
@@ -235,14 +239,25 @@ async function startAccounts(root: HTMLElement, changed: () => void): Promise<vo
       fail(event.payload.problem);
     }
   });
+  return view.status;
+}
+
+interface SetupHandle {
+  status: () => SetupStatus;
+  load: () => void;
+  download: () => void;
+  /** Leaves Juvo's own planner out: the user is connecting an account. */
+  skipPlanner: (skip: boolean) => void;
 }
 
 /** The Setup screen: what is missing, downloads and permission requests. */
-async function startSetup(root: HTMLElement): Promise<{ needed: boolean; load: () => void }> {
+async function startSetup(root: HTMLElement): Promise<SetupHandle> {
   let view: SetupView = firstSetup(await invoke<SetupStatus>("setup_status"));
+  let skipPlanner = false;
   const show = (next: SetupView): void => {
     view = next;
-    renderSetup(root, view, actions);
+    const models = view.status.models.filter((m) => !skipPlanner || m.role !== "planner");
+    renderSetup(root, { ...view, status: { ...view.status, models } }, actions);
   };
   const load = (): void => {
     void invoke<SetupStatus>("setup_status").then((status) => {
@@ -255,7 +270,7 @@ async function startSetup(root: HTMLElement): Promise<{ needed: boolean; load: (
   const actions: SetupActions = {
     download: () => {
       show({ ...view, problem: null, status: { ...view.status, downloading: true } });
-      invoke("setup_download").catch((problem: unknown) => {
+      invoke("setup_download", { planner: !skipPlanner }).catch((problem: unknown) => {
         show({ ...view, problem: String(problem), status: { ...view.status, downloading: false } });
       });
     },
@@ -281,7 +296,63 @@ async function startSetup(root: HTMLElement): Promise<{ needed: boolean; load: (
   window.addEventListener("focus", () => {
     if (!root.parentElement?.hidden) load();
   });
-  return { needed: setupNeeded(view.status), load };
+  return {
+    status: () => view.status,
+    load,
+    download: actions.download,
+    skipPlanner: (skip) => {
+      skipPlanner = skip;
+      show(view);
+    },
+  };
+}
+
+/**
+ * Setup as a whole. A new install is first asked who does the thinking;
+ * the rest shows once that is answered.
+ */
+async function startFirstRun(
+  choice: HTMLElement,
+  accounts: HTMLElement,
+  needs: HTMLElement,
+): Promise<{ needed: boolean; load: () => void }> {
+  const setup = await startSetup(needs);
+  let asking = false;
+  // The user said "my account" and has not connected one yet.
+  let connecting = false;
+  let using: string | null = null;
+  const again = document.createElement("button");
+  again.type = "button";
+  again.className = "juvo-button";
+  again.textContent = "Back to the choice";
+  again.addEventListener("click", () => {
+    asking = true;
+    arrange();
+  });
+  accounts.before(again);
+  const arrange = (): void => {
+    choice.hidden = !asking;
+    accounts.hidden = asking;
+    needs.hidden = asking;
+    again.hidden = asking || !connecting || using !== null;
+    // An account in use needs no planner download; neither does one being connected.
+    setup.skipPlanner(using !== null || connecting);
+  };
+  const first = await startAccounts(accounts, (status) => {
+    using = status.using;
+    arrange();
+    setup.load();
+  });
+  using = first.using;
+  asking = choiceNeeded(first, setup.status());
+  renderChoice(choice, (path) => {
+    asking = false;
+    connecting = path === "account";
+    arrange();
+    if (path === "local") setup.download();
+  });
+  arrange();
+  return { needed: asking || setupNeeded(setup.status()), load: setup.load };
 }
 
 const TABS = ["Juvo", "Activity", "Settings", "Setup"] as const;
@@ -311,12 +382,14 @@ async function boot(): Promise<void> {
   setup.setAttribute("aria-label", "Setup");
   setup.hidden = true;
   root.append(tabs, bar, activity, settings, setup);
+  const choice = document.createElement("div");
   const accounts = document.createElement("div");
   const needs = document.createElement("div");
-  setup.append(accounts, needs);
-  const firstRun = await startSetup(needs).catch(() => ({ needed: false, load: () => undefined }));
-  // Choosing an account changes which models are still to download.
-  await startAccounts(accounts, firstRun.load).catch(() => undefined);
+  setup.append(choice, accounts, needs);
+  const needed = await startFirstRun(choice, accounts, needs).catch(() => ({
+    needed: false,
+    load: () => undefined,
+  }));
   const loadActivity = startActivity(activity);
   const loadSettings = startSettings(settings, info);
   const select = (tab: string): void => {
@@ -327,10 +400,10 @@ async function boot(): Promise<void> {
     if (tab === "Activity") loadActivity();
     setup.hidden = tab !== "Setup";
     if (tab === "Settings") loadSettings();
-    if (tab === "Setup") firstRun.load();
+    if (tab === "Setup") needed.load();
   };
   // A new install starts on Setup; after that, on the bar.
-  select(firstRun.needed ? "Setup" : "Juvo");
+  select(needed.needed ? "Setup" : "Juvo");
   await startBar(bar);
 }
 

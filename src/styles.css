@@ -566,3 +566,42 @@ body {
   flex: 1 1 12rem;
   max-width: 22rem;
 }
+
+/* First choice */
+
+.juvo-choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem;
+  margin: 0.75rem 0;
+}
+
+.juvo-choice-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.1rem;
+  background: var(--juvo-slate);
+  border: 1px solid var(--juvo-line);
+  border-radius: 12px;
+}
+
+.juvo-choice-title {
+  margin: 0;
+  font-family: var(--juvo-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.juvo-choice-lines {
+  flex: 1;
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--juvo-mist);
+}
+
+.juvo-choice-card .juvo-button {
+  align-self: flex-start;
+}

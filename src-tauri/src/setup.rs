@@ -138,8 +138,15 @@ pub fn setup_status(app: AppHandle, setup: State<'_, Setup>) -> SetupStatus {
 }
 
 /// Downloads every model that is still missing, one after another.
+/// `planner: false` leaves Juvo's own planner out, for a user who is
+/// connecting an account instead.
 #[tauri::command]
-pub fn setup_download(app: AppHandle, setup: State<'_, Setup>) -> Result<(), String> {
+pub fn setup_download(
+    app: AppHandle,
+    setup: State<'_, Setup>,
+    planner: Option<bool>,
+) -> Result<(), String> {
+    let planner = planner.unwrap_or(true);
     let mut running = setup.0.lock().unwrap_or_else(|e| e.into_inner());
     if running.is_some() {
         return Ok(());
@@ -153,7 +160,7 @@ pub fn setup_download(app: AppHandle, setup: State<'_, Setup>) -> Result<(), Str
         .name("juvo-setup-download".into())
         .spawn(move || {
             let downloads = Downloader::new(root, stop);
-            for model in wanted(&manifest, own_planner(&ui)) {
+            for model in wanted(&manifest, planner && own_planner(&ui)) {
                 if downloads.is_installed(&model) {
                     continue;
                 }
