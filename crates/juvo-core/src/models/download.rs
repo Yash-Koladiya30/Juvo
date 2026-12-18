@@ -336,6 +336,21 @@ fn present(dir: &Path, f: &ModelFile) -> bool {
     }
 }
 
+/// Renames or deletes can fail for a moment on Windows while a virus scanner
+/// holds a file that was just written. A few short retries get past that.
+fn settle<T>(mut op: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    let mut tries = 0;
+    loop {
+        match op() {
+            Err(e) if tries < 8 && e.kind() != io::ErrorKind::NotFound => {
+                tries += 1;
+                std::thread::sleep(Duration::from_millis(40 * tries));
+            }
+            r => return r,
+        }
+    }
+}
+
 /// No single unpacked file may be larger than this.
 const MAX_UNPACKED: u64 = 4 * 1024 * 1024 * 1024;
 
@@ -372,7 +387,7 @@ fn unpack(dir: &Path, f: &ModelFile) -> Result<(), DownloadError> {
             out.sync_all()?;
             // Closed here, before the rename.
         }
-        fs::rename(&part, dir.join(wanted))?;
+        settle(|| fs::rename(&part, dir.join(wanted)))?;
         found.push(wanted);
     }
     // Close the archive before touching it: Windows cannot delete an open file.
@@ -383,7 +398,7 @@ fn unpack(dir: &Path, f: &ModelFile) -> Result<(), DownloadError> {
         }
         return Err(failed());
     }
-    fs::remove_file(archive_path)?;
+    settle(|| fs::remove_file(&archive_path))?;
     Ok(())
 }
 
