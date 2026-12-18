@@ -73,19 +73,19 @@ exFAT has no symlinks. Git, ESLint and Vitest ignore those files. Two things nee
 
 - M0 Foundation: done. CI is green on macOS and Windows.
 - M1 Eyes & Hands: done. Real app opening (`OsApps`) is new and has only been smoke-tested read-only on macOS.
-- M2 Brain: done except measuring the **bench suite** on T2 and T3 hardware.
+- M2 Brain: done except measuring the **bench suite** on T3 hardware (T1 and T2 defaults: `qwen3.5-4b-q4`).
 - M3 Voice: push-to-talk, speech-to-text (T2 default: Whisper small) and the wake word are done; TTS not started.
 - M4, M5: not started. M6: connections to other models done in `providers/`, rest not started.
 - 27 unchecked tasks remain in `docs/PLAN.md` (including the bench suite).
 
 ## Next step
 
-**T2 planner benchmarks, then optional TTS, then M4.** This Mac (16 GB M1) is a T2 machine.
+**Windows CI first, then the app's conductor (M4), then optional TTS.**
 
-1. T2 planner runs: `juvo-bench download` and `run` for `qwen3.5-4b-q4`, `qwen3.5-9b-q4`,
-   `qwen3-vl-4b-q4`, `qwen3.5-2b-q4`, then `pick`. Close other apps and do not compile while a
-   run is measuring. The network on this Mac is slow (about 300 KB/s), so downloads take hours;
-   a download that was interrupted continues where it stopped.
+1. Windows CI has failed in the "Rust tests" step since `1d88101` (archive unpacking in
+   `models/download.rs`); macOS passes. Read the log (`gh run view --log-failed` on a machine
+   with the GitHub CLI) and fix it. Two guesses were already applied without effect or proof:
+   closing the archive before deleting it, and closing each unpacked file before renaming it.
 2. Optional local TTS (M3's last task): sherpa-onnx, already linked by `juvo-speech`, has
    text-to-speech; pick a voice model for English and Hindi the same measured way.
 3. M4: the Juvo Bar's UI exists (`src/bar.ts`, see the PLAN log). Next is the Rust side: a

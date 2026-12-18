@@ -366,9 +366,12 @@ fn unpack(dir: &Path, f: &ModelFile) -> Result<(), DownloadError> {
             return Err(failed());
         }
         let part = dir.join(format!("{wanted}.part"));
-        let mut out = fs::File::create(&part)?;
-        io::copy(&mut entry, &mut out)?;
-        out.sync_all()?;
+        {
+            let mut out = fs::File::create(&part)?;
+            io::copy(&mut entry, &mut out)?;
+            out.sync_all()?;
+            // Closed here, before the rename.
+        }
         fs::rename(&part, dir.join(wanted))?;
         found.push(wanted);
     }

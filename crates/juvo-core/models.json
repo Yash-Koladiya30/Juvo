@@ -63,7 +63,8 @@
       "role": "planner",
       "license": "Apache-2.0",
       "default_for": [
-        "t1"
+        "t1",
+        "t2"
       ],
       "tiers": [
         "t1",
