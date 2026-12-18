@@ -82,7 +82,7 @@ describe("bar states", () => {
     );
     expect(phaseOf(asking)).toBe("confirm");
     expect(asking.confirm).toMatchObject({ seconds: 10, left: 8 });
-    expect(headline(asking)).toBe("Send email to Priya with 1 attachment?");
+    expect(headline(asking)).toBe("Juvo asks first:");
     const answered = nextBar(asking, { state: "confirm_closed" });
     expect(phaseOf(answered)).toBe("working");
     // The countdown never goes below zero, and a stray tick changes nothing.

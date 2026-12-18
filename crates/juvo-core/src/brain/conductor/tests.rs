@@ -591,3 +591,22 @@ fn one_step_and_instant_commands_are_not_worth_a_skill() {
     until_end(&rx);
     assert!(c.skill_from_offer("Scroll").is_err());
 }
+
+#[test]
+fn the_card_names_the_keys_that_will_really_be_pressed() {
+    use crate::hands::Os;
+    let keys = |k: &[&str]| k.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    assert_eq!(
+        super::keys_as_pressed(&keys(&["ctrl", "w"]), Os::MacOs),
+        "cmd + w"
+    );
+    assert_eq!(
+        super::keys_as_pressed(&keys(&["ctrl", "w"]), Os::Windows),
+        "ctrl + w"
+    );
+    // Only the shortcuts macOS writes with Cmd change.
+    assert_eq!(
+        super::keys_as_pressed(&keys(&["ctrl", "alt", "delete"]), Os::MacOs),
+        "ctrl + alt + delete"
+    );
+}

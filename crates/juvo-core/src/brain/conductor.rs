@@ -13,9 +13,10 @@ use serde::Serialize;
 use super::model::{GenRequest, GenStats, Model, ModelError};
 use super::session::{Confirmer, Session, SessionEvent, TurnResult};
 use super::task::{run_task, TaskResult};
-use crate::action::Action;
+use crate::action::{parse_chord, Action};
 use crate::audit::AuditLog;
 use crate::guard::{ConfirmReason, GuardContext, PendingConfirmation, RunState};
+use crate::hands::{map_chord_for_os, Os};
 use crate::mode::Mode;
 use crate::platform::{AppId, Platform, TreeScope};
 use crate::settings::Safety;
@@ -144,7 +145,7 @@ pub fn confirm_question(pending: &PendingConfirmation) -> String {
         // What goes into a password field is never shown.
         Action::Type { .. } if pending.reason == ConfirmReason::Credentials => on("Type into"),
         Action::Type { text, .. } => format!("{}: “{}”", on("Type into"), clip(text, 80)),
-        Action::Key { keys, .. } => format!("Press {}", keys.join(" + ")),
+        Action::Key { keys, .. } => format!("Press {}", keys_as_pressed(keys, Os::current())),
         Action::Scroll { .. } => on("Scroll"),
         Action::Open { app, .. } => format!("Open {}", clip(app, 60)),
         Action::Wait { .. } | Action::Say { .. } | Action::Done { .. } => "Continue".to_owned(),
@@ -156,6 +157,24 @@ pub fn confirm_question(pending: &PendingConfirmation) -> String {
         }
         ConfirmReason::Sensitive(why) => format!("{what}? ({why})"),
     }
+}
+
+/// The keys as they will really be pressed: on a Mac, Ctrl+W is pressed as
+/// Cmd+W, so the card says "cmd + w".
+pub fn keys_as_pressed(keys: &[String], os: Os) -> String {
+    let swapped = parse_chord(keys)
+        .map(|chord| map_chord_for_os(&chord, os) != chord)
+        .unwrap_or(false);
+    keys.iter()
+        .map(|k| {
+            if swapped && k.eq_ignore_ascii_case("ctrl") {
+                "cmd"
+            } else {
+                k.as_str()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" + ")
 }
 
 /// A spoken answer to the confirm card: `Some(true)` for yes, `Some(false)`

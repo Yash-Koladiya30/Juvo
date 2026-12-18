@@ -462,7 +462,9 @@ impl Session<'_> {
                     if !self.confirmer.confirm(&pending, countdown) {
                         events(SessionEvent::Cancelled);
                         self.record(&action, &list, ctx, None, AuditResult::Cancelled);
-                        return Some(TurnResult::NeedsReplan("the user cancelled a step".into()));
+                        return Some(TurnResult::NeedsReplan(
+                            "Not done: you did not say yes.".into(),
+                        ));
                     }
                     pending.accept()
                 }
@@ -652,7 +654,7 @@ impl Session<'_> {
                         events(SessionEvent::Cancelled);
                         self.record(&action, &list, ctx, None, AuditResult::Cancelled);
                         return ControlFlow::Break(TurnResult::NeedsReplan(
-                            "the user cancelled a step".into(),
+                            "Not done: you did not say yes.".into(),
                         ));
                     }
                 }

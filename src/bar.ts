@@ -205,7 +205,8 @@ export function phaseOf(view: BarView): Phase {
 export function headline(view: BarView): string {
   switch (phaseOf(view)) {
     case "confirm":
-      return view.confirm?.question ?? "";
+      // The question itself is on the card just below.
+      return "Juvo asks first:";
     case "paused":
       return "Paused. You took over.";
     case "listening":
