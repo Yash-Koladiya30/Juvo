@@ -26,13 +26,20 @@ describe("the sky", () => {
   });
 });
 
+describe("the scene's cost", () => {
+  it("is a still picture: nothing in it is animated", () => {
+    const scene = css.slice(css.indexOf("/* ---- The scene behind everything"));
+    expect(scene).not.toMatch(/animation|@keyframes|transition/);
+  });
+});
+
 describe("the glass over the scene", () => {
   it("lets the scene show through, but never fully", () => {
     const glass = /--juvo-glass:\s*rgb\(255 255 255 \/ (\d+)%\)/.exec(css);
     expect(glass).not.toBeNull();
     const alpha = Number(glass?.[1]);
-    expect(alpha).toBeGreaterThanOrEqual(40);
-    expect(alpha).toBeLessThanOrEqual(70);
+    expect(alpha).toBeGreaterThanOrEqual(10);
+    expect(alpha).toBeLessThanOrEqual(30);
     expect(css).toContain("-webkit-backdrop-filter");
   });
 

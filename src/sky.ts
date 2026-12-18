@@ -1,10 +1,10 @@
 /**
- * The living scene behind the whole window: a sky at sunset, the sun low
- * over the sea with its light on the water, drifting clouds, a sea with
- * three lines of waves, and sand with the water lapping at it; the mascot
- * floats above the water. It is always the same warm evening, never dark.
- * It is decoration only: hidden from screen readers, never in the way of a
- * click, and still when the system asks for reduced motion.
+ * The scene behind the whole window: a sky at sunset, the sun low over the
+ * sea with its light on the water, clouds, a sea with three lines of
+ * waves, and sand at the water's edge; the mascot floats above the water.
+ * It is always the same warm evening, never dark, and a still picture, so
+ * it costs nothing while Juvo waits. It is decoration only: hidden from
+ * screen readers and never in the way of a click.
  */
 
 function layer(className: string, ...children: Element[]): HTMLElement {
@@ -14,7 +14,7 @@ function layer(className: string, ...children: Element[]): HTMLElement {
   return node;
 }
 
-/** One line of eight waves, so it can slide by one wave and repeat. */
+/** One line of eight waves across the sea. */
 function waves(className: string, height: number): SVGSVGElement {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");

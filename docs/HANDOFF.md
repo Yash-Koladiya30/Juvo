@@ -143,9 +143,16 @@ Owner's standing wishes from this session:
 - The look: sky, beach, natural gentle movement. No "AI looking" colours.
 - Do not show internal design material (such as the mascot from behind) to users.
 - Replies to the owner: short. They write in Hinglish.
-- The app is light only, never dark. The whole background is the living sea, sky and clouds,
-  and it should look as real as it can ("original dikhna chahiye"). It is CSS now, so it is
-  stylised; the owner may want it more lifelike (real footage or a richer drawing).
+- The app is light only, never dark. The whole background is sea, sky and clouds at sunset
+  (lilac, pink, orange, the sun setting into the water), and it should look as real as it can
+  ("original dikhna chahiye"). It is CSS now, so it is stylised.
+- The background does not move: the owner asked for no animation, to keep CPU low.
+- Panels are clear frosted glass: the sunset must show through. The owner rejected milky,
+  mostly white glass ("white hi dikh raha hai").
+- To see the UI as WebKit draws it without Screen Recording permission, render a page in a
+  window of your own and capture only that window (`CGWindowListCreateImage` with
+  `.optionIncludingWindow`, built for macOS 14). `WKWebView.takeSnapshot` leaves backdrop blur
+  out, so it cannot show glass.
 - "Do not think about privacy here, build it": the owner overrode my privacy objections for
   recent requests and Live mode. Still say plainly on screen what is kept and what is sent.
 - "Build everything that is missing, and test it yourself before I test": Claude should start
