@@ -10,7 +10,7 @@ use crate::providers::BaseUrl;
 pub const UI_LOCALES: [&str; 5] = ["en-US", "en-GB", "en-CA", "en-IN", "hi-IN"];
 
 /// One invalid setting, named by its dotted path (e.g. `safety.max_steps`).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Issue {
     pub field: String,
     pub problem: String,

@@ -10,6 +10,7 @@ import {
 import { renderShell, renderTabs, type AppInfo } from "./app";
 import { firstBar, nextBar, renderBar, type BarActions, type BarUpdate, type Mode } from "./bar";
 import type { ListeningStatus } from "./listening";
+import { renderSettings, type Issue, type Settings, type SettingsView } from "./settings";
 
 /** Asks the app to do something; commands that are not there yet do nothing. */
 function ask(command: string, args?: Record<string, unknown>): void {
@@ -111,7 +112,36 @@ function startActivity(root: HTMLElement): () => void {
   return load;
 }
 
-const TABS = ["Juvo", "Activity"] as const;
+/** The Settings screen: every change is checked and saved by the app. */
+function startSettings(root: HTMLElement, about: AppInfo): () => void {
+  let view: SettingsView | undefined;
+  const show = (next: SettingsView): void => {
+    view = next;
+    renderSettings(root, next, about, change);
+  };
+  const change = (next: Settings): void => {
+    // Show the edit at once; the app answers with what was saved or what is wrong.
+    show({ settings: next, issues: [], saved: false });
+    invoke<Settings>("settings_set", { settings: next })
+      .then((saved) => {
+        show({ settings: saved, issues: [], saved: true });
+      })
+      .catch((problems: unknown) => {
+        const issues = Array.isArray(problems)
+          ? (problems as Issue[])
+          : [{ field: "", problem: String(problems) }];
+        show({ settings: next, issues, saved: false });
+      });
+  };
+  return () => {
+    if (view) return;
+    void invoke<Settings>("settings_get").then((settings) => {
+      show({ settings, issues: [], saved: false });
+    });
+  };
+}
+
+const TABS = ["Juvo", "Activity", "Settings"] as const;
 
 async function boot(): Promise<void> {
   const root = document.getElementById("app");
@@ -131,13 +161,19 @@ async function boot(): Promise<void> {
   const activity = document.createElement("section");
   activity.setAttribute("aria-label", "Activity");
   activity.hidden = true;
-  root.append(tabs, bar, activity);
+  const settings = document.createElement("section");
+  settings.setAttribute("aria-label", "Settings");
+  settings.hidden = true;
+  root.append(tabs, bar, activity, settings);
   const loadActivity = startActivity(activity);
+  const loadSettings = startSettings(settings, info);
   const select = (tab: string): void => {
     renderTabs(tabs, TABS, tab, select);
     bar.hidden = tab !== "Juvo";
     activity.hidden = tab !== "Activity";
+    settings.hidden = tab !== "Settings";
     if (tab === "Activity") loadActivity();
+    if (tab === "Settings") loadSettings();
   };
   select("Juvo");
   await startBar(bar);

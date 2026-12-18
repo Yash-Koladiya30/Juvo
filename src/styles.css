@@ -168,6 +168,91 @@ body {
   color: var(--juvo-fog);
 }
 
+/* ---- Settings ---------------------------------------------------------- */
+
+.juvo-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.juvo-set-section {
+  border: 1px solid var(--juvo-line);
+  border-radius: 14px;
+  padding: 6px 16px 14px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--juvo-slate);
+}
+
+.juvo-set-section legend {
+  font: 500 0.72rem var(--juvo-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--juvo-fog);
+  padding: 0 6px;
+}
+
+.juvo-set-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.juvo-set-label {
+  font-weight: 500;
+}
+
+.juvo-set-hint,
+.juvo-set-issue {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--juvo-fog);
+}
+
+.juvo-set-issue {
+  color: var(--juvo-white);
+  border-left: 3px solid var(--juvo-sky);
+  padding-left: 8px;
+}
+
+.juvo-set-row .juvo-field {
+  background: var(--juvo-night);
+  max-width: 260px;
+}
+
+.juvo-number {
+  width: 88px;
+}
+
+.juvo-check {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--juvo-sky);
+}
+
+.juvo-range {
+  width: 180px;
+  accent-color: var(--juvo-sky);
+}
+
+.juvo-set-about {
+  margin: 0;
+  font-family: var(--juvo-display);
+  font-weight: 600;
+}
+
+.juvo-set-status {
+  margin: 0;
+  min-height: 1.3em;
+  font-size: 0.85rem;
+  color: var(--juvo-mist);
+}
+
 /* ---- Juvo Bar -------------------------------------------------------- */
 
 .juvo-bar {

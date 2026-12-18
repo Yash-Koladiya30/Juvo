@@ -4,6 +4,7 @@ mod activity;
 mod brain;
 mod listening;
 mod overlay;
+mod preferences;
 
 use juvo_core::settings::{Hotkey, Settings, SettingsStore};
 use juvo_core::AppInfo;
@@ -66,6 +67,8 @@ pub fn run() {
             activity::activity_list,
             activity::activity_export,
             activity::activity_delete_all,
+            preferences::settings_get,
+            preferences::settings_set,
             brain::ask,
             brain::answer_confirm,
             brain::resume_task,
