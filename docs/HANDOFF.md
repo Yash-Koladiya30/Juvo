@@ -173,6 +173,24 @@ Things that went wrong and are worth knowing:
 
 ## Next step
 
+**Test the running app by hand, with computer use (2026-12-19).** The owner asked Claude to take
+control of the Mac and test the whole app. That needs a session inside the Claude desktop app
+(Computer use on in its settings); an IDE session has no screen control. In that session:
+
+1. Mount the build image if needed, then `pnpm tauri dev` (see "Working from an exFAT drive").
+2. Walk every screen: Setup (the choice, accounts, "What is sent", Try it), Skills, Activity,
+   Settings; the bar (Ctrl+Space tap and hold, "Ask Juvo…" in the menu bar); the Spark and Focus
+   Halo while a request runs ("open the calculator" needs no model); Stop (Esc twice).
+3. ChatGPT sign-in: the owner clicks "Allow" on OpenAI's page themselves. Its first real try
+   ended "Juvo was not connected"; each failing step now prints one line starting
+   `Juvo, ChatGPT sign-in:` in the `pnpm tauri dev` output. Read it and fix that step.
+4. The owner wants Juvo to live in the menu bar after Setup: start without the main window and
+   without a Dock icon once Setup is done ("Open Juvo" brings both back). Not built yet.
+
+Never type the owner's passwords or approve account access for them.
+
+### Before that
+
 **First: run the app for real** (owner, see the top of this file) and fix what shows up. All
 four items below are built (2026-12-18) but, like everything else, not yet run. They came from
 the owner's request ("do all of it", 2026-12-18), the things Freefall has and Juvo lacks,
