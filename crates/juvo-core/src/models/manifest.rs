@@ -208,6 +208,29 @@ impl Manifest {
             .find(|m| m.role == role && m.default_for.contains(&tier))
     }
 
+    /// The model to install for a role on this machine: the tier's measured
+    /// default, else the default of the nearest smaller tier (a tier nobody
+    /// has measured yet can still run what a smaller one runs), else the
+    /// first model that fits.
+    pub fn recommended(&self, role: ModelRole, tier: HardwareTier) -> Option<&ModelEntry> {
+        let smaller: &[HardwareTier] = match tier {
+            HardwareTier::T3 => &[HardwareTier::T3, HardwareTier::T2, HardwareTier::T1],
+            HardwareTier::T2 => &[HardwareTier::T2, HardwareTier::T1],
+            HardwareTier::T1 => &[HardwareTier::T1],
+        };
+        smaller
+            .iter()
+            .find_map(|t| {
+                self.default_for(role, *t)
+                    .filter(|m| m.tiers.contains(&tier))
+            })
+            .or_else(|| {
+                self.models
+                    .iter()
+                    .find(|m| m.role == role && m.tiers.contains(&tier))
+            })
+    }
+
     /// The model to use for a role on this machine, among those `installed`:
     /// the tier's measured default when it is there, otherwise the last
     /// installed one that can run on the tier (the manifest lists each
@@ -370,5 +393,37 @@ mod tests {
         let plain = Manifest::parse(&file("m.gguf", "")).unwrap();
         assert!(!serde_json::to_string(&plain).unwrap().contains("unpack"));
         assert_eq!(plain.models[0].files[0].installed_names(), vec!["m.gguf"]);
+    }
+
+    #[test]
+    fn recommended_falls_back_to_a_smaller_tiers_choice() {
+        let m = Manifest::bundled().unwrap();
+        let t2 = m
+            .default_for(ModelRole::Planner, HardwareTier::T2)
+            .unwrap()
+            .id
+            .clone();
+        // Nobody has measured T3 yet: it gets what T2 runs.
+        assert!(m
+            .default_for(ModelRole::Planner, HardwareTier::T3)
+            .is_none());
+        assert_eq!(
+            m.recommended(ModelRole::Planner, HardwareTier::T3)
+                .unwrap()
+                .id,
+            t2
+        );
+        // Speech has no T1 default: the first speech model that fits.
+        let speech = m
+            .recommended(ModelRole::SpeechToText, HardwareTier::T1)
+            .unwrap();
+        assert_eq!(speech.role, ModelRole::SpeechToText);
+        assert!(speech.tiers.contains(&HardwareTier::T1));
+        assert!(m
+            .recommended(ModelRole::WakeWord, HardwareTier::T1)
+            .is_some());
+        assert!(m
+            .recommended(ModelRole::TextToSpeech, HardwareTier::T2)
+            .is_none());
     }
 }

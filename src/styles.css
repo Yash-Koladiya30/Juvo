@@ -472,3 +472,84 @@ body {
     transition: none;
   }
 }
+
+/* Setup */
+
+.juvo-setup-intro {
+  margin: 0 0 1rem;
+  color: var(--juvo-mist);
+}
+
+.juvo-setup-section {
+  margin-bottom: 1.5rem;
+}
+
+.juvo-setup-heading {
+  margin: 0 0 0.5rem;
+  font-family: var(--juvo-display);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.juvo-setup-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.juvo-setup-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.35rem 1rem;
+  align-items: center;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--juvo-line);
+}
+
+.juvo-setup-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.juvo-setup-why,
+.juvo-setup-note {
+  font-size: 0.85rem;
+  color: var(--juvo-fog);
+}
+
+.juvo-setup-state {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--juvo-mist);
+}
+
+.juvo-setup-row[data-done="true"] .juvo-setup-state {
+  color: var(--juvo-sky);
+}
+
+.juvo-setup-progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 6px;
+  accent-color: var(--juvo-sky);
+}
+
+.juvo-setup-buttons {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.juvo-setup-problem {
+  margin: 0.6rem 0 0;
+  font-size: 0.9rem;
+  color: var(--juvo-white);
+}
+
+.juvo-setup-note {
+  margin: 0.6rem 0 0;
+}

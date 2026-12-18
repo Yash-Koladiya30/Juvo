@@ -11,6 +11,16 @@ import { renderShell, renderTabs, type AppInfo } from "./app";
 import { firstBar, nextBar, renderBar, type BarActions, type BarUpdate, type Mode } from "./bar";
 import type { ListeningStatus } from "./listening";
 import { renderSettings, type Issue, type Settings, type SettingsView } from "./settings";
+import {
+  firstSetup,
+  nextSetup,
+  renderSetup,
+  setupNeeded,
+  type SetupActions,
+  type SetupStatus,
+  type SetupUpdate,
+  type SetupView,
+} from "./setup";
 
 /** Asks the app to do something; commands that are not there yet do nothing. */
 function ask(command: string, args?: Record<string, unknown>): void {
@@ -141,7 +151,54 @@ function startSettings(root: HTMLElement, about: AppInfo): () => void {
   };
 }
 
-const TABS = ["Juvo", "Activity", "Settings"] as const;
+/** The Setup screen: what is missing, downloads and permission requests. */
+async function startSetup(root: HTMLElement): Promise<{ needed: boolean; load: () => void }> {
+  let view: SetupView = firstSetup(await invoke<SetupStatus>("setup_status"));
+  const show = (next: SetupView): void => {
+    view = next;
+    renderSetup(root, view, actions);
+  };
+  const load = (): void => {
+    void invoke<SetupStatus>("setup_status").then((status) => {
+      show({ ...view, status });
+    });
+  };
+  const fail = (problem: unknown): void => {
+    show({ ...view, problem: String(problem) });
+  };
+  const actions: SetupActions = {
+    download: () => {
+      show({ ...view, problem: null, status: { ...view.status, downloading: true } });
+      invoke("setup_download").catch((problem: unknown) => {
+        show({ ...view, problem: String(problem), status: { ...view.status, downloading: false } });
+      });
+    },
+    cancel: () => {
+      ask("setup_cancel");
+    },
+    allow: (permission) => {
+      invoke("setup_request_permission", { permission }).then(load).catch(fail);
+    },
+    openSettings: (permission) => {
+      invoke("setup_open_settings", { permission }).catch(fail);
+    },
+    refresh: load,
+    restart: () => {
+      ask("setup_restart");
+    },
+  };
+  show(view);
+  await listen<SetupUpdate>("setup", (event) => {
+    show(nextSetup(view, event.payload));
+  });
+  // Permissions are changed in the system's settings: look again on return.
+  window.addEventListener("focus", () => {
+    if (!root.hidden) load();
+  });
+  return { needed: setupNeeded(view.status), load };
+}
+
+const TABS = ["Juvo", "Activity", "Settings", "Setup"] as const;
 
 async function boot(): Promise<void> {
   const root = document.getElementById("app");
@@ -164,7 +221,11 @@ async function boot(): Promise<void> {
   const settings = document.createElement("section");
   settings.setAttribute("aria-label", "Settings");
   settings.hidden = true;
-  root.append(tabs, bar, activity, settings);
+  const setup = document.createElement("section");
+  setup.setAttribute("aria-label", "Setup");
+  setup.hidden = true;
+  root.append(tabs, bar, activity, settings, setup);
+  const firstRun = await startSetup(setup).catch(() => ({ needed: false, load: () => undefined }));
   const loadActivity = startActivity(activity);
   const loadSettings = startSettings(settings, info);
   const select = (tab: string): void => {
@@ -173,9 +234,12 @@ async function boot(): Promise<void> {
     activity.hidden = tab !== "Activity";
     settings.hidden = tab !== "Settings";
     if (tab === "Activity") loadActivity();
+    setup.hidden = tab !== "Setup";
     if (tab === "Settings") loadSettings();
+    if (tab === "Setup") firstRun.load();
   };
-  select("Juvo");
+  // A new install starts on Setup; after that, on the bar.
+  select(firstRun.needed ? "Setup" : "Juvo");
   await startBar(bar);
 }
 

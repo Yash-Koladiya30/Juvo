@@ -5,6 +5,7 @@ mod brain;
 mod listening;
 mod overlay;
 mod preferences;
+mod setup;
 
 use juvo_core::settings::{Hotkey, Settings, SettingsStore};
 use juvo_core::AppInfo;
@@ -38,6 +39,7 @@ pub fn run() {
             // Loading repairs a bad hotkey, so this only fails on a bug.
             let hotkey = Hotkey::parse(&settings.general.hotkey)?;
             activity::prune(app.handle(), settings.privacy.audit_retention_days);
+            app.manage(setup::Setup::default());
             // Juvo works without the overlay; it only loses its drawings.
             let _ = overlay::open(app.handle());
             app.manage(Brain::start(app.handle(), &settings));
@@ -67,6 +69,12 @@ pub fn run() {
             activity::activity_list,
             activity::activity_export,
             activity::activity_delete_all,
+            setup::setup_status,
+            setup::setup_download,
+            setup::setup_cancel,
+            setup::setup_request_permission,
+            setup::setup_open_settings,
+            setup::setup_restart,
             preferences::settings_get,
             preferences::settings_set,
             brain::ask,
