@@ -280,9 +280,13 @@ fn status(app: &AppHandle, accounts: &Accounts) -> AccountsStatus {
     }
 }
 
+/// Async, so it runs off the main thread: reading the keychain can wait on
+/// macOS asking the user for their password, and the window must stay alive
+/// meanwhile.
 #[tauri::command]
-pub fn accounts_status(app: AppHandle, accounts: State<'_, Accounts>) -> AccountsStatus {
-    status(&app, &accounts)
+pub async fn accounts_status(app: AppHandle) -> Result<AccountsStatus, String> {
+    let accounts = app.state::<Accounts>();
+    Ok(status(&app, &accounts))
 }
 
 /// Looks for AI programs running on this computer (Ollama, LM Studio, …).

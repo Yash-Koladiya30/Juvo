@@ -87,6 +87,10 @@ JUVO_SHOW_IN_CAPTURE=1 pnpm tauri dev
 Release builds ignore the variable. Capturing another app's windows needs Screen Recording
 permission for the terminal or IDE taking the screenshot.
 
+Every rebuild of a development build is a new program to macOS, so the first keychain read
+after it (the account list in Setup) asks for the login keychain password again. Only the
+person at the Mac answers it; never type it from a script.
+
 ## Windows compile check without CI
 
 ```sh
