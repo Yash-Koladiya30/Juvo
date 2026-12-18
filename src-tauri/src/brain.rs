@@ -105,6 +105,7 @@ fn conductor_settings(settings: &Settings) -> ConductorSettings {
     ConductorSettings {
         mode: settings.modes.default_mode,
         autopilot_allowed: settings.modes.autopilot_allowed,
+        private_app: settings.privacy.private_window_app.clone(),
         limits: settings.safety.clone(),
         // With reduced motion the halo shows without the pause before a step.
         halo: if settings.ui.motion == MotionPreference::Reduce {
@@ -134,6 +135,13 @@ impl Brain {
             },
         );
         Self(conductor.ok())
+    }
+
+    /// Private Window: one app only, or `None` for every app.
+    pub fn set_private_app(&self, app: Option<juvo_core::platform::AppId>) {
+        if let Some(c) = &self.0 {
+            c.set_private_app(app);
+        }
     }
 
     /// What the user asked, spoken or typed.

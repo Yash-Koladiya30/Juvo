@@ -17,7 +17,7 @@ use crate::action::Action;
 use crate::audit::AuditLog;
 use crate::guard::{ConfirmReason, GuardContext, PendingConfirmation, RunState};
 use crate::mode::Mode;
-use crate::platform::{Platform, TreeScope};
+use crate::platform::{AppId, Platform, TreeScope};
 use crate::settings::Safety;
 use crate::stop::{is_stop_phrase, StopSwitch, StopToken};
 
@@ -91,6 +91,8 @@ pub struct ConductorSettings {
     pub settle: Duration,
     /// Teach mode: how long to wait for the user to do the step shown.
     pub teach_wait: Duration,
+    /// Private Window: the one app Juvo may see and act in, if set.
+    pub private_app: Option<AppId>,
 }
 
 impl Default for ConductorSettings {
@@ -102,6 +104,7 @@ impl Default for ConductorSettings {
             halo: Duration::from_millis(300),
             settle: Duration::from_millis(1_500),
             teach_wait: Duration::from_secs(120),
+            private_app: None,
         }
     }
 }
@@ -311,6 +314,7 @@ struct Shared {
     stop: Arc<StopSwitch>,
     card: Card,
     mode: Mutex<Mode>,
+    private_app: Mutex<Option<AppId>>,
     notify: Arc<dyn Fn(TaskUpdate) + Send + Sync>,
 }
 
@@ -354,6 +358,7 @@ impl Conductor {
                 notify: notify.clone(),
             },
             mode: Mutex::new(settings.mode),
+            private_app: Mutex::new(settings.private_app.clone()),
             notify,
         });
         (shared.notify)(TaskUpdate::Mode {
@@ -425,6 +430,16 @@ impl Conductor {
         (self.shared.notify)(TaskUpdate::Mode { mode });
     }
 
+    /// Private Window: limits Juvo to one app, or with `None` lifts the
+    /// limit. Used from the next request on.
+    pub fn set_private_app(&self, app: Option<AppId>) {
+        *self
+            .shared
+            .private_app
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = app;
+    }
+
     pub fn mode(&self) -> Mode {
         *self.shared.mode.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -456,6 +471,22 @@ impl Shared {
         let target = focused
             .filter(|w| w.pid != own)
             .or_else(|| windows.iter().find(|w| w.pid != own));
+        let private = self
+            .private_app
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        if let Some(app) = private {
+            // Only that app is looked at, in front or not. Without a window
+            // of it there is no target, and the guard then refuses.
+            if let Some(w) = windows.iter().find(|w| w.app == app && w.pid != own) {
+                ctx.target_app = Some(w.app.clone());
+                ctx.target_pid = Some(w.pid);
+                ctx.target_elevated = w.elevated;
+            }
+            ctx.private_app = Some(app.clone());
+            return (ctx, TreeScope::App(app));
+        }
         let mut scope = TreeScope::FocusedWindow;
         if let Some(w) = target {
             ctx.target_app = Some(w.app.clone());

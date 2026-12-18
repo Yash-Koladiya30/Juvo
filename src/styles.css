@@ -924,3 +924,41 @@ body {
     left: 60%;
   }
 }
+
+/* What is sent, and to whom */
+
+.juvo-sharing-box {
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  background: var(--juvo-slate);
+  border-left: 3px solid var(--juvo-sky);
+}
+
+.juvo-sharing-box[data-leaves="true"] {
+  border-left-color: var(--juvo-white);
+}
+
+.juvo-sharing-line {
+  margin: 0 0 0.4rem;
+  font-weight: 500;
+}
+
+.juvo-sharing-never {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--juvo-fog);
+}
+
+.juvo-sharing-scope {
+  margin: 0.9rem 0 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.juvo-sharing-scope legend {
+  padding: 0;
+  margin-bottom: 0.35rem;
+}

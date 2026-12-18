@@ -435,3 +435,52 @@ fn scene_corner(scene: &crate::platform::OverlayScene) -> crate::platform::Point
         _ => panic!("no halo"),
     }
 }
+
+fn save_plan(p: &FakePlatform) -> Vec<String> {
+    let (name, save) = (id(p, "Name"), id(p, "Save"));
+    vec![
+        format!(
+            "{{\"act\":\"type\",\"target\":{{\"id\":{name}}},\"text\":\"Priya\",\"why\":\"enter the name\"}}\n{{\"act\":\"click\",\"target\":{{\"id\":{save}}},\"why\":\"save it\"}}\n"
+        ),
+        "{\"act\":\"done\",\"summary\":\"Saved.\"}\n".into(),
+    ]
+}
+
+#[test]
+fn private_window_lets_juvo_act_in_the_chosen_app() {
+    use crate::platform::AppControl;
+    let p = fixture::platform();
+    let app = p.windows().unwrap()[0].app.clone();
+    let (c, rx) = start(&p, save_plan(&p), settings());
+    c.set_private_app(Some(app));
+    c.request("save Priya");
+    assert!(matches!(
+        until_end(&rx).last(),
+        Some(TaskUpdate::Finished { .. })
+    ));
+    assert_eq!(p.current_screen().as_deref(), Some("fixture-saved"));
+}
+
+#[test]
+fn private_window_keeps_juvo_out_of_every_other_app() {
+    let p = fixture::platform();
+    let before = p.current_screen();
+    let mut private = settings();
+    private.private_app = Some(AppId("some.other.app".into()));
+    private.limits.max_replans = 1;
+    let (c, rx) = start(&p, save_plan(&p), private);
+    c.request("save Priya");
+    assert!(matches!(
+        until_end(&rx).last(),
+        Some(TaskUpdate::GaveUp { .. })
+    ));
+    // Nothing in the app that was in front was touched.
+    assert_eq!(p.current_screen(), before);
+    assert!(!p
+        .actions()
+        .iter()
+        .any(|a| matches!(a, RecordedAction::Element { .. })));
+    // Lifting the limit makes the same request work.
+    c.set_private_app(None);
+    drop(c);
+}

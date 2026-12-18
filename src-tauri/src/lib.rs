@@ -7,6 +7,7 @@ mod brain;
 mod listening;
 mod overlay;
 mod preferences;
+mod privacy;
 mod setup;
 mod tray;
 
@@ -91,6 +92,8 @@ pub fn run() {
             bar::bar_resize,
             bar::bar_remember,
             bar::bar_open_main,
+            privacy::sharing_status,
+            privacy::sharing_set,
             setup::setup_status,
             setup::setup_download,
             setup::setup_cancel,

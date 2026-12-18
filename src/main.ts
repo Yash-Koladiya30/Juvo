@@ -27,6 +27,7 @@ import "@fontsource/ibm-plex-mono/500.css";
 import { renderShell, renderTabs, type AppInfo } from "./app";
 import { setSky } from "./sky";
 import { startBar } from "./bar-start";
+import { renderSharing, type Sharing } from "./sharing";
 import { renderTryout } from "./tryout";
 import { renderSettings, type Issue, type Settings, type SettingsView } from "./settings";
 import {
@@ -221,6 +222,33 @@ async function startAccounts(
   return view.status;
 }
 
+/** "What is sent, and to whom", kept in step with the chosen accounts. */
+async function startSharing(root: HTMLElement): Promise<(accounts: AccountsStatus) => void> {
+  let sharing = await invoke<Sharing>("sharing_status");
+  let accounts: AccountsStatus = { using: null, voice: null, accounts: [] };
+  const show = (): void => {
+    renderSharing(root, accounts, sharing, {
+      setOnly: (only) => {
+        void invoke<Sharing>("sharing_set", { only }).then((next) => {
+          sharing = next;
+          show();
+        });
+      },
+      refresh: () => {
+        void invoke<Sharing>("sharing_status").then((next) => {
+          sharing = next;
+          show();
+        });
+      },
+    });
+  };
+  show();
+  return (next) => {
+    accounts = next;
+    show();
+  };
+}
+
 interface SetupHandle {
   status: () => SetupStatus;
   load: () => void;
@@ -295,6 +323,7 @@ async function startFirstRun(
   accounts: HTMLElement,
   needs: HTMLElement,
   tryout: HTMLElement,
+  sharing: HTMLElement,
 ): Promise<{ needed: boolean; load: () => void }> {
   const setup = await startSetup(needs);
   let asking = false;
@@ -315,16 +344,20 @@ async function startFirstRun(
     accounts.hidden = asking;
     needs.hidden = asking;
     tryout.hidden = asking;
+    sharing.hidden = asking;
     again.hidden = asking || !connecting || using !== null;
     // An account in use needs no planner download; neither does one being connected.
     setup.skipPlanner(using !== null || connecting);
   };
+  const showSharing = await startSharing(sharing).catch(() => () => undefined);
   const first = await startAccounts(accounts, (status) => {
+    showSharing(status);
     using = status.using;
     arrange();
     setup.load();
   });
   using = first.using;
+  showSharing(first);
   asking = choiceNeeded(first, setup.status());
   renderChoice(choice, (path) => {
     asking = false;
@@ -371,8 +404,9 @@ async function boot(): Promise<void> {
   const accounts = document.createElement("div");
   const needs = document.createElement("div");
   const tryout = document.createElement("div");
-  setup.append(choice, accounts, needs, tryout);
-  const needed = await startFirstRun(choice, accounts, needs, tryout).catch(() => ({
+  const sharing = document.createElement("div");
+  setup.append(choice, accounts, sharing, needs, tryout);
+  const needed = await startFirstRun(choice, accounts, needs, tryout, sharing).catch(() => ({
     needed: false,
     load: () => undefined,
   }));
