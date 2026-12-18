@@ -183,7 +183,7 @@ field has the keyboard: once a keystroke went to a macOS password dialog instead
 1. "close tab" with Calculator in front: no card now, and only Calculator's window closes.
 2. Esc twice to stop a running task; holding Ctrl+Space and speaking (needs the owner's
    voice); the ChatGPT sign-in again (the owner clicks Allow; read the `Juvo, ChatGPT
-   sign-in:` lines in the dev output).
+sign-in:` lines in the dev output).
 3. Juvo in the menu bar only once Setup is done (no main window, no Dock icon at start).
 4. Every development rebuild makes macOS ask for the login keychain password again, which
    the owner has to type each time. Offer a stable self-signed signing identity for
