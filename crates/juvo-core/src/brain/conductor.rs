@@ -106,7 +106,8 @@ impl Default for ConductorSettings {
     }
 }
 
-/// Gives the planner model, loading it on first use. The error is shown to
+/// Gives the planner model, loading it on first use and keeping it; it is
+/// asked before every request. The error is shown to
 /// the user, so it says what they can do.
 pub type ModelSource = Box<dyn Fn() -> Result<Arc<dyn Model>, String> + Send>;
 
@@ -364,7 +365,6 @@ impl Conductor {
         let thread = std::thread::Builder::new()
             .name("juvo-conductor".into())
             .spawn(move || {
-                let mut loaded: Option<Arc<dyn Model>> = None;
                 // The task that was paused, to carry on with.
                 let mut paused: Option<(String, (GuardContext, TreeScope))> = None;
                 for job in rx {
@@ -376,15 +376,10 @@ impl Conductor {
                             None => continue,
                         },
                     };
-                    let model = loaded.clone().or_else(|| model().ok()).unwrap_or_else(|| {
-                        let why = model()
-                            .err()
-                            .unwrap_or_else(|| "The planner model is not available.".into());
-                        Arc::new(NoModel(why))
-                    });
-                    if model.name() != "none" {
-                        loaded = Some(model.clone());
-                    }
+                    // Asked every time, so a change of model in the settings
+                    // is used by the next request; the source keeps what it
+                    // loaded.
+                    let model = model().unwrap_or_else(|why| Arc::new(NoModel(why)));
                     paused = worker.run(&request, ctx, model.as_ref(), &settings, audit.as_ref());
                 }
             })?;

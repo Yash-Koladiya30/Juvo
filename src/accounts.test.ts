@@ -1,0 +1,174 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  firstAccounts,
+  renderAccounts,
+  shownModel,
+  type AccountRow,
+  type AccountsActions,
+  type AccountsStatus,
+  type AccountsView,
+} from "./accounts";
+
+function account(over: Partial<AccountRow> & Pick<AccountRow, "id" | "kind">): AccountRow {
+  return {
+    name: null,
+    connected: false,
+    email: null,
+    model: null,
+    send_screenshots: true,
+    cloud: true,
+    ...over,
+  };
+}
+
+function status(over: Partial<AccountsStatus> = {}): AccountsStatus {
+  return {
+    using: null,
+    accounts: [
+      account({ id: "chatgpt", kind: "chat_gpt" }),
+      account({ id: "anthropic", kind: "anthropic" }),
+    ],
+    ...over,
+  };
+}
+
+function draw(view: AccountsView) {
+  const root = document.createElement("div");
+  const actions: AccountsActions = {
+    useLocal: vi.fn(),
+    signIn: vi.fn(),
+    signOut: vi.fn(),
+    saveKey: vi.fn(),
+    removeKey: vi.fn(),
+    pick: vi.fn(),
+    use: vi.fn(),
+    setScreenshots: vi.fn(),
+    find: vi.fn(),
+  };
+  renderAccounts(root, view, actions);
+  const labels = (): string[] => [...root.querySelectorAll("button")].map((b) => b.textContent);
+  const press = (label: string): void => {
+    const found = [...root.querySelectorAll("button")].find((b) => b.textContent === label);
+    if (!found) throw new Error(`no button "${label}"`);
+    found.click();
+  };
+  return { root, actions, labels, press };
+}
+
+describe("accounts", () => {
+  it("starts on this computer and says nothing leaves it", () => {
+    const { root, labels, actions, press } = draw(firstAccounts(status()));
+    expect(root.querySelector('[data-done="true"] .juvo-setup-name')?.textContent).toBe(
+      "On this computer",
+    );
+    expect(root.textContent).toContain("Nothing leaves this computer.");
+    expect(labels()).not.toContain("Use this computer");
+    press("Continue with ChatGPT");
+    expect(actions.signIn).toHaveBeenCalledOnce();
+    press("Look for AI programs on this computer");
+    expect(actions.find).toHaveBeenCalledOnce();
+  });
+
+  it("takes an API key in a hidden field and never shows a stored one", () => {
+    const { root, actions } = draw(firstAccounts(status()));
+    const input = root.querySelector<HTMLInputElement>('input[aria-label="API key for Claude"]');
+    expect(input?.type).toBe("password");
+    expect(input?.value).toBe("");
+    const form = input?.closest("form");
+    form?.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(actions.saveKey).not.toHaveBeenCalled();
+    if (input) input.value = "  secret-key  ";
+    form?.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(actions.saveKey).toHaveBeenCalledWith("anthropic", "secret-key");
+  });
+
+  it("offers a connected account's models and uses the picked one", () => {
+    const view: AccountsView = {
+      ...firstAccounts(
+        status({
+          accounts: [account({ id: "anthropic", kind: "anthropic", connected: true })],
+        }),
+      ),
+      models: { anthropic: ["small", "large"] },
+      picked: { anthropic: "large" },
+    };
+    const { root, actions, press, labels } = draw(view);
+    const select = root.querySelector<HTMLSelectElement>("select");
+    expect(select?.value).toBe("large");
+    press("Use Claude");
+    expect(actions.use).toHaveBeenCalledWith("anthropic", "large");
+    expect(labels()).toContain("Remove key for Claude");
+    expect(root.querySelector('input[type="password"]')).toBeNull();
+  });
+
+  it("shows where requests go while an account is in use", () => {
+    const view: AccountsView = {
+      ...firstAccounts(
+        status({
+          using: "chatgpt",
+          accounts: [
+            account({
+              id: "chatgpt",
+              kind: "chat_gpt",
+              connected: true,
+              email: "me@example.com",
+              model: "plan-model",
+            }),
+          ],
+        }),
+      ),
+      models: { chatgpt: ["plan-model", "other"] },
+    };
+    const { root, actions, press, labels } = draw(view);
+    expect(root.textContent).toContain("In use: plan-model");
+    expect(root.textContent).toContain("go to ChatGPT plan");
+    // Already in use with this model: nothing to switch to.
+    expect(labels()).not.toContain("Use ChatGPT plan");
+    press("Use this computer");
+    expect(actions.useLocal).toHaveBeenCalledOnce();
+    press("Sign out of ChatGPT");
+    expect(actions.signOut).toHaveBeenCalledOnce();
+    const box = root.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    if (box) {
+      box.checked = false;
+      box.dispatchEvent(new Event("change"));
+    }
+    expect(actions.setScreenshots).toHaveBeenCalledWith("chatgpt", false);
+  });
+
+  it("lists a program found on this computer by its name, with no key", () => {
+    const found = account({
+      id: "ollama",
+      kind: "ollama",
+      name: "Ollama",
+      connected: true,
+      cloud: false,
+    });
+    const view: AccountsView = {
+      ...firstAccounts(status({ accounts: [found] })),
+      models: { ollama: ["llava"] },
+    };
+    const { labels, root } = draw(view);
+    expect(labels()).toContain("Use Ollama");
+    expect(labels()).not.toContain("Remove key for Ollama");
+    expect(root.textContent).toContain("Nothing leaves this computer.");
+  });
+
+  it("falls back to the first offered model when the saved one is gone", () => {
+    const row = account({ id: "gemini", kind: "gemini", connected: true, model: "old" });
+    const view = { ...firstAccounts(status({ accounts: [row] })), models: { gemini: ["new"] } };
+    expect(shownModel(view, row)).toBe("new");
+    expect(shownModel(firstAccounts(status({ accounts: [row] })), row)).toBe("old");
+  });
+
+  it("shows a problem and the waiting state", () => {
+    const view: AccountsView = {
+      ...firstAccounts(status()),
+      busy: "chatgpt",
+      problem: "That key did not work.",
+    };
+    const { root, labels } = draw(view);
+    expect(root.querySelector('[role="alert"]')?.textContent).toBe("That key did not work.");
+    expect(labels()).toContain("Waiting for your browser…");
+  });
+});

@@ -1,5 +1,6 @@
 //! Tauri shell for Juvo. Keeps OS and model logic in `juvo-core`.
 
+mod accounts;
 mod activity;
 mod brain;
 mod listening;
@@ -42,6 +43,7 @@ pub fn run() {
             app.manage(setup::Setup::default());
             // Juvo works without the overlay; it only loses its drawings.
             let _ = overlay::open(app.handle());
+            app.manage(accounts::Accounts::default());
             app.manage(Brain::start(app.handle(), &settings));
             let languages = settings.general.speech_languages.clone();
             let wake = listening::WakeSettings {
@@ -69,6 +71,14 @@ pub fn run() {
             activity::activity_list,
             activity::activity_export,
             activity::activity_delete_all,
+            accounts::accounts_status,
+            accounts::accounts_find,
+            accounts::accounts_sign_in,
+            accounts::accounts_sign_out,
+            accounts::accounts_set_key,
+            accounts::accounts_models,
+            accounts::accounts_use,
+            accounts::accounts_set_screenshots,
             setup::setup_status,
             setup::setup_download,
             setup::setup_cancel,

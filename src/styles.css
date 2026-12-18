@@ -553,3 +553,16 @@ body {
 .juvo-setup-note {
   margin: 0.6rem 0 0;
 }
+
+.juvo-setup-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--juvo-mist);
+}
+
+.juvo-setup-buttons .juvo-field {
+  flex: 1 1 12rem;
+  max-width: 22rem;
+}

@@ -6,12 +6,15 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use juvo_core::brain::conductor::{Conductor, ConductorSettings, ModelSource};
+use std::sync::Mutex;
+
+use juvo_core::brain::conductor::{Conductor, ConductorSettings, ModelSource, TaskUpdate};
 use juvo_core::brain::model::Model;
 use juvo_core::hardware;
 use juvo_core::mode::Mode;
 use juvo_core::models::{Downloader, Manifest, ModelRole};
 use juvo_core::platform::OsPlatform;
+use juvo_core::providers::{connect_planner, Destination};
 use juvo_core::settings::{MotionPreference, Settings};
 use juvo_core::stop::StopToken;
 use juvo_llm::{LocalModel, LocalModelConfig};
@@ -57,6 +60,47 @@ fn load_planner(root: Option<PathBuf>) -> Result<Arc<dyn Model>, String> {
     Ok(Arc::new(model))
 }
 
+/// The planner the user chose, kept until the choice changes: their own
+/// account or program (see `accounts`), otherwise Juvo's model on this
+/// computer. Never falls back from one to the other by itself.
+fn planner_source(app: AppHandle, root: Option<PathBuf>) -> ModelSource {
+    let kept: Mutex<Option<(String, Arc<dyn Model>)>> = Mutex::new(None);
+    Box::new(move || {
+        let settings = crate::accounts::load_settings(&app);
+        let choice = settings.models.planner.as_ref().map(|id| {
+            let model = settings.cloud.providers.iter().find(|p| p.id() == *id);
+            format!(
+                "{id} {:?}",
+                model.map(|p| (&p.model, p.send_screenshots, p.enabled))
+            )
+        });
+        let key = choice.unwrap_or_default();
+        let mut kept = kept.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, model)) = kept.as_ref().filter(|(k, _)| *k == key) {
+            return Ok(model.clone());
+        }
+        let accounts = app.state::<crate::accounts::Accounts>();
+        let connection =
+            connect_planner(&settings, accounts.secrets.as_ref(), &accounts.chatgpt)
+                .map_err(|e| format!("Juvo could not use the model you chose: {e}. See Setup."))?;
+        let (model, cloud): (Arc<dyn Model>, Option<String>) = match connection {
+            Some(c) => {
+                let label = match &c.destination {
+                    Destination::ThisDevice => None,
+                    Destination::Cloud(name) => Some(name.clone()),
+                    Destination::LocalServer(name) => Some(format!("{name} on this device")),
+                    Destination::Network(host) => Some(format!("{host} on your network")),
+                };
+                (Arc::new(c.model), label)
+            }
+            None => (load_planner(root.clone())?, None),
+        };
+        let _ = app.emit(EVENT, TaskUpdate::Destination { cloud });
+        *kept = Some((key, model.clone()));
+        Ok(model)
+    })
+}
+
 fn conductor_settings(settings: &Settings) -> ConductorSettings {
     ConductorSettings {
         mode: settings.modes.default_mode,
@@ -77,7 +121,7 @@ impl Brain {
         let overlay = crate::overlay::TauriOverlay::new(app.clone());
         let platform = Arc::new(OsPlatform::new(Box::new(overlay)));
         let root = models_dir(app);
-        let model: ModelSource = Box::new(move || load_planner(root.clone()));
+        let model = planner_source(app.clone(), root);
         let audit = crate::activity::log(app);
         let ui = app.clone();
         let conductor = Conductor::start(

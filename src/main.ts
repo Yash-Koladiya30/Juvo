@@ -7,6 +7,14 @@ import {
   type ActivityEntry,
   type ActivityView,
 } from "./activity";
+import {
+  firstAccounts,
+  renderAccounts,
+  type AccountsActions,
+  type AccountsStatus,
+  type AccountsUpdate,
+  type AccountsView,
+} from "./accounts";
 import { renderShell, renderTabs, type AppInfo } from "./app";
 import { firstBar, nextBar, renderBar, type BarActions, type BarUpdate, type Mode } from "./bar";
 import type { ListeningStatus } from "./listening";
@@ -124,9 +132,7 @@ function startActivity(root: HTMLElement): () => void {
 
 /** The Settings screen: every change is checked and saved by the app. */
 function startSettings(root: HTMLElement, about: AppInfo): () => void {
-  let view: SettingsView | undefined;
   const show = (next: SettingsView): void => {
-    view = next;
     renderSettings(root, next, about, change);
   };
   const change = (next: Settings): void => {
@@ -144,11 +150,91 @@ function startSettings(root: HTMLElement, about: AppInfo): () => void {
       });
   };
   return () => {
-    if (view) return;
+    // Read again each time: Setup changes parts this screen carries along.
     void invoke<Settings>("settings_get").then((settings) => {
       show({ settings, issues: [], saved: false });
     });
   };
+}
+
+/** Who does the thinking: this computer, or an account the user has. */
+async function startAccounts(root: HTMLElement, changed: () => void): Promise<void> {
+  let view: AccountsView = firstAccounts(await invoke<AccountsStatus>("accounts_status"));
+  const show = (next: AccountsView): void => {
+    view = next;
+    renderAccounts(root, view, actions);
+  };
+  const fail = (problem: unknown): void => {
+    show({ ...view, busy: null, problem: String(problem) });
+  };
+  const loadModels = (id: string): void => {
+    invoke<string[]>("accounts_models", { id })
+      .then((models) => {
+        show({ ...view, models: { ...view.models, [id]: models } });
+      })
+      .catch(fail);
+  };
+  /** Shows the new state and asks connected accounts for their models. */
+  const settle = (status: AccountsStatus): void => {
+    show({ ...view, status, busy: null, problem: null });
+    for (const account of status.accounts) {
+      if (account.connected && !view.models[account.id]) loadModels(account.id);
+    }
+    changed();
+  };
+  const run = (busy: string | null, command: string, args?: Record<string, unknown>): void => {
+    show({ ...view, busy, problem: null });
+    invoke<AccountsStatus>(command, args).then(settle).catch(fail);
+  };
+  const actions: AccountsActions = {
+    useLocal: () => {
+      run(null, "accounts_use", { id: null, model: null });
+    },
+    signIn: () => {
+      show({ ...view, busy: "chatgpt", problem: null });
+      invoke("accounts_sign_in").catch(fail);
+    },
+    signOut: () => {
+      run("chatgpt", "accounts_sign_out");
+    },
+    saveKey: (id, key) => {
+      show({ ...view, busy: id, problem: null });
+      invoke<string[]>("accounts_set_key", { id, key })
+        .then((models) => {
+          view = { ...view, models: { ...view.models, [id]: models } };
+          return invoke<AccountsStatus>("accounts_status");
+        })
+        .then(settle)
+        .catch(fail);
+    },
+    removeKey: (id) => {
+      show({ ...view, busy: id, problem: null, models: { ...view.models, [id]: undefined } });
+      invoke("accounts_set_key", { id, key: "" })
+        .then(() => invoke<AccountsStatus>("accounts_status"))
+        .then(settle)
+        .catch(fail);
+    },
+    pick: (id, model) => {
+      show({ ...view, picked: { ...view.picked, [id]: model } });
+    },
+    use: (id, model) => {
+      run(id, "accounts_use", { id, model });
+    },
+    setScreenshots: (id, send) => {
+      run(null, "accounts_set_screenshots", { id, send });
+    },
+    find: () => {
+      run("find", "accounts_find");
+    },
+  };
+  settle(view.status);
+  await listen<AccountsUpdate>("accounts", (event) => {
+    if (event.payload.state === "signed_in") {
+      void invoke<AccountsStatus>("accounts_status").then(settle);
+    } else {
+      fail(event.payload.problem);
+    }
+  });
 }
 
 /** The Setup screen: what is missing, downloads and permission requests. */
@@ -193,7 +279,7 @@ async function startSetup(root: HTMLElement): Promise<{ needed: boolean; load: (
   });
   // Permissions are changed in the system's settings: look again on return.
   window.addEventListener("focus", () => {
-    if (!root.hidden) load();
+    if (!root.parentElement?.hidden) load();
   });
   return { needed: setupNeeded(view.status), load };
 }
@@ -225,7 +311,12 @@ async function boot(): Promise<void> {
   setup.setAttribute("aria-label", "Setup");
   setup.hidden = true;
   root.append(tabs, bar, activity, settings, setup);
-  const firstRun = await startSetup(setup).catch(() => ({ needed: false, load: () => undefined }));
+  const accounts = document.createElement("div");
+  const needs = document.createElement("div");
+  setup.append(accounts, needs);
+  const firstRun = await startSetup(needs).catch(() => ({ needed: false, load: () => undefined }));
+  // Choosing an account changes which models are still to download.
+  await startAccounts(accounts, firstRun.load).catch(() => undefined);
   const loadActivity = startActivity(activity);
   const loadSettings = startSettings(settings, info);
   const select = (tab: string): void => {

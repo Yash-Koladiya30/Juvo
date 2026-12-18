@@ -64,7 +64,10 @@ pub struct Setup(Mutex<Option<StopToken>>);
 
 /// What this machine should have, as it is downloaded: the planner without
 /// its picture reader, which the planner does not use yet.
-fn wanted(manifest: &Manifest) -> Vec<ModelEntry> {
+///
+/// With `own_planner` false the user plans with their own account or
+/// program, and Juvo's planner is not needed.
+fn wanted(manifest: &Manifest, own_planner: bool) -> Vec<ModelEntry> {
     let tier = hardware::tier_for(&hardware::detect());
     [
         ModelRole::SpeechToText,
@@ -72,6 +75,7 @@ fn wanted(manifest: &Manifest) -> Vec<ModelEntry> {
         ModelRole::Planner,
     ]
     .into_iter()
+    .filter(|role| own_planner || *role != ModelRole::Planner)
     .filter_map(|role| manifest.recommended(role, tier))
     .map(|m| {
         let mut m = m.clone();
@@ -81,6 +85,10 @@ fn wanted(manifest: &Manifest) -> Vec<ModelEntry> {
         m
     })
     .collect()
+}
+
+fn own_planner(app: &AppHandle) -> bool {
+    crate::accounts::load_settings(app).models.planner.is_none()
 }
 
 fn permissions() -> Vec<PermissionRow> {
@@ -108,7 +116,7 @@ pub fn setup_status(app: AppHandle, setup: State<'_, Setup>) -> SetupStatus {
     let models = match (Manifest::bundled(), models_dir(&app)) {
         (Ok(manifest), Some(root)) => {
             let downloads = Downloader::new(root, StopToken::new());
-            wanted(&manifest)
+            wanted(&manifest, own_planner(&app))
                 .iter()
                 .map(|m| ModelRow {
                     id: m.id.clone(),
@@ -145,7 +153,7 @@ pub fn setup_download(app: AppHandle, setup: State<'_, Setup>) -> Result<(), Str
         .name("juvo-setup-download".into())
         .spawn(move || {
             let downloads = Downloader::new(root, stop);
-            for model in wanted(&manifest) {
+            for model in wanted(&manifest, own_planner(&ui)) {
                 if downloads.is_installed(&model) {
                     continue;
                 }
@@ -254,7 +262,18 @@ mod tests {
 
     #[test]
     fn wants_speech_wake_and_a_planner_without_its_picture_reader() {
-        let wanted = wanted(&Manifest::bundled().unwrap());
+        let manifest = Manifest::bundled().unwrap();
+        let roles = |own| {
+            wanted(&manifest, own)
+                .iter()
+                .map(|m| m.role)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            roles(false),
+            vec![ModelRole::SpeechToText, ModelRole::WakeWord]
+        );
+        let wanted = wanted(&manifest, true);
         let roles: Vec<ModelRole> = wanted.iter().map(|m| m.role).collect();
         assert_eq!(
             roles,
