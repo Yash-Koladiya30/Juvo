@@ -12,9 +12,10 @@ up when Juvo listens and dims when it asks before acting. Colours are the brand 
 | `juvo-face-turnaround.png` | front, three-quarter, side, back and top views in one row |
 | `juvo-face-<view>.png`     | each view on its own, 768 × 768                           |
 
-The app icon (`assets/app-icon.svg`, and the generated files in `src-tauri/icons/`) is the 2D
-drawing on a night-blue rounded square. After changing it, run
-`pnpm tauri icon assets/app-icon.svg` and delete the `android/` and `ios/` folders it adds.
+The app icon is the character alone on a transparent background, with no backdrop.
+`assets/app-icon.png` (1024 × 1024) is its master and `src-tauri/icons/` holds the generated
+sizes. To regenerate them: `pnpm tauri icon assets/app-icon.png`, then delete the `android/`
+and `ios/` folders it adds.
 
 The model has one named part per feature (`head`, `face_patch`, `ear_*`, `eye_*` with their
 `_reflection` and `_glint`, `cheek_*`, `mouth`, `tongue`, `curl`, `orb`), each with its own
