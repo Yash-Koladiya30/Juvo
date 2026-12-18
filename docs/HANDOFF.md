@@ -174,8 +174,11 @@ Things that went wrong and are worth knowing:
 ## Next step
 
 **Test the running app by hand, with computer use (2026-12-19).** The owner asked Claude to take
-control of the Mac and test the whole app. That needs a session inside the Claude desktop app
-(Computer use on in its settings); an IDE session has no screen control. In that session:
+control of the Mac and test the whole app. Either a session inside the Claude desktop app
+(Computer use on in its settings), or an IDE session once the owner has given the IDE
+(Antigravity) Screen Recording and Accessibility in System Settings → Privacy & Security and
+restarted it: then `screencapture -x` shows the screen, and `osascript` (System Events) can
+press buttons and type. Check first with `screencapture -x` that the permission took. Then:
 
 1. Mount the build image if needed, then `pnpm tauri dev` (see "Working from an exFAT drive").
 2. Walk every screen: Setup (the choice, accounts, "What is sent", Try it), Skills, Activity,
