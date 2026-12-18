@@ -10,17 +10,23 @@ describe("the sky", () => {
     const sky = renderSky();
     expect(sky.getAttribute("aria-hidden")).toBe("true");
     expect(sky.textContent).toBe("");
-    expect(sky.querySelector("img")?.alt).toBe("");
+    const pictures = [...sky.querySelectorAll("img")];
+    expect(pictures.length).toBeGreaterThan(1);
+    expect(pictures.every((img) => img.alt === "")).toBe(true);
   });
 
-  it("has sun, five clouds, sea with glitter and three lines of waves, and sand with foam", () => {
+  it("has sun, clouds, sea with waves, boats, and a beach with palms and a lounger", () => {
     const sky = renderSky();
     expect(sky.querySelector(".juvo-sky-sun")).not.toBeNull();
     expect(sky.querySelectorAll(".juvo-sky-cloud")).toHaveLength(5);
     expect(sky.querySelectorAll(".juvo-sky-sea svg.juvo-sky-wave")).toHaveLength(3);
     expect(sky.querySelector(".juvo-sky-sea .juvo-sky-glitter")).not.toBeNull();
     expect(sky.querySelector(".juvo-sky-sand .juvo-sky-foam")).not.toBeNull();
-    // Each wave line has eight waves, so sliding by one of them repeats.
+    expect(sky.querySelectorAll(".juvo-sky-palm")).toHaveLength(3);
+    for (const name of ["lounger", "sailboat", "paddler", "birds"]) {
+      expect(sky.querySelector(`img[src="/scene/${name}.svg"]`)).not.toBeNull();
+    }
+    // Each wave line has eight waves across the sea.
     const d = sky.querySelector("svg.juvo-sky-wave path")?.getAttribute("d") ?? "";
     expect(d.match(/q50/g)).toHaveLength(8);
   });

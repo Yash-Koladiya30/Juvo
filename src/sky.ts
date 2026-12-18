@@ -1,7 +1,9 @@
 /**
- * The scene behind the whole window: a sky at sunset, the sun low over the
- * sea with its light on the water, clouds, a sea with three lines of
- * waves, and sand at the water's edge; the mascot floats above the water.
+ * The scene behind the whole window: a blue sky that warms to sunset
+ * colours only near the horizon, the sun setting into the sea with its
+ * light on the water, clouds and gulls, a sea with three lines of waves, a
+ * sailboat and someone on a paddle board, and a beach with coconut palms
+ * and a lounger under an umbrella; the mascot floats above the water.
  * It is always the same warm evening, never dark, and a still picture, so
  * it costs nothing while Juvo waits. It is decoration only: hidden from
  * screen readers and never in the way of a click.
@@ -12,6 +14,16 @@ function layer(className: string, ...children: Element[]): HTMLElement {
   node.className = className;
   node.append(...children);
   return node;
+}
+
+/** A drawing from `public/scene`, as decoration with no text. */
+function picture(className: string, name: string): HTMLImageElement {
+  const img = document.createElement("img");
+  img.className = className;
+  img.src = `/scene/${name}.svg`;
+  img.alt = "";
+  img.decoding = "async";
+  return img;
 }
 
 /** One line of eight waves across the sea. */
@@ -43,6 +55,7 @@ export function renderSky(): HTMLElement {
     layer("juvo-sky-sun"),
     layer("juvo-sky-haze"),
     ...["a", "b", "c", "d", "e"].map((c) => layer(`juvo-sky-cloud juvo-sky-cloud-${c}`)),
+    picture("juvo-sky-birds", "birds"),
     layer(
       "juvo-sky-sea",
       layer("juvo-sky-glitter"),
@@ -50,7 +63,13 @@ export function renderSky(): HTMLElement {
       waves("juvo-sky-wave juvo-sky-wave-mid", 12),
       waves("juvo-sky-wave juvo-sky-wave-near", 10),
     ),
+    picture("juvo-sky-boat", "sailboat"),
+    picture("juvo-sky-paddler", "paddler"),
     layer("juvo-sky-sand", layer("juvo-sky-foam")),
+    picture("juvo-sky-lounger", "lounger"),
+    picture("juvo-sky-palm juvo-sky-palm-a", "palm"),
+    picture("juvo-sky-palm juvo-sky-palm-b", "palm"),
+    picture("juvo-sky-palm juvo-sky-palm-c", "palm"),
     mascot,
   );
   sky.setAttribute("aria-hidden", "true");

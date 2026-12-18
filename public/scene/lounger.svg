@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 230">
+  <!-- A beach umbrella in Juvo's sky blue and white, over a sun lounger. -->
+  <defs>
+    <clipPath id="canopy">
+      <path d="M22 88 C34 26 206 26 218 88 Q194 78 170 88 Q145 78 120 88 Q95 78 70 88 Q46 78 22 88 Z"/>
+    </clipPath>
+  </defs>
+  <ellipse cx="150" cy="214" rx="118" ry="12" fill="#000" opacity="0.1"/>
+  <path d="M120 40 L132 214" stroke="#f2f2f2" stroke-width="5" stroke-linecap="round"/>
+  <path d="M120 40 L132 214" stroke="#c9c9c9" stroke-width="1.5" stroke-linecap="round"/>
+  <g clip-path="url(#canopy)">
+    <rect x="0" y="0" width="240" height="100" fill="#ffffff"/>
+    <path d="M120 18 L-20 100 L70 100 Z" fill="#3eb6ff"/>
+    <path d="M120 18 L120 100 L170 100 Z" fill="#3eb6ff"/>
+    <path d="M120 18 L240 60 L240 100 Z" fill="#3eb6ff"/>
+    <path d="M22 88 C34 26 206 26 218 88" fill="none" stroke="#000" stroke-opacity="0.08" stroke-width="10"/>
+  </g>
+  <circle cx="120" cy="30" r="5" fill="#ffffff" stroke="#c9c9c9"/>
+  <g stroke="#f5f5f5" stroke-width="5" stroke-linecap="round">
+    <path d="M150 204 L156 186"/><path d="M252 204 L246 188"/><path d="M200 204 L200 190"/>
+  </g>
+  <path d="M146 188 L258 188 L256 180 L170 180 L150 140 L140 144 Z" fill="#ffffff"/>
+  <path d="M152 182 L254 182 L252 176 L172 176 L152 146 L146 148 Z" fill="#3eb6ff"/>
+  <path d="M188 172 h56 v6 h-56 z" fill="#ffd27a"/>
+  <circle cx="62" cy="198" r="13" fill="#ffffff"/>
+  <path d="M62 185 a13 13 0 0 1 13 13 h-13 z" fill="#ff7a59"/>
+  <path d="M62 211 a13 13 0 0 1 -13 -13 h13 z" fill="#3eb6ff"/>
+</svg>

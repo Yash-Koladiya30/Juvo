@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 50">
+  <!-- Three gulls far off. -->
+  <g fill="none" stroke="#3a4a60" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 22 q8 -9 15 0 q7 -9 15 0"/>
+    <path d="M52 10 q6 -7 12 0 q6 -7 12 0"/>
+    <path d="M86 32 q5 -6 10 0 q5 -6 10 0"/>
+  </g>
+</svg>

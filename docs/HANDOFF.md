@@ -143,9 +143,11 @@ Owner's standing wishes from this session:
 - The look: sky, beach, natural gentle movement. No "AI looking" colours.
 - Do not show internal design material (such as the mascot from behind) to users.
 - Replies to the owner: short. They write in Hinglish.
-- The app is light only, never dark. The whole background is sea, sky and clouds at sunset
-  (lilac, pink, orange, the sun setting into the water), and it should look as real as it can
-  ("original dikhna chahiye"). It is CSS now, so it is stylised.
+- The app is light only, never dark. The whole background is a beach at sunset: a blue sky,
+  with pink, orange and gold only along the horizon where the sun sets (the owner rejected a
+  sky that was purple all over), coconut palms, a lounger under an umbrella, a sailboat and a
+  paddle-boarder. It should look as real as it can ("original dikhna chahiye"). It is CSS and
+  SVG drawings (`public/scene/`), so it is stylised.
 - The background does not move: the owner asked for no animation, to keep CPU low.
 - Panels are clear frosted glass: the sunset must show through. The owner rejected milky,
   mostly white glass ("white hi dikh raha hai").

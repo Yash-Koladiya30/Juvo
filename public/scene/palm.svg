@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 540">
+  <!-- A coconut palm leaning right: a ringed trunk and a crown of fronds. -->
+  <defs>
+    <linearGradient id="trunk" x1="0" x2="1">
+      <stop offset="0" stop-color="#7a4d2a"/>
+      <stop offset="0.55" stop-color="#b07a48"/>
+      <stop offset="1" stop-color="#8a5a32"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2d7a45"/>
+      <stop offset="1" stop-color="#58b96f"/>
+    </linearGradient>
+    <g id="frond">
+      <path d="M0 0 C45 -34 110 -34 168 18 C150 6 128 2 112 8 C96 0 74 2 60 10 C44 4 22 6 0 12 Z" fill="url(#leaf)"/>
+      <path d="M0 6 C50 -20 112 -18 168 18" fill="none" stroke="#235f37" stroke-width="2.5" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <path d="M138 540 C140 420 150 300 196 150 L214 156 C172 304 166 420 172 540 Z" fill="url(#trunk)"/>
+  <g fill="none" stroke="#6b4225" stroke-width="2.4" stroke-linecap="round" opacity="0.7">
+    <path d="M141 505 q16 6 30 0"/><path d="M142 465 q16 6 30 0"/><path d="M144 425 q16 6 29 0"/>
+    <path d="M147 385 q16 6 29 0"/><path d="M151 345 q16 6 28 0"/><path d="M157 305 q15 6 27 0"/>
+    <path d="M164 265 q15 6 27 -1"/><path d="M173 228 q14 6 26 -1"/><path d="M183 192 q13 6 24 -1"/>
+  </g>
+  <g transform="translate(206 150)">
+    <use href="#frond" transform="scale(-1 1) rotate(-62) scale(0.9)"/>
+    <use href="#frond" transform="rotate(-58) scale(0.95)"/>
+    <use href="#frond" transform="rotate(-86) scale(0.8)"/>
+    <use href="#frond" transform="scale(-1 1) rotate(-24)"/>
+    <use href="#frond" transform="rotate(-20)"/>
+    <use href="#frond" transform="scale(-1 1) rotate(14) scale(0.95)"/>
+    <use href="#frond" transform="rotate(18) scale(1.05)"/>
+    <use href="#frond" transform="rotate(50) scale(0.8)"/>
+    <use href="#frond" transform="scale(-1 1) rotate(48) scale(0.78)"/>
+    <circle cx="-8" cy="12" r="11" fill="#6b4423"/>
+    <circle cx="10" cy="14" r="11" fill="#7a4f2a"/>
+    <circle cx="1" cy="26" r="10" fill="#5e3b1e"/>
+  </g>
+</svg>

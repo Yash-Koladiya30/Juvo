@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140">
+  <!-- A small sailboat out at sea, lit by the setting sun. -->
+  <ellipse cx="60" cy="126" rx="52" ry="5" fill="#fff" opacity="0.35"/>
+  <path d="M60 8 L60 104" stroke="#5a4a40" stroke-width="2.5"/>
+  <path d="M63 12 L63 98 L108 98 Z" fill="#fff6ec"/>
+  <path d="M57 22 L57 98 L20 98 Z" fill="#ffe8d6"/>
+  <path d="M60 8 L72 12 L60 16 Z" fill="#3eb6ff"/>
+  <path d="M8 102 L112 102 L98 120 L22 120 Z" fill="#ffffff"/>
+  <path d="M12 108 L108 108 L104 113 L16 113 Z" fill="#0b7fd1"/>
+</svg>

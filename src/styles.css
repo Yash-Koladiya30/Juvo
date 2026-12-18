@@ -1,6 +1,6 @@
 /*
  * Juvo's palette: sky blue, white and a cool dark ink. The app is light:
- * clear frosted glass over a still sunset sky and sea. Panels and
+ * clear frosted glass over a still sky and sea at sunset. Panels and
  * controls are flat; only the scene behind them and the mascot blend
  * colours.
  */
@@ -21,7 +21,7 @@
   --juvo-field: rgb(255 255 255 / 78%);
   --juvo-paper-solid: #ffffff;
   --juvo-slate: #ffffff;
-  --juvo-line: rgb(52 40 84 / 20%);
+  --juvo-line: rgb(20 40 70 / 20%);
   /*
    * Softer text and links, dark enough to read on the clear glass wherever
    * the sunset is behind it (at least 6.4:1, 5.8:1 and 5:1).
@@ -35,7 +35,7 @@
   --juvo-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
   color-scheme: light;
   font-family: var(--juvo-ui);
-  background: #f4b9b4;
+  background: #94c9f1;
   color: var(--juvo-ink);
 }
 
@@ -286,7 +286,7 @@ body {
   background: var(--juvo-paper);
   border: 1px solid var(--juvo-glass-edge);
   border-radius: 16px;
-  box-shadow: 0 10px 34px rgb(70 36 96 / 16%);
+  box-shadow: 0 10px 34px rgb(20 50 90 / 16%);
   -webkit-backdrop-filter: var(--juvo-frost);
   backdrop-filter: var(--juvo-frost);
   overflow: hidden;
@@ -665,30 +665,32 @@ body {
 /* ---- The scene behind everything --------------------------------------- */
 
 /*
- * A sunset fills the whole window: a lilac sky turning pink and then
- * orange towards the sea, the sun low over the water with its light on it,
- * clouds, three lines of waves, and sand at the water's edge. It is a
- * still picture: nothing in it moves, so it costs nothing while Juvo
- * waits. Everything else is glass on top of it. These colours are scene
- * colours only.
+ * A sunset fills the whole window: a blue sky that warms to pink, orange
+ * and gold only near the horizon, the sun setting into the sea with its
+ * light on the water, clouds, three lines of waves, and sand at the
+ * water's edge. It is a still picture: nothing in it moves, so it costs
+ * nothing while Juvo waits. Everything else is glass on top of it. These
+ * colours are scene colours only.
  */
 .juvo-sky {
-  --sky-top: #a597e0;
-  --sky-violet: #c19bdb;
-  --sky-pink: #f4a9bd;
-  --sky-orange: #ffbb86;
-  --sky-gold: #ffd9a0;
-  --cloud: 255 218 226;
-  --cloud-shade: 150 110 180;
-  --sea-top: #f7bba2;
-  --sea-mid: #d39cc2;
-  --sea-deep: #a596d8;
-  --crest: 255 232 220;
+  --sky-top: #64ade9;
+  --sky-high: #94c9f1;
+  --sky-pale: #c6e0f5;
+  --sky-pink: #f6d3c4;
+  --sky-orange: #ffbf8c;
+  --sky-gold: #ffd79a;
+  --cloud: 255 255 255;
+  --cloud-shade: 150 180 210;
+  --sea-top: #f5bd96;
+  --sea-pale: #b4d0e8;
+  --sea-mid: #78b6e4;
+  --sea-deep: #5aa0da;
+  --crest: 255 255 255;
   --glint: 255 224 168;
   --sand: #f3d2b0;
   --sand-wet: #dcae8c;
   --sun-x: 70%;
-  --sun-y: 52%;
+  --sun-y: 55.5%;
   position: fixed;
   inset: 0;
   z-index: 0;
@@ -696,9 +698,10 @@ body {
   pointer-events: none;
   background: linear-gradient(
     var(--sky-top) 0%,
-    var(--sky-violet) 18%,
-    var(--sky-pink) 36%,
-    var(--sky-orange) 49%,
+    var(--sky-high) 30%,
+    var(--sky-pale) 44%,
+    var(--sky-pink) 51%,
+    var(--sky-orange) 55.5%,
     var(--sky-gold) 58%
   );
 }
@@ -709,27 +712,30 @@ body {
   position: absolute;
 }
 
-/* The sun, low and setting; the sea in front of it hides its lower edge. */
+/*
+ * The sun, setting: half in the sea, which hides its lower edge, with a
+ * warm glow that stays close to the horizon.
+ */
 .juvo-sky-sun {
   left: var(--sun-x);
   top: var(--sun-y);
-  width: 120px;
-  height: 120px;
-  margin: -60px 0 0 -60px;
+  width: 110px;
+  height: 110px;
+  margin: -55px 0 0 -55px;
   border-radius: 50%;
   background: radial-gradient(circle, #fffaf0 0 30%, #ffe3a8 50%, #ffc27a 66%, transparent 72%);
   box-shadow:
-    0 0 80px 40px rgb(255 170 110 / 55%),
-    0 0 240px 130px rgb(255 140 140 / 30%);
+    0 0 60px 28px rgb(255 176 110 / 55%),
+    0 0 160px 70px rgb(255 150 120 / 22%);
 }
 
-/* A warm glow where the sky meets the sea. */
+/* A warm glow along the horizon. */
 .juvo-sky-haze {
   left: 0;
   right: 0;
-  top: 49%;
-  height: 14%;
-  background: linear-gradient(transparent, rgb(255 214 170 / 60%) 62%, transparent);
+  top: 52%;
+  height: 10%;
+  background: linear-gradient(transparent, rgb(255 210 160 / 55%) 60%, transparent);
 }
 
 /*
@@ -775,21 +781,29 @@ body {
   opacity: 0.9;
 }
 
+/* The lowest cloud catches the sunset. */
 .juvo-sky-cloud-e {
+  --cloud: 255 226 212;
+  --cloud-shade: 230 150 140;
   top: 38%;
   left: 80%;
   scale: 0.36;
   opacity: 0.6;
 }
 
-/* The sea, from the horizon down. */
+/* The sea, from the horizon down: the sunset on it only near the horizon. */
 .juvo-sky-sea {
   left: 0;
   right: 0;
   top: 58%;
   bottom: 0;
   overflow: hidden;
-  background: linear-gradient(var(--sea-top), var(--sea-mid) 34%, var(--sea-deep));
+  background: linear-gradient(
+    var(--sea-top),
+    var(--sea-pale) 10%,
+    var(--sea-mid) 32%,
+    var(--sea-deep)
+  );
 }
 
 /* The sun's light on the water: a column of glints. */
@@ -836,14 +850,17 @@ body {
   opacity: 0.26;
 }
 
-/* Sand along the bottom, with a line of foam where the water reaches it. */
+/*
+ * The beach: high on the left where the palms stand, sloping down into the
+ * sea towards the right, with a line of foam where the water reaches it.
+ */
 .juvo-sky-sand {
-  left: -10%;
-  right: -10%;
-  bottom: -9vh;
-  height: 22vh;
-  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
-  background: radial-gradient(ellipse 60% 100% at 50% 100%, var(--sand) 55%, var(--sand-wet));
+  left: -4%;
+  right: -45%;
+  bottom: -2vh;
+  height: 27vh;
+  border-radius: 0 100% 0 0 / 0 100% 0 0;
+  background: linear-gradient(170deg, var(--sand) 40%, var(--sand-wet));
 }
 
 .juvo-sky-foam {
@@ -854,13 +871,65 @@ body {
   box-shadow: 0 -10px 18px rgb(255 255 255 / 30%);
 }
 
+/* Gulls near the setting sun. */
+.juvo-sky-birds {
+  left: 56%;
+  top: 34%;
+  width: clamp(60px, 8vw, 110px);
+  opacity: 0.75;
+}
+
+/* Out on the water: a sailboat far off, someone paddling nearer in. */
+.juvo-sky-boat {
+  left: 24%;
+  top: 55.5%;
+  height: 8vh;
+}
+
+.juvo-sky-paddler {
+  left: 44%;
+  top: 62%;
+  height: 6vh;
+}
+
+/* A lounger under an umbrella, and coconut palms, on the beach. */
+.juvo-sky-lounger {
+  left: 40vw;
+  bottom: 5vh;
+  height: 15vh;
+}
+
+.juvo-sky-palm {
+  bottom: 12vh;
+  height: 62vh;
+  filter: drop-shadow(0 10px 12px rgb(60 40 20 / 18%));
+}
+
+.juvo-sky-palm-a {
+  left: -4vw;
+}
+
+.juvo-sky-palm-b {
+  left: 15vw;
+  bottom: 13vh;
+  height: 46vh;
+  transform: scaleX(-1);
+}
+
+.juvo-sky-palm-c {
+  right: -12vw;
+  bottom: 1vh;
+  height: 52vh;
+  transform: scaleX(-1);
+}
+
 /* The mascot above the water. */
 .juvo-sky-mascot {
-  right: 4vw;
-  bottom: 13vh;
+  right: 18vw;
+  bottom: 22vh;
   width: clamp(72px, 11vw, 124px);
   height: auto;
-  filter: drop-shadow(0 16px 14px rgb(70 36 96 / 30%));
+  filter: drop-shadow(0 16px 14px rgb(11 60 110 / 28%));
 }
 
 /* The app's name, straight on the sky. */
@@ -901,7 +970,7 @@ body {
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 70%),
     inset 0 -1px 0 rgb(255 255 255 / 18%),
-    0 12px 40px rgb(70 36 96 / 18%);
+    0 12px 40px rgb(20 50 90 / 16%);
   -webkit-backdrop-filter: var(--juvo-frost);
   backdrop-filter: var(--juvo-frost);
 }
