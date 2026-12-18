@@ -358,6 +358,34 @@
           "size": 643854
         }
       ]
+    },
+    {
+      "id": "kws-zipformer-gigaspeech-3.3m",
+      "name": "Wake word (zipformer 3.3M)",
+      "role": "wake_word",
+      "license": "Apache-2.0",
+      "default_for": [],
+      "tiers": [
+        "t1",
+        "t2",
+        "t3"
+      ],
+      "vision": false,
+      "context_tokens": null,
+      "files": [
+        {
+          "name": "kws-zipformer-gigaspeech-3.3m.tar.bz2",
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2",
+          "sha256": "f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a",
+          "size": 17626723,
+          "unpack": [
+            "encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+            "decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+            "joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+            "tokens.txt"
+          ]
+        }
+      ]
     }
   ]
 }

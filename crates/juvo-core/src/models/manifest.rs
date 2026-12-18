@@ -27,12 +27,25 @@ pub struct ModelFile {
     /// Lowercase hex SHA-256.
     pub sha256: String,
     pub size: u64,
+    /// For a `.tar.bz2` archive: the files to take out of it, by file name.
+    /// They are stored in the model's folder and the archive is removed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unpack: Vec<String>,
 }
 
 impl ModelFile {
     /// llama.cpp's naming convention for multimodal projector files.
     pub fn is_projector(&self) -> bool {
         self.name.starts_with("mmproj")
+    }
+
+    /// The names this entry leaves on disk once installed.
+    pub fn installed_names(&self) -> Vec<&str> {
+        if self.unpack.is_empty() {
+            vec![&self.name]
+        } else {
+            self.unpack.iter().map(String::as_str).collect()
+        }
     }
 }
 
@@ -146,6 +159,12 @@ impl Manifest {
             for f in &m.files {
                 if !safe_name(&f.name) {
                     return Err(bad("file name must be a plain file-safe name"));
+                }
+                if !f.unpack.is_empty() && !f.name.ends_with(".tar.bz2") {
+                    return Err(bad("only .tar.bz2 archives can be unpacked"));
+                }
+                if f.unpack.iter().any(|n| !safe_name(n)) {
+                    return Err(bad("unpacked names must be plain file-safe names"));
                 }
                 if !f.url.starts_with("https://") {
                     return Err(bad("file URLs must use https"));
@@ -324,5 +343,32 @@ mod tests {
         // Never a model of another role.
         let only_speech = m.installed_choice(role, tier, |x| x.role == ModelRole::SpeechToText);
         assert_eq!(only_speech, None);
+    }
+
+    #[test]
+    fn unpack_rules() {
+        let file = |name: &str, unpack: &str| {
+            format!(
+                r#"{{"version":1,"models":[{{"id":"a","name":"N","role":"wake_word","license":"MIT","tiers":["t1"],"files":[{{"name":"{name}","url":"https://x.example/f","sha256":"{}","size":10,"unpack":[{unpack}]}}]}}]}}"#,
+                "0".repeat(64)
+            )
+        };
+        let ok = Manifest::parse(&file("m.tar.bz2", r#""a.onnx","tokens.txt""#)).unwrap();
+        assert_eq!(
+            ok.models[0].files[0].installed_names(),
+            vec!["a.onnx", "tokens.txt"]
+        );
+        assert!(
+            Manifest::parse(&file("m.zip", r#""a.onnx""#)).is_err(),
+            "only tar.bz2"
+        );
+        assert!(
+            Manifest::parse(&file("m.tar.bz2", r#""../a.onnx""#)).is_err(),
+            "no paths"
+        );
+        // Files without `unpack` are written back without the field.
+        let plain = Manifest::parse(&file("m.gguf", "")).unwrap();
+        assert!(!serde_json::to_string(&plain).unwrap().contains("unpack"));
+        assert_eq!(plain.models[0].files[0].installed_names(), vec!["m.gguf"]);
     }
 }

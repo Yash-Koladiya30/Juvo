@@ -69,6 +69,7 @@ fn model(url: &str, data: &[u8], sha256: String) -> ModelEntry {
             url: format!("{url}/m.gguf"),
             sha256,
             size: data.len() as u64,
+            unpack: vec![],
         }],
     }
 }
@@ -250,7 +251,89 @@ fn https_download_smoke() {
         url,
         sha256,
         size,
+        unpack: vec![],
     };
     dl.download(&m, &mut |_| {}).unwrap();
     assert!(dl.is_installed(&m));
+}
+
+const ARCHIVE: &[u8] = include_bytes!("fixture.tar.bz2");
+
+fn archive_model(url: &str, unpack: &[&str]) -> ModelEntry {
+    let mut m = model(url, ARCHIVE, sha(ARCHIVE));
+    m.files[0].name = "bundle.tar.bz2".into();
+    m.files[0].unpack = unpack.iter().map(|s| (*s).to_owned()).collect();
+    m
+}
+
+#[test]
+fn archives_are_verified_then_unpacked_flat() {
+    let (url, hits) = serve(ARCHIVE.to_vec(), false);
+    let dir = tempfile::tempdir().unwrap();
+    let dl = Downloader::new(dir.path(), StopToken::new());
+    let m = archive_model(&url, &["keep.txt", "model.onnx"]);
+    assert!(!dl.is_installed(&m));
+    dl.download(&m, &mut |_| {}).unwrap();
+    assert!(dl.is_installed(&m));
+    let folder = dir.path().join("test-model");
+    assert_eq!(
+        std::fs::read_to_string(folder.join("keep.txt")).unwrap(),
+        "alpha\n"
+    );
+    // Taken from a subfolder of the archive, stored flat.
+    assert_eq!(
+        std::fs::read_to_string(folder.join("model.onnx")).unwrap(),
+        "beta-model\n"
+    );
+    let mut names: Vec<String> = std::fs::read_dir(&folder)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    assert_eq!(
+        names,
+        vec!["keep.txt", "model.onnx"],
+        "nothing else, and no archive left behind"
+    );
+    assert_eq!(dl.remaining(&m), 0);
+    // Installed: no second download.
+    let before = hits.load(Ordering::SeqCst);
+    dl.download(&m, &mut |_| {}).unwrap();
+    assert_eq!(hits.load(Ordering::SeqCst), before);
+}
+
+#[test]
+fn an_archive_without_the_expected_files_installs_nothing() {
+    let (url, _) = serve(ARCHIVE.to_vec(), false);
+    let dir = tempfile::tempdir().unwrap();
+    let dl = Downloader::new(dir.path(), StopToken::new());
+    // A link in the archive is never followed or written.
+    for missing in ["not-there.onnx", "link.txt"] {
+        let m = archive_model(&url, &["keep.txt", missing]);
+        assert!(
+            matches!(
+                dl.download(&m, &mut |_| {}),
+                Err(DownloadError::Unpack { .. })
+            ),
+            "{missing}"
+        );
+        assert!(!dl.is_installed(&m));
+        assert!(!dir.path().join("test-model/keep.txt").exists());
+    }
+}
+
+#[test]
+fn a_tampered_archive_is_never_unpacked() {
+    let mut bad = ARCHIVE.to_vec();
+    let last = bad.len() - 1;
+    bad[last] ^= 1;
+    let (url, _) = serve(bad, false);
+    let dir = tempfile::tempdir().unwrap();
+    let dl = Downloader::new(dir.path(), StopToken::new());
+    let m = archive_model(&url, &["keep.txt"]);
+    assert!(matches!(
+        dl.download(&m, &mut |_| {}),
+        Err(DownloadError::Checksum { .. })
+    ));
+    assert!(!dir.path().join("test-model/keep.txt").exists());
 }

@@ -41,6 +41,8 @@ pub enum DownloadError {
     Checksum { file: String },
     #[error("{file}: size does not match")]
     Size { file: String },
+    #[error("{file}: the archive does not hold the expected files")]
+    Unpack { file: String },
     #[error("cancelled")]
     Cancelled,
     #[error(transparent)]
@@ -124,10 +126,7 @@ impl Downloader {
     /// verified at download time).
     pub fn is_installed(&self, model: &ModelEntry) -> bool {
         let dir = self.model_dir(model);
-        model
-            .files
-            .iter()
-            .all(|f| fs::metadata(dir.join(&f.name)).is_ok_and(|m| m.len() == f.size))
+        model.files.iter().all(|f| present(&dir, f))
     }
 
     /// Bytes still to fetch (counting partial files).
@@ -137,7 +136,7 @@ impl Downloader {
             .files
             .iter()
             .map(|f| {
-                if fs::metadata(dir.join(&f.name)).is_ok_and(|m| m.len() == f.size) {
+                if present(&dir, f) {
                     0
                 } else {
                     let part = fs::metadata(part_path(&dir, f))
@@ -170,8 +169,7 @@ impl Downloader {
         let total = model.total_size();
         let mut done_before = 0;
         for (i, f) in model.files.iter().enumerate() {
-            let target = dir.join(&f.name);
-            if !fs::metadata(&target).is_ok_and(|m| m.len() == f.size) {
+            if !present(&dir, f) {
                 self.fetch_resuming(f, &dir, &mut |n| {
                     on_progress(Progress {
                         file_index: i,
@@ -180,6 +178,9 @@ impl Downloader {
                         total,
                     })
                 })?;
+                if !f.unpack.is_empty() {
+                    unpack(&dir, f)?;
+                }
             }
             done_before += f.size;
             on_progress(Progress {
@@ -320,6 +321,65 @@ impl Downloader {
         fs::rename(&part, dir.join(&f.name))?;
         Ok(())
     }
+}
+
+/// Whether a manifest file is on disk: the file itself with the right size
+/// or, for an archive, every file taken out of it (checksums are verified
+/// at download time).
+fn present(dir: &Path, f: &ModelFile) -> bool {
+    if f.unpack.is_empty() {
+        fs::metadata(dir.join(&f.name)).is_ok_and(|m| m.len() == f.size)
+    } else {
+        f.unpack
+            .iter()
+            .all(|n| fs::metadata(dir.join(n)).is_ok_and(|m| m.len() > 0))
+    }
+}
+
+/// No single unpacked file may be larger than this.
+const MAX_UNPACKED: u64 = 4 * 1024 * 1024 * 1024;
+
+/// Takes the wanted files out of a verified `.tar.bz2` and removes the
+/// archive. Paths inside the archive are never used to decide where a
+/// file is written: only the listed names, flat in the model's folder.
+fn unpack(dir: &Path, f: &ModelFile) -> Result<(), DownloadError> {
+    let failed = || DownloadError::Unpack {
+        file: f.name.clone(),
+    };
+    let archive_path = dir.join(&f.name);
+    let reader = bzip2_rs::DecoderReader::new(io::BufReader::new(fs::File::open(&archive_path)?));
+    let mut archive = tar::Archive::new(reader);
+    let mut found: Vec<&str> = Vec::new();
+    for entry in archive.entries()? {
+        let mut entry = entry.map_err(|_| failed())?;
+        if entry.header().entry_type() != tar::EntryType::Regular {
+            continue;
+        }
+        let path = entry.path().map_err(|_| failed())?;
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        let Some(wanted) = f.unpack.iter().find(|u| u.as_str() == name) else {
+            continue;
+        };
+        if found.contains(&wanted.as_str()) || entry.size() > MAX_UNPACKED {
+            return Err(failed());
+        }
+        let part = dir.join(format!("{wanted}.part"));
+        let mut out = fs::File::create(&part)?;
+        io::copy(&mut entry, &mut out)?;
+        out.sync_all()?;
+        fs::rename(&part, dir.join(wanted))?;
+        found.push(wanted);
+    }
+    if found.len() != f.unpack.len() {
+        for name in found {
+            let _ = fs::remove_file(dir.join(name));
+        }
+        return Err(failed());
+    }
+    fs::remove_file(archive_path)?;
+    Ok(())
 }
 
 fn part_path(dir: &Path, f: &ModelFile) -> PathBuf {
