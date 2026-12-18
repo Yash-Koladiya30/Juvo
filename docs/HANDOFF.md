@@ -121,7 +121,19 @@ In order. Every item is in the PLAN log with more detail.
 11. **Sky-and-beach scene** (`src/sky.ts`) at the top of the main window, following the clock.
 12. **Hearing through an account** (`providers::transcribe`): OpenAI key or OpenRouter. The
     ChatGPT plan and Claude cannot take sound (checked in their documentation that day).
-13. The owner asked to add what Freefall has and Juvo lacks; see "Next step".
+13. The owner asked to add what Freefall has and Juvo lacks. Built, one commit each: the "what
+    is sent, and to whom" block with the one-app Private Window picker (`cf5555e`), spoken
+    replies in the system's voice (`5bd56f2`), "remember that …" notes (`7807260`), an update
+    check (`3454bbc`), remembering the last 15 requests (`7873621`), Live mode without the
+    wake word (`fb99e62`).
+14. **First real start of the built app**, by Claude from the command line: it runs, idles at
+    100 MB and 0 % CPU, and has its three windows. One bug found and fixed (`3f841f7`).
+15. **Skills** (`a337196`, `bd0e59e`, `2564f8e`): a clean multi-step task is offered as "Save as
+    Skill" in the bar; asking the same way replays it through the guard without the planner;
+    a Skills tab to rename, edit phrases, run, export, delete, and to add a pasted skill after
+    seeing every step.
+16. **Light app, full-window scene** (`1669a7f`): the owner wants no dark mode and the living
+    sea, sky and clouds as the background of the whole app. Content sits on white glass.
 
 Owner's standing wishes from this session:
 
@@ -131,6 +143,14 @@ Owner's standing wishes from this session:
 - The look: sky, beach, natural gentle movement. No "AI looking" colours.
 - Do not show internal design material (such as the mascot from behind) to users.
 - Replies to the owner: short. They write in Hinglish.
+- The app is light only, never dark. The whole background is the living sea, sky and clouds,
+  and it should look as real as it can ("original dikhna chahiye"). It is CSS now, so it is
+  stylised; the owner may want it more lifelike (real footage or a richer drawing).
+- "Do not think about privacy here, build it": the owner overrode my privacy objections for
+  recent requests and Live mode. Still say plainly on screen what is kept and what is sent.
+- "Build everything that is missing, and test it yourself before I test": Claude should start
+  the built app after changes (`target/release/bundle/macos/Juvo.app/Contents/MacOS/juvo-app`,
+  then check it stays up and list its windows) and stop it again.
 
 Things that went wrong and are worth knowing:
 
