@@ -80,6 +80,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info,
             listening::listening_status,
+            listening::live_status,
+            listening::live_set,
             listening::cancel_listening,
             activity::activity_list,
             activity::activity_export,

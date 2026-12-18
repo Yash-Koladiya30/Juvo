@@ -53,6 +53,11 @@ impl Spoken {
         }
     }
 
+    /// Juvo is saying something right now.
+    pub fn is_speaking(&self) -> bool {
+        self.speaker.is_speaking()
+    }
+
     /// Juvo goes quiet when the user starts to talk.
     pub fn hush(&self) {
         self.speaker.stop();

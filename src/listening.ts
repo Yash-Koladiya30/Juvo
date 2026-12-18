@@ -9,6 +9,8 @@ export type Problem =
 
 export type ListeningUpdate =
   | { state: "wake_ready" }
+  | { state: "live_ready" }
+  | { state: "live_off" }
   | { state: "listening" }
   | { state: "level"; level: number }
   | { state: "partial"; text: string }
@@ -27,6 +29,8 @@ export interface ListeningView {
   hotkey: string;
   /** Juvo is also listening for "Hey Juvo". */
   wake: boolean;
+  /** Live: anything said is taken as a request. */
+  live: boolean;
   listening: boolean;
   level: number;
   message: string;
@@ -55,10 +59,14 @@ function invite(hotkey: string, wake: boolean): string {
     : `Hold ${hotkey} to talk, or tap it to type.`;
 }
 
+/** Shown while Live is on and nothing is happening. */
+export const LIVE_INVITE = "Live: just speak. Juvo takes what it hears as a request.";
+
 export function firstView(status: ListeningStatus): ListeningView {
   return {
     hotkey: status.hotkey,
     wake: false,
+    live: false,
     listening: false,
     level: 0,
     message: status.problem ? explain(status.problem, status.hotkey) : invite(status.hotkey, false),
@@ -76,6 +84,10 @@ export function nextView(view: ListeningView, update: ListeningUpdate): Listenin
         message:
           view.message === invite(view.hotkey, false) ? invite(view.hotkey, true) : view.message,
       };
+    case "live_ready":
+      return { ...view, live: true, message: LIVE_INVITE };
+    case "live_off":
+      return { ...view, live: false, message: invite(view.hotkey, view.wake) };
     case "listening":
       return { ...view, listening: true, level: 0, message: "Listening…" };
     case "level":

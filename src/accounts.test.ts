@@ -52,6 +52,7 @@ function draw(view: AccountsView) {
     restart: vi.fn(),
     setSpeaks: vi.fn(),
     sample: vi.fn(),
+    setLive: vi.fn(),
   };
   renderAccounts(root, view, actions);
   const labels = (): string[] => [...root.querySelectorAll("button")].map((b) => b.textContent);
@@ -249,5 +250,24 @@ describe("accounts", () => {
     press("Hear a sample");
     expect(actions.sample).toHaveBeenCalledOnce();
     expect(root.textContent).toContain("your computer's own voice");
+  });
+
+  it("keeps Live off until asked, and warns what it hears while it is on", () => {
+    const off = draw(firstAccounts(status()));
+    const find = (root: HTMLElement) =>
+      [...root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((b) =>
+        b.parentElement?.textContent.includes("Live"),
+      );
+    const box = find(off.root);
+    expect(box?.checked).toBe(false);
+    expect(off.root.textContent).not.toContain("Live is on");
+    if (box) {
+      box.checked = true;
+      box.dispatchEvent(new Event("change"));
+    }
+    expect(off.actions.setLive).toHaveBeenCalledWith(true);
+    const on = draw({ ...firstAccounts(status()), live: true });
+    expect(find(on.root)?.checked).toBe(true);
+    expect(on.root.textContent).toContain("also other people and videos");
   });
 });

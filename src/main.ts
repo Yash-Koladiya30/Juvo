@@ -220,8 +220,18 @@ async function startAccounts(
     sample: () => {
       ask("spoken_sample");
     },
+    setLive: (on) => {
+      invoke<boolean>("live_set", { on })
+        .then((live) => {
+          show({ ...view, live, problem: null });
+        })
+        .catch(fail);
+    },
   };
   settle(view.status);
+  void invoke<boolean>("live_status").then((live) => {
+    show({ ...view, live });
+  });
   // AI programs already running on this computer are found without asking.
   run("find", "accounts_find");
   await listen<AccountsUpdate>("accounts", (event) => {

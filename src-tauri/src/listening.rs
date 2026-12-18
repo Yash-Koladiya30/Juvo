@@ -19,7 +19,9 @@ use juvo_core::settings::secrets::provider_key;
 use juvo_core::settings::Hotkey;
 use juvo_core::settings::SpeechLanguage;
 use juvo_core::stop::StopToken;
-use juvo_core::wake::{strip_wake_phrase, WakeEvent, WakeListener, WakeTiming};
+use juvo_core::wake::{
+    strip_wake_phrase, AnySpeech, WakeEvent, WakeListener, WakeTiming, WakeWord,
+};
 use juvo_speech::{LocalStt, LocalWake, SpeechModelFiles, WakeModelFiles};
 use serde::Serialize;
 
@@ -35,6 +37,10 @@ const EVENT: &str = "listening";
 enum Update {
     /// Juvo now also listens for "Hey Juvo".
     WakeReady,
+    /// Live: Juvo takes anything said as a request, with no wake word.
+    LiveReady,
+    /// Live was switched off.
+    LiveOff,
     Listening,
     Level {
         level: f32,
@@ -122,6 +128,10 @@ struct Hearing {
     /// Speech goes to a service the user chose. It is then sent once, when
     /// the user has finished, never while they are still speaking.
     remote: AtomicBool,
+    /// Live: anything said is a request; no wake word, no key.
+    live: AtomicBool,
+    /// The "Hey Juvo" settings, to go back to when Live is switched off.
+    wake_settings: Mutex<Option<WakeSettings>>,
 }
 
 type Speech = Arc<Hearing>;
@@ -200,7 +210,12 @@ fn wake_model(root: &Path) -> Option<WakeModelFiles> {
 }
 
 fn on_wake(app: &AppHandle, speech: &Speech, event: WakeEvent) {
-    if speech.key_held.load(Ordering::SeqCst) {
+    // In Live, Juvo's own spoken reply must not come back as a request.
+    let own_voice = speech.live.load(Ordering::SeqCst)
+        && app
+            .try_state::<crate::brain::Spoken>()
+            .is_some_and(|v| v.is_speaking());
+    if speech.key_held.load(Ordering::SeqCst) || own_voice {
         // Push-to-talk is in charge; forget what the wake word started.
         if event == WakeEvent::Woke {
             cancel_wake(speech);
@@ -230,10 +245,14 @@ fn on_wake(app: &AppHandle, speech: &Speech, event: WakeEvent) {
     let _ = app.emit(EVENT, update);
 }
 
-/// Starts listening for "Hey Juvo", if its model is installed and the
-/// microphone may be used. The OS shows its microphone indicator from here on.
-fn start_wake(app: &AppHandle, speech: &Speech, sensitivity: f32) -> Option<()> {
-    let files = wake_model(&models_dir(app)?)?;
+/// Opens the microphone with a detector that decides when a request
+/// starts. The OS shows its microphone indicator from here on.
+fn start_listener(
+    app: &AppHandle,
+    speech: &Speech,
+    detector: Box<dyn WakeWord>,
+    ready: Update,
+) -> Option<()> {
     let allowed = OsPermissions::new()
         .permission_status(Permission::Microphone)
         .ok()?;
@@ -241,19 +260,58 @@ fn start_wake(app: &AppHandle, speech: &Speech, sensitivity: f32) -> Option<()> 
         // Asked for the first time the user holds the talk key.
         return None;
     }
-    let wake = LocalWake::load(&files, sensitivity).ok()?;
     let (ui, shared) = (app.clone(), speech.clone());
     let listener = WakeListener::start(
         &OsMicrophone::new(),
-        Box::new(wake),
+        detector,
         WakeTiming::default(),
         move |e| on_wake(&ui, &shared, e),
         |_| {},
     )
     .ok()?;
     *speech.wake.lock().unwrap_or_else(|e| e.into_inner()) = Some(listener);
-    let _ = app.emit(EVENT, Update::WakeReady);
+    let _ = app.emit(EVENT, ready);
     Some(())
+}
+
+/// Starts listening for "Hey Juvo", if its model is installed and the
+/// microphone may be used.
+fn start_wake(app: &AppHandle, speech: &Speech, sensitivity: f32) -> Option<()> {
+    let files = wake_model(&models_dir(app)?)?;
+    let wake = LocalWake::load(&files, sensitivity).ok()?;
+    start_listener(app, speech, Box::new(wake), Update::WakeReady)
+}
+
+/// Live on: every thing said is a request. Live off: back to "Hey Juvo",
+/// if the user has that on.
+fn set_live(app: &AppHandle, speech: &Speech, on: bool) -> Result<bool, &'static str> {
+    if on
+        && speech
+            .dictation
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_none()
+    {
+        return Err("Juvo cannot hear yet. Choose who hears you in Setup first.");
+    }
+    // Close the microphone before opening it the other way.
+    speech.wake.lock().unwrap_or_else(|e| e.into_inner()).take();
+    speech.live.store(false, Ordering::SeqCst);
+    if on {
+        start_listener(app, speech, Box::new(AnySpeech::new()), Update::LiveReady)
+            .ok_or("Juvo may not use the microphone yet. Hold the talk key once and allow it.")?;
+        speech.live.store(true, Ordering::SeqCst);
+        return Ok(true);
+    }
+    let _ = app.emit(EVENT, Update::LiveOff);
+    let wake = *speech
+        .wake_settings
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    if let Some(wake) = wake.filter(|w| w.enabled) {
+        let _ = start_wake(app, speech, wake.sensitivity);
+    }
+    Ok(false)
 }
 
 /// What turns speech into text: the service the user chose, or the model
@@ -304,6 +362,10 @@ fn load_speech(
             });
             let Ok(dictation) = dictation else { return };
             *speech.dictation.lock().unwrap_or_else(|e| e.into_inner()) = Some(dictation);
+            *speech
+                .wake_settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = Some(wake);
             // The wake word is only useful once requests can be understood.
             if wake.enabled {
                 let _ = start_wake(&app, &speech, wake.sensitivity);
@@ -387,6 +449,18 @@ impl Listening {
             _hotkey: taken.ok(),
         }
     }
+}
+
+/// Whether Live is on.
+#[tauri::command]
+pub fn live_status(listening: State<'_, Listening>) -> bool {
+    listening.hearing.live.load(Ordering::SeqCst)
+}
+
+/// Switches Live on or off. It is off again after a restart.
+#[tauri::command]
+pub fn live_set(app: AppHandle, listening: State<'_, Listening>, on: bool) -> Result<bool, String> {
+    set_live(&app, &listening.hearing, on).map_err(str::to_owned)
 }
 
 #[tauri::command]

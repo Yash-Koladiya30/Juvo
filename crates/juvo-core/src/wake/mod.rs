@@ -20,6 +20,39 @@ pub trait WakeWord: Send {
     fn reset(&mut self);
 }
 
+/// Live mode's "wake word": any speech at all. The session only hands it
+/// audio while there is sound, so this just waits until the sound has gone
+/// on long enough to be a voice and not a click or a cough.
+#[derive(Debug, Default)]
+pub struct AnySpeech {
+    heard: usize,
+}
+
+impl AnySpeech {
+    /// A third of a second of sound.
+    const ENOUGH: usize = crate::ears::SAMPLE_RATE as usize / 3;
+
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+impl WakeWord for AnySpeech {
+    fn heard(&mut self, samples: &[f32]) -> bool {
+        self.heard += samples.len();
+        if self.heard >= Self::ENOUGH {
+            self.heard = 0;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn reset(&mut self) {
+        self.heard = 0;
+    }
+}
+
 /// Removes the wake phrase, or the tail of it, from the start of a
 /// transcript ("Hey Juvo, open Notes" → "open Notes"). Recording starts a
 /// moment before the phrase ends, so part of it can be heard again.
@@ -86,5 +119,22 @@ mod tests {
             "vote for the best one"
         );
         assert_eq!(strip_wake_phrase(""), "");
+    }
+
+    #[test]
+    fn any_speech_wakes_after_a_third_of_a_second_of_sound() {
+        let mut live = AnySpeech::new();
+        let frame = vec![0.1_f32; 320];
+        // 320 samples a frame: 16 frames are still short of 5333 samples.
+        assert!((0..16).all(|_| !live.heard(&frame)));
+        assert!(live.heard(&frame));
+        // It starts counting again for the next thing said.
+        assert!(!live.heard(&frame));
+        // Quiet in between (the session resets it) starts the count over.
+        for _ in 0..10 {
+            live.heard(&frame);
+        }
+        live.reset();
+        assert!((0..16).all(|_| !live.heard(&frame)));
     }
 }

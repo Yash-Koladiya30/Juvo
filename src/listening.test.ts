@@ -72,4 +72,14 @@ describe("listening view", () => {
     expect(failed.listening).toBe(false);
     expect(failed.message).toContain("No microphone");
   });
+
+  it("says so while Live is on, and goes back to the usual invitation after", () => {
+    const start = firstView({ hotkey: "Ctrl+Space", problem: null });
+    const live = nextView(start, { state: "live_ready" });
+    expect(live.live).toBe(true);
+    expect(live.message).toContain("Live: just speak.");
+    const off = nextView(live, { state: "live_off" });
+    expect(off.live).toBe(false);
+    expect(off.message).toContain("Hold Ctrl+Space to talk");
+  });
 });

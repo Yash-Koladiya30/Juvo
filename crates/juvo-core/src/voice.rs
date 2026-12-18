@@ -66,6 +66,21 @@ impl SystemSpeaker {
     }
 }
 
+impl SystemSpeaker {
+    /// Something is being said right now.
+    pub fn is_speaking(&self) -> bool {
+        let mut speaking = self.speaking.lock().unwrap_or_else(|e| e.into_inner());
+        match speaking.as_mut().map(Child::try_wait) {
+            Some(Ok(None)) => true,
+            _ => {
+                // Finished (or lost): nothing to keep.
+                *speaking = None;
+                false
+            }
+        }
+    }
+}
+
 impl Speaker for SystemSpeaker {
     fn say(&self, text: &str) {
         self.stop();

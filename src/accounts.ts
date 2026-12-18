@@ -46,6 +46,8 @@ export interface AccountsView {
   problem: string | null;
   /** The voice was changed: Juvo uses that after a restart. */
   voiceChanged: boolean;
+  /** Live: Juvo takes anything said as a request, with no wake word. */
+  live: boolean;
 }
 
 export interface AccountsActions {
@@ -65,10 +67,20 @@ export interface AccountsActions {
   setSpeaks: (on: boolean) => void;
   /** Says one line in the voice Juvo would use. */
   sample: () => void;
+  /** Live on or off. */
+  setLive: (on: boolean) => void;
 }
 
 export function firstAccounts(status: AccountsStatus): AccountsView {
-  return { status, models: {}, picked: {}, busy: null, problem: null, voiceChanged: false };
+  return {
+    status,
+    models: {},
+    picked: {},
+    busy: null,
+    problem: null,
+    voiceChanged: false,
+    live: false,
+  };
 }
 
 const KIND_TEXT: Record<AccountKind, { title: string; why: string }> = {
@@ -294,6 +306,28 @@ function voiceSection(view: AccountsView, actions: AccountsActions): HTMLElement
   label.append(box, " Also say results and questions out loud");
   speak.append(label, button("Hear a sample", actions.sample));
   section.append(speak);
+
+  // Live: no wake word and no key; everything said is a request.
+  const live = el("div", "juvo-setup-buttons");
+  const liveLabel = el("label", "juvo-setup-check");
+  const liveBox = el("input", "");
+  liveBox.type = "checkbox";
+  liveBox.checked = view.live;
+  liveBox.addEventListener("change", () => {
+    actions.setLive(liveBox.checked);
+  });
+  liveLabel.append(liveBox, " Live: keep listening, no “Hey Juvo” needed");
+  live.append(liveLabel);
+  section.append(live);
+  if (view.live) {
+    section.append(
+      el(
+        "p",
+        "juvo-setup-note",
+        "Live is on: anything Juvo hears is taken as a request, also other people and videos. It still asks before anything risky, and “Juvo, stop” still stops it. Live switches off when Juvo restarts.",
+      ),
+    );
+  }
   if (view.voiceChanged) {
     const buttons = el("div", "juvo-setup-buttons");
     buttons.append(button("Restart Juvo to use this", actions.restart, true));
