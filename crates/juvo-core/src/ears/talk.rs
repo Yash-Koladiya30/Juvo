@@ -21,6 +21,9 @@ pub enum TalkEvent {
     Listening,
     /// How loud it is now, 0.0..=1.0, about 20 times a second.
     Level(f32),
+    /// Everything said so far, about once a second while the key is held,
+    /// for partial transcripts.
+    SoFar(Utterance),
     /// The user let go. This is everything they said.
     Heard(Utterance),
     Cancelled,
@@ -61,6 +64,7 @@ impl PushToTalk {
             session_id: 0,
             heard: Utterance::default(),
             since_level: Vec::new(),
+            so_far_sent: 0,
             listening: false,
             problem: None,
         };
@@ -123,6 +127,8 @@ struct Worker {
     session_id: u64,
     heard: Utterance,
     since_level: Vec<f32>,
+    /// Samples in `heard` when the last `SoFar` went out.
+    so_far_sent: usize,
     listening: bool,
     /// Why there is no microphone. Only reported for a hold: a tap opens the
     /// bar for typing, which needs none.
@@ -218,6 +224,10 @@ impl Worker {
             self.since_level.clear();
             self.emit(TalkEvent::Level(l));
         }
+        if self.heard.samples().len() - self.so_far_sent >= SAMPLE_RATE as usize {
+            self.so_far_sent = self.heard.samples().len();
+            self.emit(TalkEvent::SoFar(self.heard.clone()));
+        }
     }
 
     fn fail(&mut self) {
@@ -241,6 +251,7 @@ impl Worker {
         self.listening = false;
         self.problem = None;
         self.since_level.clear();
+        self.so_far_sent = 0;
         std::mem::take(&mut self.heard)
     }
 

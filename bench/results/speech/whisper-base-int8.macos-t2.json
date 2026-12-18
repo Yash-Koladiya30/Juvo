@@ -1,0 +1,168 @@
+{
+  "suite": "speech-1",
+  "model": "whisper-base-int8",
+  "juvo_version": "0.1.0",
+  "recorded_unix": 1797571149,
+  "machine": {
+    "os": "macos",
+    "arch": "aarch64",
+    "ram_gb": 16.0,
+    "gpus": [],
+    "logical_cpus": 8,
+    "tier": "t2"
+  },
+  "english_accuracy": 0.9899244332493703,
+  "hindi_accuracy": 0.011235955056179803,
+  "accuracy": 0.500580194152775,
+  "language_accuracy": 0.9375,
+  "decode_ms_p50": 265.0965,
+  "realtime_factor": 0.14531689958159838,
+  "load_ms": 366.350208,
+  "peak_memory_mb": 1428.0,
+  "phrases": [
+    {
+      "id": "en-open-app",
+      "language": "english",
+      "letters": 19,
+      "errors": 0,
+      "language_right": true,
+      "audio_ms": 1293.625,
+      "decode_ms": 172.68724999999998
+    },
+    {
+      "id": "en-scroll",
+      "language": "english",
+      "letters": 20,
+      "errors": 0,
+      "language_right": true,
+      "audio_ms": 1184.8125,
+      "decode_ms": 179.612
+    },
+    {
+      "id": "en-settings",
+      "language": "english",
+      "letters": 35,
+      "errors": 0,
+      "language_right": true,
+      "audio_ms": 2300.25,
+      "decode_ms": 217.019958
+    },
+    {
+      "id": "en-reply",
+      "language": "english",
+      "letters": 64,
+      "errors": 0,
+      "language_right": true,
+      "audio_ms": 3652.875,
+      "decode_ms": 304.172083
+    },
+    {
+      "id": "en-rename",
+      "language": "english",
+      "letters": 54,
+      "errors": 0,
+      "language_right": true,
+      "audio_ms": 3021.4375,
+      "decode_ms": 270.017
+    },
+    {
+      "id": "en-teach",
+      "language": "english",
+      "letters": 49,
+      "errors": 0,
+      "language_right": true,
+      "audio_ms": 3176.625,
+      "decode_ms": 274.73900000000003
+    },
+    {
+      "id": "en-copy",
+      "language": "english",
+      "letters": 54,
+      "errors": 0,
+      "language_right": true,
+      "audio_ms": 2914.0,
+      "decode_ms": 265.58645800000005
+    },
+    {
+      "id": "en-stop",
+      "language": "english",
+      "letters": 9,
+      "errors": 4,
+      "language_right": true,
+      "audio_ms": 1175.875,
+      "decode_ms": 173.330708
+    },
+    {
+      "id": "en-volume",
+      "language": "english",
+      "letters": 40,
+      "errors": 0,
+      "language_right": true,
+      "audio_ms": 2488.75,
+      "decode_ms": 236.018583
+    },
+    {
+      "id": "en-search",
+      "language": "english",
+      "letters": 53,
+      "errors": 0,
+      "language_right": true,
+      "audio_ms": 3056.3125,
+      "decode_ms": 265.0965
+    },
+    {
+      "id": "hi-screenshot",
+      "language": "hindi",
+      "letters": 13,
+      "errors": 14,
+      "language_right": true,
+      "audio_ms": 925.625,
+      "decode_ms": 153.321459
+    },
+    {
+      "id": "hi-open-app",
+      "language": "hindi",
+      "letters": 14,
+      "errors": 16,
+      "language_right": false,
+      "audio_ms": 1158.0,
+      "decode_ms": 629.7737500000001
+    },
+    {
+      "id": "hi-scroll",
+      "language": "hindi",
+      "letters": 16,
+      "errors": 16,
+      "language_right": true,
+      "audio_ms": 1106.75,
+      "decode_ms": 718.329625
+    },
+    {
+      "id": "hi-volume",
+      "language": "hindi",
+      "letters": 11,
+      "errors": 13,
+      "language_right": true,
+      "audio_ms": 1012.5,
+      "decode_ms": 189.072792
+    },
+    {
+      "id": "hi-message",
+      "language": "hindi",
+      "letters": 31,
+      "errors": 30,
+      "language_right": true,
+      "audio_ms": 2292.9375,
+      "decode_ms": 342.261125
+    },
+    {
+      "id": "hi-stop",
+      "language": "hindi",
+      "letters": 4,
+      "errors": 4,
+      "language_right": true,
+      "audio_ms": 384.9375,
+      "decode_ms": 134.90195799999998
+    }
+  ]
+}

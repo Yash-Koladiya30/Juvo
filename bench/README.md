@@ -14,6 +14,7 @@ cargo run --release -p juvo-bench -- check             # play the reference solu
 cargo run --release -p juvo-bench -- models            # list candidate models
 cargo run --release -p juvo-bench -- download <model>  # fetch and verify weights
 cargo run --release -p juvo-bench -- run <model>       # run all tasks and save the results
+cargo run --release -p juvo-bench -- speech <model>    # measure a speech model (macOS)
 cargo run --release -p juvo-bench -- pick              # write per-tier defaults
 cargo run --release -p juvo-bench -- replay <file>     # summarise a timing log
 ```
@@ -41,6 +42,7 @@ Always use `--release`; debug builds give meaningless timings. Close other heavy
 | Path                           | What                                          | In git |
 | ------------------------------ | --------------------------------------------- | ------ |
 | `bench/results/*.json`         | one result per model, OS and tier             | yes    |
+| `bench/results/speech/*.json`  | one result per speech model, OS and tier      | yes    |
 | `bench/timings/*.jsonl`        | per-action timings for `replay`               | no     |
 | `bench/models/`                | downloaded weights                            | no     |
 | `crates/juvo-core/models.json` | the manifest: candidates and per-tier default | yes    |
@@ -52,6 +54,21 @@ Results and timings hold numbers and task names only, never screen content.
 - A tier's default comes only from results measured on that tier's hardware.
 - The best success rate wins. Models within 5 points of it count as equal, and the one with
   the fastest median first action is chosen.
+
+## Speech models
+
+`speech <model>` plays 16 short requests (US, British and Indian English voices, and a Hindi
+voice) to a speech model and records the share of letters heard right, whether the language
+was recognised, the time a typical request takes, load time and memory. Both languages are
+allowed, as in the app's default settings.
+
+- The speech comes from the macOS `say` command, so this runs on macOS only for now. It needs
+  the voices Samantha, Daniel, Rishi and Lekha (System Settings → Accessibility → Spoken
+  Content → System voice → Manage Voices).
+- Synthetic voices are easier than real ones, and the Hindi phrases are very short. Use the
+  numbers to compare models with each other, not as real-world accuracy.
+- Results go to `bench/results/speech/`. `pick` chooses the model with the best average of
+  English and Hindi; models within 5 points count as equal and the fastest of them wins.
 
 ## Adding a task
 

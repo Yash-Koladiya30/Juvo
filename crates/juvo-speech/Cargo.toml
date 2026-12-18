@@ -1,0 +1,17 @@
+[package]
+name = "juvo-speech"
+description = "Local speech for Juvo: speech-to-text and voice detection (sherpa-onnx)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+juvo-core.workspace = true
+sherpa-onnx = "=2.0.4"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

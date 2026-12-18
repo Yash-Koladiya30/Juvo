@@ -4,12 +4,16 @@ export type Problem =
   | "no_microphone"
   | "microphone_failed"
   | "hotkey_taken"
-  | "hotkey_failed";
+  | "hotkey_failed"
+  | "speech_failed";
 
 export type ListeningUpdate =
   | { state: "listening" }
   | { state: "level"; level: number }
-  | { state: "heard"; seconds: number }
+  | { state: "partial"; text: string }
+  | { state: "heard"; seconds: number; recognising: boolean }
+  | { state: "said"; text: string; language: "english" | "hindi" | null }
+  | { state: "no_speech" }
   | { state: "cancelled" }
   | { state: "failed"; problem: Problem };
 
@@ -37,6 +41,8 @@ function explain(problem: Problem, hotkey: string): string {
       return `${hotkey} is already used by your system or another app. Choose a different key in settings.`;
     case "hotkey_failed":
       return `${hotkey} could not be set. Choose a different key in settings.`;
+    case "speech_failed":
+      return "Juvo could not work out what you said. Please try again.";
   }
 }
 
@@ -58,11 +64,20 @@ export function nextView(view: ListeningView, update: ListeningUpdate): Listenin
       return { ...view, listening: true, level: 0, message: "Listening…" };
     case "level":
       return view.listening ? { ...view, level: update.level } : view;
+    case "partial":
+      // Shown only while the key is held; a late one must not replace the result.
+      return view.listening ? { ...view, message: `${update.text}…` } : view;
     case "heard":
       return {
         ...idle,
-        message: `Heard ${update.seconds.toFixed(1)} s. Speech recognition is not built yet, so nothing was done with it.`,
+        message: update.recognising
+          ? "Working out what you said…"
+          : `Heard ${update.seconds.toFixed(1)} s, but no speech model is installed yet, so Juvo cannot turn it into words.`,
       };
+    case "said":
+      return { ...idle, message: `You said: “${update.text}”` };
+    case "no_speech":
+      return { ...idle, message: `I didn't hear anything. Hold ${view.hotkey} and speak.` };
     case "cancelled":
       return { ...idle, message: "Cancelled." };
     case "failed":

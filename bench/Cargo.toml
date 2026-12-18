@@ -10,8 +10,10 @@ publish = false
 [dependencies]
 juvo-core = { workspace = true, features = ["fake"] }
 juvo-llm.workspace = true
+juvo-speech.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tempfile = "3"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
@@ -23,8 +25,6 @@ windows = { version = "0.101", features = [
     "Win32_System_Threading",
 ] }
 
-[dev-dependencies]
-tempfile = "3"
 
 [lints]
 workspace = true

@@ -23,10 +23,34 @@ describe("listening view", () => {
     const done = after(
       { state: "listening" },
       { state: "level", level: 0.6 },
-      { state: "heard", seconds: 2.44 },
+      { state: "heard", seconds: 2.44, recognising: false },
     );
     expect(done).toMatchObject({ listening: false, level: 0 });
     expect(done.message).toContain("Heard 2.4 s");
+    expect(done.message).toContain("no speech model");
+  });
+
+  it("shows words as they are made out, then the whole request", () => {
+    const talking = after({ state: "listening" }, { state: "partial", text: "open the" });
+    expect(talking).toMatchObject({ listening: true, message: "open the…" });
+    const working = nextView(talking, { state: "heard", seconds: 2, recognising: true });
+    expect(working.message).toBe("Working out what you said…");
+    const late = nextView(working, { state: "partial", text: "open the calc" });
+    expect(late.message).toBe("Working out what you said…");
+    const said = nextView(late, {
+      state: "said",
+      text: "Open the calculator.",
+      language: "english",
+    });
+    expect(said).toMatchObject({ listening: false, message: "You said: “Open the calculator.”" });
+  });
+
+  it("says so when nothing was said or speech failed", () => {
+    expect(after({ state: "listening" }, { state: "no_speech" }).message).toBe(
+      "I didn't hear anything. Hold Ctrl+Space and speak.",
+    );
+    const failed = after({ state: "listening" }, { state: "failed", problem: "speech_failed" });
+    expect(failed.message).toContain("could not work out");
   });
 
   it("goes back to idle on cancel and failure", () => {

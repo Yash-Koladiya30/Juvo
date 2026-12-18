@@ -71,17 +71,25 @@ exFAT has no symlinks. Git, ESLint and Vitest ignore those files. Two things nee
 - M0 Foundation: done. CI is green on macOS and Windows.
 - M1 Eyes & Hands: done. Real app opening (`OsApps`) is new and has only been smoke-tested read-only on macOS.
 - M2 Brain: done except measuring the **bench suite** on T2 and T3 hardware.
-- M3 Voice: push-to-talk done; speech-to-text, wake word and TTS not started.
+- M3 Voice: push-to-talk done; speech-to-text built, default model not chosen yet; wake word and TTS not started.
 - M4, M5: not started. M6: connections to other models done in `providers/`, rest not started.
 - 29 unchecked tasks remain in `docs/PLAN.md` (including the bench suite).
 
 ## Next step
 
-**M3 Voice, speech-to-text.** `ears::PushToTalk` hands over an `Utterance` (16 kHz mono) on
-release; `src-tauri/src/listening.rs` currently only reports its length. Add a Whisper-class
-model behind a trait, with speech models in `crates/juvo-core/models.json` (role
-`speech_to_text`) measured in `bench/` like the planner models. Watch out: whisper.cpp and
-llama.cpp each bring their own copy of ggml, which can clash when linked into one program.
+**Finish M3 speech-to-text, then the T2 benchmarks.** This Mac (16 GB M1) is a T2 machine.
+
+1. `juvo-bench download whisper-turbo-int8`, then `juvo-bench speech whisper-turbo-int8` and
+   `juvo-bench pick` to write the T2 speech default. Tick the STT task once a default exists.
+   Small Whisper models hear English well but Hindi badly (see the PLAN log); if turbo is also
+   weak in Hindi, look for a Hindi-capable model that sherpa-onnx supports.
+2. T2 planner runs: `juvo-bench download` and `run` for `qwen3.5-4b-q4`, `qwen3.5-9b-q4`,
+   `qwen3-vl-4b-q4`, `qwen3.5-2b-q4`, then `pick`. Close other apps and do not compile while a
+   run is measuring.
+3. Then the wake word ("Hey Juvo") with sherpa-onnx keyword spotting, and TTS.
+
+What the user says is recognised and shown in the window, but not yet handed to the brain:
+that connection comes with the Juvo Bar (M4).
 
 When planner, prompt or loop code changes, run `juvo-bench run qwen3.5-4b-q4` before and after
 (see `bench/README.md`). Known weak spot: scrolling a list to find something.
@@ -97,7 +105,7 @@ When planner, prompt or loop code changes, run `juvo-bench run qwen3.5-4b-q4` be
 | `hands/`                                        | executes approvals: accessibility → targeted input → raw input; Focus Halo; stale-target check                                                                                                                                                                                                                         |
 | `stop.rs`                                       | `StopToken`, `StopSwitch` (Esc twice / pause), spoken stop phrases                                                                                                                                                                                                                                                     |
 | `brain/`                                        | `model` trait, `planner` + `grammar`, `session` (streaming turn), `task` (verify/re-plan loop), `instant` intents, `decide` checks, `clock`                                                                                                                                                                            |
-| `ears/`                                         | push-to-talk: tap or hold, resampling, level; speech-to-text comes next                                                                                                                                                                                                                                                |
+| `ears/`                                         | push-to-talk: tap or hold, resampling, level; speech-to-text interface and dictation worker                                                                                                                                                                                                                            |
 | `providers/`                                    | the user's other models: local servers and cloud services, discovery, destination                                                                                                                                                                                                                                      |
 | `models/`                                       | manifest + verified resumable downloader                                                                                                                                                                                                                                                                               |
 | `hardware.rs`, `settings/`, `audit/`, `mode.rs` | tiers, config + keychain helpers, audit log, modes                                                                                                                                                                                                                                                                     |
@@ -106,6 +114,7 @@ When planner, prompt or loop code changes, run `juvo-bench run qwen3.5-4b-q4` be
 Other crates:
 
 - `crates/juvo-llm`: llama.cpp `LocalModel`, chat templates, kept instruction prefixes.
+- `crates/juvo-speech`: sherpa-onnx `LocalStt` (Whisper + Silero voice detector).
 - `bench`: `juvo-bench`, the task suite, results and per-tier model choice.
 - `src-tauri`: the app shell; `--fixture` opens the test page.
 - TypeScript UI in `src/`; `fixture.html` is the test page.

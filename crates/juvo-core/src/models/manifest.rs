@@ -189,6 +189,26 @@ impl Manifest {
             .find(|m| m.role == role && m.default_for.contains(&tier))
     }
 
+    /// The model to use for a role on this machine, among those `installed`:
+    /// the tier's measured default when it is there, otherwise the last
+    /// installed one that can run on the tier (the manifest lists each
+    /// role's models from smallest to largest).
+    pub fn installed_choice(
+        &self,
+        role: ModelRole,
+        tier: HardwareTier,
+        installed: impl Fn(&ModelEntry) -> bool,
+    ) -> Option<&ModelEntry> {
+        self.default_for(role, tier)
+            .filter(|m| installed(m))
+            .or_else(|| {
+                self.models
+                    .iter()
+                    .rev()
+                    .find(|m| m.role == role && m.tiers.contains(&tier) && installed(m))
+            })
+    }
+
     pub fn get(&self, id: &str) -> Option<&ModelEntry> {
         self.models.iter().find(|m| m.id == id)
     }
@@ -273,5 +293,36 @@ mod tests {
         for c in cases {
             assert!(Manifest::parse(&c).is_err(), "{c}");
         }
+    }
+
+    #[test]
+    fn installed_choice_prefers_the_measured_default() {
+        let m = Manifest::bundled().unwrap();
+        let (role, tier) = (ModelRole::Planner, HardwareTier::T1);
+        let default = m
+            .default_for(role, tier)
+            .expect("T1 planner default")
+            .id
+            .clone();
+        let planners: Vec<&str> = m
+            .models
+            .iter()
+            .filter(|x| x.role == role && x.tiers.contains(&tier))
+            .map(|x| x.id.as_str())
+            .collect();
+        assert_eq!(
+            m.installed_choice(role, tier, |_| true).unwrap().id,
+            default
+        );
+        assert_eq!(m.installed_choice(role, tier, |_| false), None);
+        // Without the default, the largest installed one that fits.
+        let pick = m.installed_choice(role, tier, |x| x.id != default).unwrap();
+        assert_eq!(
+            pick.id,
+            *planners.iter().rev().find(|id| **id != default).unwrap()
+        );
+        // Never a model of another role.
+        let only_speech = m.installed_choice(role, tier, |x| x.role == ModelRole::SpeechToText);
+        assert_eq!(only_speech, None);
     }
 }

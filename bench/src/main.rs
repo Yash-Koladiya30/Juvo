@@ -7,6 +7,7 @@ mod report;
 mod runner;
 mod scenarios;
 mod servers;
+mod speech;
 
 use std::error::Error;
 use std::fs;
@@ -17,10 +18,11 @@ use std::time::Instant;
 use juvo_core::brain::clock::{ms_since, TimingLog};
 use juvo_core::brain::model::Model;
 use juvo_core::hardware;
-use juvo_core::models::{Downloader, Manifest, ModelEntry};
+use juvo_core::models::{Downloader, Manifest, ModelEntry, ModelRole};
 use juvo_core::providers::discover::find_local_servers;
 use juvo_core::stop::StopToken;
 use juvo_llm::{LocalModel, LocalModelConfig};
+use juvo_speech::{LocalStt, SpeechModelFiles};
 
 use report::{Machine, RunReport};
 
@@ -42,7 +44,8 @@ usage: juvo-bench <command>
       --url <address>       where the server is, if not at its usual address
       --only <task>         run one task (nothing is saved)
       --show                print what the model writes
-  pick                      choose each measured tier's default model
+  speech <model>            measure a speech model on spoken English and Hindi requests
+  pick                      choose each measured tier's default planner and speech model
   replay <timings.jsonl>    summarise a timing log against the targets
 
 Files: bench/models (downloads), bench/results (results).
@@ -77,7 +80,13 @@ fn weights_only(entry: &ModelEntry) -> ModelEntry {
 fn find(manifest: &Manifest, id: &str) -> Res<ModelEntry> {
     manifest
         .get(id)
-        .map(weights_only)
+        .map(|m| {
+            if m.role == ModelRole::Planner {
+                weights_only(m)
+            } else {
+                m.clone()
+            }
+        })
         .ok_or_else(|| format!("no model {id:?} in the manifest; see `juvo-bench models`").into())
 }
 
@@ -113,6 +122,12 @@ fn machine() -> Machine {
 
 fn load_local(id: &str) -> Res<Box<dyn Model>> {
     let entry = find(&load_manifest()?, id)?;
+    if entry.role != ModelRole::Planner {
+        return Err(format!(
+            "{id} is not a planner model; for speech use `juvo-bench speech {id}`"
+        )
+        .into());
+    }
     let dl = downloader();
     if !dl.is_installed(&entry) {
         return Err(format!("{id} is not downloaded; run `juvo-bench download {id}`").into());
@@ -171,6 +186,33 @@ fn run(id: &str, url: Option<&str>, only: Option<&str>, show: bool) -> Res<()> {
     Ok(())
 }
 
+/// Measures one speech model and saves the result.
+fn speech(id: &str) -> Res<()> {
+    let entry = find(&load_manifest()?, id)?;
+    if entry.role != ModelRole::SpeechToText {
+        return Err(format!("{id} is not a speech model; see `juvo-bench models`").into());
+    }
+    let dl = downloader();
+    if !dl.is_installed(&entry) {
+        return Err(format!("{id} is not downloaded; run `juvo-bench download {id}`").into());
+    }
+    let start = Instant::now();
+    let stt = LocalStt::load(id, SpeechModelFiles::in_dir(&dl.model_dir(&entry))?)?;
+    let load_ms = ms_since(start);
+    // Test speech is made here, used once and removed with the folder.
+    let scratch = tempfile::tempdir()?;
+    let records = speech::measure(&stt, scratch.path())?;
+    let report = speech::SpeechReport::new(id, machine(), load_ms, memory::peak_bytes(), records);
+    out(&report.render())?;
+    let tier = format!("{:?}", report.machine.tier).to_lowercase();
+    let dir = bench_dir().join("results").join("speech");
+    fs::create_dir_all(&dir)?;
+    let path = dir.join(format!("{id}.{}-{tier}.json", report.machine.os));
+    fs::write(&path, serde_json::to_string_pretty(&report)? + "\n")?;
+    out(&format!("saved {}\n", path.display()))?;
+    Ok(())
+}
+
 /// Proves the suite and the pipeline work on this machine, without a model.
 fn check() -> Res<()> {
     let records: Vec<_> = scenarios::all()
@@ -194,7 +236,10 @@ fn check() -> Res<()> {
     Ok(())
 }
 
-fn read_reports(dir: &Path) -> Res<Vec<RunReport>> {
+fn read_reports<T: serde::de::DeserializeOwned>(dir: &Path) -> Res<Vec<T>> {
+    if !dir.is_dir() {
+        return Ok(Vec::new());
+    }
     let mut reports = Vec::new();
     for f in fs::read_dir(dir)? {
         let path = f?.path();
@@ -212,20 +257,34 @@ fn read_reports(dir: &Path) -> Res<Vec<RunReport>> {
 
 fn pick() -> Res<()> {
     let mut manifest = load_manifest()?;
-    let choices = report::pick(&manifest, &read_reports(&bench_dir().join("results"))?);
-    if choices.is_empty() {
+    let results = bench_dir().join("results");
+    let runs: Vec<RunReport> = read_reports(&results)?;
+    let choices = report::pick(&manifest, &runs);
+    let heard: Vec<speech::SpeechReport> = read_reports(&results.join("speech"))?;
+    let speech_choices = speech::pick(&manifest, &heard);
+    if choices.is_empty() && speech_choices.is_empty() {
         return Err("no usable results yet; run `juvo-bench run <model>` first".into());
     }
     for c in &choices {
         out(&format!(
-            "{:?}: {} ({:.0} % success, first action {:.0} ms)\n",
+            "planner {:?}: {} ({:.0} % success, first action {:.0} ms)\n",
             c.tier,
             c.model,
             c.success_rate * 100.0,
             c.first_action_p50
         ))?;
     }
+    for c in &speech_choices {
+        out(&format!(
+            "speech {:?}: {} ({:.0} % of words right, typical request {:.0} ms)\n",
+            c.tier,
+            c.model,
+            c.accuracy * 100.0,
+            c.decode_ms_p50
+        ))?;
+    }
     report::apply(&mut manifest, &choices);
+    speech::apply(&mut manifest, &speech_choices);
     manifest.validate()?;
     fs::write(
         manifest_path(),
@@ -282,6 +341,7 @@ fn command(args: &[String]) -> Res<()> {
         ["sign-in"] => out(&servers::sign_in(false)?)?,
         ["sign-in", "--other"] => out(&servers::sign_in(true)?)?,
         ["sign-out"] => out(&servers::sign_out()?)?,
+        ["speech", id] => speech(id)?,
         ["check"] => check()?,
         ["pick"] => pick()?,
         ["replay", path] => out(&report::render_timings(&TimingLog::new(path).read()?))?,

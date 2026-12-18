@@ -190,3 +190,24 @@ fn dropping_closes_the_microphone() {
     drop(r.talk);
     assert!(!r.platform.is_microphone_open());
 }
+
+#[test]
+fn what_was_said_so_far_goes_out_once_a_second() {
+    let r = rig();
+    r.key(HotkeyState::Pressed, 1_000);
+    assert_eq!(r.next(), TalkEvent::Listening);
+    let so_far = |r: &Rig| loop {
+        match r.next() {
+            TalkEvent::Level(_) => {}
+            TalkEvent::SoFar(u) => return u.samples().len(),
+            other => panic!("{other:?}"),
+        }
+    };
+    r.platform.simulate_sound(&[0.2; 16_000]);
+    assert_eq!(so_far(&r), 16_000);
+    r.platform.simulate_sound(&[0.2; 8_000]);
+    r.platform.simulate_sound(&[0.2; 8_000]);
+    assert_eq!(so_far(&r), 32_000, "always everything said so far");
+    r.key(HotkeyState::Released, 0);
+    assert!(matches!(r.next(), TalkEvent::Heard(u) if u.samples().len() == 32_000));
+}

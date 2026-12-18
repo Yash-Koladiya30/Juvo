@@ -141,3 +141,20 @@ cargo test -p juvo-core win_apps_smoke -- --ignored --nocapture   # Windows
 Opening and switching apps brings windows to the front, so it has no automated test. Try it
 in the running app: say or type "open Calculator", then "open Calculator" again (it should
 switch to the running one, not start a second).
+
+### Speech-to-text (`juvo-speech`)
+
+```sh
+cargo run --release -p juvo-bench -- download whisper-small-int8
+JUVO_TEST_SPEECH_MODEL=bench/models/whisper-small-int8 \
+  cargo test -p juvo-speech local_stt_smoke -- --ignored --nocapture
+```
+
+Checks that silence gives no text and that a sentence spoken by the macOS `say` command is
+heard. To try it with your own voice in the app:
+
+```sh
+JUVO_MODELS_DIR="$PWD/bench/models" pnpm tauri dev
+```
+
+Hold Ctrl+Space and speak: words appear while you talk, and "You said: …" when you let go.

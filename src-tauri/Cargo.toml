@@ -15,6 +15,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 juvo-core.workspace = true
+juvo-speech.workspace = true
 serde.workspace = true
 tauri = { version = "2", features = [] }
 

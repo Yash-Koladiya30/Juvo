@@ -1,27 +1,53 @@
-//! Push-to-talk in the app: takes the hotkey, opens the window on a tap and
-//! tells the UI what Juvo hears. The UI turns the short codes into words.
+//! Push-to-talk in the app: takes the hotkey, opens the window on a tap,
+//! turns speech into text with the local speech model and tells the UI
+//! what Juvo hears. The UI turns the short codes into words.
 
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
-use juvo_core::ears::{HoldTiming, PushToTalk, TalkEvent};
+use juvo_core::ears::{Dictation, DictationEvent, HoldTiming, PushToTalk, TalkEvent};
+use juvo_core::hardware;
+use juvo_core::models::{Downloader, Manifest, ModelRole};
 use juvo_core::platform::{
     GlobalHotkey, OsHotkey, OsMicrophone, OsPermissions, PlatformError, PlatformResult,
 };
 use juvo_core::settings::Hotkey;
+use juvo_core::settings::SpeechLanguage;
+use juvo_core::stop::StopToken;
+use juvo_speech::{LocalStt, SpeechModelFiles};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 const EVENT: &str = "listening";
 
-/// Sent to the UI. Never holds audio or text.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+/// Sent to the UI. Never holds audio. The user's own words are sent only
+/// to be shown to them; they are never logged (so no `Debug` here).
+#[derive(Clone, PartialEq, Serialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 enum Update {
     Listening,
-    Level { level: f32 },
-    Heard { seconds: f64 },
+    Level {
+        level: f32,
+    },
+    /// What Juvo has made out so far, while the key is still held.
+    Partial {
+        text: String,
+    },
+    /// The key was released. `recognising` is false without a speech model.
+    Heard {
+        seconds: f64,
+        recognising: bool,
+    },
+    /// The finished request.
+    Said {
+        text: String,
+        language: Option<SpeechLanguage>,
+    },
+    NoSpeech,
     Cancelled,
-    Failed { problem: Problem },
+    Failed {
+        problem: Problem,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -32,6 +58,7 @@ pub enum Problem {
     MicrophoneFailed,
     HotkeyTaken,
     HotkeyFailed,
+    SpeechFailed,
 }
 
 /// What the UI shows before anything was said.
@@ -64,13 +91,23 @@ fn hotkey_problem(e: &PlatformError) -> Problem {
     }
 }
 
-fn update(event: &TalkEvent) -> Option<Update> {
+/// The speech recogniser, once its model has loaded. Empty when no speech
+/// model is installed.
+type Speech = Arc<Mutex<Option<Dictation>>>;
+
+fn with_speech(speech: &Speech, f: impl FnOnce(&Dictation)) -> bool {
+    let guard = speech.lock().unwrap_or_else(|e| e.into_inner());
+    guard.as_ref().map(f).is_some()
+}
+
+fn update(event: &TalkEvent, recognising: bool) -> Option<Update> {
     Some(match event {
-        TalkEvent::Tapped => return None,
+        TalkEvent::Tapped | TalkEvent::SoFar(_) => return None,
         TalkEvent::Listening => Update::Listening,
         TalkEvent::Level(level) => Update::Level { level: *level },
         TalkEvent::Heard(u) => Update::Heard {
             seconds: u.duration().as_secs_f64(),
+            recognising,
         },
         TalkEvent::Cancelled => Update::Cancelled,
         TalkEvent::Failed(e) => Update::Failed {
@@ -79,7 +116,66 @@ fn update(event: &TalkEvent) -> Option<Update> {
     })
 }
 
-fn on_talk(app: &AppHandle, event: &TalkEvent) {
+fn said(event: DictationEvent) -> Update {
+    match event {
+        DictationEvent::Partial(text) => Update::Partial { text },
+        DictationEvent::Final(t) => Update::Said {
+            text: t.text,
+            language: t.language,
+        },
+        DictationEvent::NoSpeech => Update::NoSpeech,
+        DictationEvent::Failed(_) => Update::Failed {
+            problem: Problem::SpeechFailed,
+        },
+    }
+}
+
+/// Where downloaded models live: `JUVO_MODELS_DIR` for development,
+/// otherwise the app's data folder.
+fn models_dir(app: &AppHandle) -> Option<PathBuf> {
+    std::env::var_os("JUVO_MODELS_DIR")
+        .map(PathBuf::from)
+        .or_else(|| app.path().app_data_dir().ok().map(|d| d.join("models")))
+}
+
+/// The installed speech model to use on this machine, if any.
+fn speech_model(root: &Path) -> Option<(String, SpeechModelFiles)> {
+    let manifest = Manifest::bundled().ok()?;
+    let downloads = Downloader::new(root, StopToken::new());
+    let tier = hardware::tier_for(&hardware::detect());
+    let entry =
+        manifest.installed_choice(ModelRole::SpeechToText, tier, |m| downloads.is_installed(m))?;
+    let files = SpeechModelFiles::in_dir(&downloads.model_dir(entry)).ok()?;
+    Some((entry.id.clone(), files))
+}
+
+/// Loads the speech model in the background, so the app opens at once.
+fn load_speech(app: &AppHandle, languages: Vec<SpeechLanguage>, speech: &Speech) {
+    let (app, speech) = (app.clone(), speech.clone());
+    let _ = std::thread::Builder::new()
+        .name("juvo-speech-load".into())
+        .spawn(move || {
+            let Some((id, files)) = models_dir(&app).and_then(|root| speech_model(&root)) else {
+                return;
+            };
+            let Ok(stt) = LocalStt::load(id, files) else {
+                return;
+            };
+            let ui = app.clone();
+            let dictation = Dictation::start(Arc::new(stt), languages, move |e| {
+                let _ = ui.emit(EVENT, said(e));
+            });
+            *speech.lock().unwrap_or_else(|e| e.into_inner()) = dictation.ok();
+        });
+}
+
+fn on_talk(app: &AppHandle, speech: &Speech, event: &TalkEvent) {
+    let recognising = match event {
+        TalkEvent::SoFar(u) => with_speech(speech, |d| d.so_far(u.clone())),
+        TalkEvent::Heard(u) => with_speech(speech, |d| d.finish(u.clone())),
+        TalkEvent::Cancelled | TalkEvent::Failed(_) => with_speech(speech, Dictation::cancel),
+        _ => false,
+    };
     if *event == TalkEvent::Tapped {
         if let Some(w) = app.get_webview_window("main") {
             let _ = w.show();
@@ -88,7 +184,7 @@ fn on_talk(app: &AppHandle, event: &TalkEvent) {
         }
     }
     // While talking, the app the user is working in keeps the focus.
-    if let Some(u) = update(event) {
+    if let Some(u) = update(event, recognising) {
         let _ = app.emit(EVENT, u);
     }
 }
@@ -101,7 +197,9 @@ fn take_hotkey(hotkey: &Hotkey, talk: &PushToTalk) -> PlatformResult<OsHotkey> {
 
 impl Listening {
     /// Call from Tauri's `setup`, which runs on the main thread.
-    pub fn start(app: &AppHandle, hotkey: &Hotkey) -> Self {
+    pub fn start(app: &AppHandle, hotkey: &Hotkey, languages: Vec<SpeechLanguage>) -> Self {
+        let speech: Speech = Arc::default();
+        load_speech(app, languages, &speech);
         let mut status = Status {
             hotkey: hotkey.to_string(),
             problem: None,
@@ -111,7 +209,7 @@ impl Listening {
             Arc::new(OsMicrophone::new()),
             Arc::new(OsPermissions::new()),
             HoldTiming::default(),
-            move |e| on_talk(&handle, &e),
+            move |e| on_talk(&handle, &speech, &e),
         ) else {
             status.problem = Some(Problem::HotkeyFailed);
             return Self {
@@ -152,19 +250,25 @@ mod tests {
     #[test]
     fn the_ui_gets_a_length_never_the_audio() {
         let heard = TalkEvent::Heard(Utterance::new(vec![0.25; 24_000]));
-        let json = serde_json::to_string(&update(&heard)).unwrap();
-        assert_eq!(json, r#"{"state":"heard","seconds":1.5}"#);
+        let json = serde_json::to_string(&update(&heard, true)).unwrap();
+        assert_eq!(
+            json,
+            r#"{"state":"heard","seconds":1.5,"recognising":true}"#
+        );
+        let so_far = TalkEvent::SoFar(Utterance::new(vec![0.25; 24_000]));
+        assert!(update(&so_far, true).is_none());
     }
 
     #[test]
     fn a_tap_is_not_a_listening_update() {
-        assert_eq!(update(&TalkEvent::Tapped), None);
+        assert!(update(&TalkEvent::Tapped, false).is_none());
     }
 
     #[test]
     fn problems_have_stable_codes() {
-        let failed =
-            |e| serde_json::to_value(update(&TalkEvent::Failed(e))).unwrap()["problem"].clone();
+        let failed = |e| {
+            serde_json::to_value(update(&TalkEvent::Failed(e), false)).unwrap()["problem"].clone()
+        };
         assert_eq!(
             failed(PlatformError::PermissionDenied(Permission::Microphone)),
             "microphone_permission"
@@ -178,5 +282,34 @@ mod tests {
             hotkey_problem(&PlatformError::HotkeyTaken),
             Problem::HotkeyTaken
         );
+    }
+
+    #[test]
+    fn what_was_said_reaches_the_ui_in_stable_shapes() {
+        use juvo_core::ears::{SttError, Transcript};
+        let json = |e| serde_json::to_string(&said(e)).unwrap();
+        assert_eq!(
+            json(DictationEvent::Partial("open".into())),
+            r#"{"state":"partial","text":"open"}"#
+        );
+        let t = Transcript {
+            text: "Open Notes.".into(),
+            language: Some(SpeechLanguage::English),
+        };
+        assert_eq!(
+            json(DictationEvent::Final(t)),
+            r#"{"state":"said","text":"Open Notes.","language":"english"}"#
+        );
+        assert_eq!(json(DictationEvent::NoSpeech), r#"{"state":"no_speech"}"#);
+        assert_eq!(
+            json(DictationEvent::Failed(SttError::NotInstalled)),
+            r#"{"state":"failed","problem":"speech_failed"}"#
+        );
+    }
+
+    #[test]
+    fn no_speech_model_in_an_empty_folder() {
+        let dir = std::env::temp_dir().join("juvo-no-models-here");
+        assert!(speech_model(&dir).is_none());
     }
 }
