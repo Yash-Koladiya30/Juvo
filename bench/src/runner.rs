@@ -108,6 +108,7 @@ pub fn run_scenario(s: &Scenario, model: &dyn Model, echo: bool) -> TaskRecord {
         settle: Duration::from_millis(50),
         decider: None,
         teach_wait: Duration::from_secs(1),
+        notes: &[],
     };
     let mut ctx = GuardContext::new(Mode::Assist, Safety::default());
     ctx.target_app = platform

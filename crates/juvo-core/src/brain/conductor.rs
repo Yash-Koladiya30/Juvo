@@ -315,6 +315,7 @@ struct Shared {
     card: Card,
     mode: Mutex<Mode>,
     private_app: Mutex<Option<AppId>>,
+    notes: Mutex<Vec<String>>,
     notify: Arc<dyn Fn(TaskUpdate) + Send + Sync>,
 }
 
@@ -359,6 +360,7 @@ impl Conductor {
             },
             mode: Mutex::new(settings.mode),
             private_app: Mutex::new(settings.private_app.clone()),
+            notes: Mutex::new(Vec::new()),
             notify,
         });
         (shared.notify)(TaskUpdate::Mode {
@@ -438,6 +440,12 @@ impl Conductor {
             .private_app
             .lock()
             .unwrap_or_else(|e| e.into_inner()) = app;
+    }
+
+    /// What the user asked Juvo to remember. Given to the planner from
+    /// the next request on.
+    pub fn set_notes(&self, notes: Vec<String>) {
+        *self.shared.notes.lock().unwrap_or_else(|e| e.into_inner()) = notes;
     }
 
     pub fn mode(&self) -> Mode {
@@ -521,6 +529,7 @@ impl Shared {
                 self.context(settings)
             }
         };
+        let notes = self.notes.lock().unwrap_or_else(|e| e.into_inner()).clone();
         let session = Session {
             platform: self.platform.as_ref(),
             model,
@@ -533,6 +542,7 @@ impl Shared {
             settle: settings.settle,
             decider: None,
             teach_wait: settings.teach_wait,
+            notes: &notes,
         };
         let outcome = run_task(&session, request, &mut ctx, &mut |event| match event {
             SessionEvent::Step { why, target } => notify(TaskUpdate::Step { why, target }),

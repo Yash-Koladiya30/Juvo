@@ -86,6 +86,8 @@ pub struct Session<'a> {
     pub decider: Option<&'a dyn Decider>,
     /// Teach mode: how long to wait for the user to do the step shown.
     pub teach_wait: Duration,
+    /// What the user asked Juvo to remember; given to the planner.
+    pub notes: &'a [String],
 }
 
 /// What Teach mode tells the user to do for one step.

@@ -118,3 +118,23 @@ fn grammar_covers_every_verb() {
         assert!(ACTION_LINES.contains(&format!("q \"{verb}\" q")), "{verb}");
     }
 }
+
+#[test]
+fn remembered_notes_reach_the_planner_and_none_changes_nothing() {
+    let mut input = PlanInput::new("email my manager", "[1] button \"New\"");
+    let plain = build_request(&input, true).prompt;
+    assert!(!plain.contains("keep in mind"));
+    input.notes = vec!["my manager is Priya".into(), "I sign as Yash".into()];
+    let prompt = build_request(&input, true).prompt;
+    assert!(prompt.contains(
+        "The user asked you to keep in mind:\n- my manager is Priya\n- I sign as Yash\n"
+    ));
+    // Everything else is as it was.
+    assert_eq!(
+        prompt.replace(
+            "The user asked you to keep in mind:\n- my manager is Priya\n- I sign as Yash\n",
+            ""
+        ),
+        plain
+    );
+}

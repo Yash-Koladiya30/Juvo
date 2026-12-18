@@ -297,7 +297,9 @@ fn load_speech(
                 let _ = ui.emit(EVENT, update);
                 // Shown first, then acted on.
                 if let (Some(text), Some(brain)) = (request, ui.try_state::<Brain>()) {
-                    brain.request(&text);
+                    if !crate::notes::take(&ui, &text) {
+                        brain.request(&text);
+                    }
                 }
             });
             let Ok(dictation) = dictation else { return };

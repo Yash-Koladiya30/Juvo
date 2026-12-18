@@ -63,6 +63,7 @@ pub fn run_task(
             break TaskResult::GaveUp("ran out of time".into());
         }
         let mut input = PlanInput::new(request, "");
+        input.notes = session.notes.to_vec();
         input.history.clone_from(&history);
         turns += 1;
         let turn = session.run_turn(input, ctx, &mut |e| {

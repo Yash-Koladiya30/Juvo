@@ -62,6 +62,8 @@ pub struct PlanInput {
     pub screenshot: Option<ImageInput>,
     /// Short lines describing what already happened this task.
     pub history: Vec<String>,
+    /// What the user asked Juvo to remember, in their words.
+    pub notes: Vec<String>,
     pub max_tokens: u32,
 }
 
@@ -74,6 +76,7 @@ impl PlanInput {
             elements: elements.into(),
             screenshot: None,
             history: Vec::new(),
+            notes: Vec::new(),
             max_tokens: 400,
         }
     }
@@ -86,6 +89,14 @@ pub fn build_request(input: &PlanInput, use_grammar: bool) -> GenRequest {
     prompt.push_str("\n\n");
     if let Some(app) = &input.app_name {
         prompt.push_str(&format!("Front app: {app}\n"));
+    }
+    if !input.notes.is_empty() {
+        prompt.push_str("The user asked you to keep in mind:\n");
+        for n in input.notes.iter().rev().take(20).rev() {
+            prompt.push_str("- ");
+            prompt.push_str(n);
+            prompt.push('\n');
+        }
     }
     if input.mode == Mode::Teach {
         prompt.push_str(

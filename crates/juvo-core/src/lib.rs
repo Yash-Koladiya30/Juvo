@@ -8,6 +8,7 @@ pub mod eyes;
 pub mod guard;
 pub mod hands;
 pub mod hardware;
+pub mod memory;
 pub mod mode;
 pub mod models;
 pub mod platform;

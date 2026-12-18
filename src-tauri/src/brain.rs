@@ -207,6 +207,13 @@ impl Brain {
         }
     }
 
+    /// What the user asked Juvo to remember, for the planner.
+    pub fn set_notes(&self, notes: Vec<String>) {
+        if let Some(c) = &self.0 {
+            c.set_notes(notes);
+        }
+    }
+
     /// What the user asked, spoken or typed.
     pub fn request(&self, text: &str) {
         if let Some(c) = &self.0 {
@@ -217,8 +224,11 @@ impl Brain {
 
 /// A request typed into the window.
 #[tauri::command]
-pub fn ask(brain: State<'_, Brain>, text: String) {
-    brain.request(&text);
+pub fn ask(app: AppHandle, brain: State<'_, Brain>, text: String) {
+    // "Remember …" is kept as a note, not carried out as a task.
+    if !crate::notes::take(&app, &text) {
+        brain.request(&text);
+    }
 }
 
 /// The confirm card's buttons.

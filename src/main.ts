@@ -27,6 +27,7 @@ import "@fontsource/ibm-plex-mono/500.css";
 import { renderShell, renderTabs, type AppInfo } from "./app";
 import { setSky } from "./sky";
 import { startBar } from "./bar-start";
+import { renderNotes, type Note } from "./notes";
 import { renderSharing, type Sharing } from "./sharing";
 import { renderTryout } from "./tryout";
 import { renderSettings, type Issue, type Settings, type SettingsView } from "./settings";
@@ -232,6 +233,26 @@ async function startAccounts(
   return view.status;
 }
 
+/** What Juvo remembers: read again each time the Settings tab opens. */
+function startNotes(root: HTMLElement): () => void {
+  const show = (notes: Note[]): void => {
+    renderNotes(root, notes, {
+      add: (text) => {
+        void invoke<Note[]>("notes_add", { text }).then(show);
+      },
+      remove: (id) => {
+        void invoke<Note[]>("notes_remove", { id }).then(show);
+      },
+      clear: () => {
+        void invoke<Note[]>("notes_clear").then(show);
+      },
+    });
+  };
+  return () => {
+    void invoke<Note[]>("notes_list").then(show);
+  };
+}
+
 /** "What is sent, and to whom", kept in step with the chosen accounts. */
 async function startSharing(root: HTMLElement): Promise<(accounts: AccountsStatus) => void> {
   let sharing = await invoke<Sharing>("sharing_status");
@@ -421,7 +442,15 @@ async function boot(): Promise<void> {
     load: () => undefined,
   }));
   const loadActivity = startActivity(activity);
-  const loadSettings = startSettings(settings, info);
+  const settingsBody = document.createElement("div");
+  const notesBody = document.createElement("div");
+  settings.append(settingsBody, notesBody);
+  const loadSettingsBody = startSettings(settingsBody, info);
+  const loadNotes = startNotes(notesBody);
+  const loadSettings = (): void => {
+    loadSettingsBody();
+    loadNotes();
+  };
   const select = (tab: string): void => {
     renderTabs(tabs, TABS, tab, select);
     bar.hidden = tab !== "Juvo";

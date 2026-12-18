@@ -5,6 +5,7 @@ mod activity;
 mod bar;
 mod brain;
 mod listening;
+mod notes;
 mod overlay;
 mod preferences;
 mod privacy;
@@ -51,6 +52,7 @@ pub fn run() {
             app.manage(accounts::Accounts::default());
             app.manage(brain::Spoken::new(settings.voice.tts_enabled));
             app.manage(Brain::start(app.handle(), &settings));
+            notes::refresh(app.handle());
             let languages = settings.general.speech_languages.clone();
             let wake = listening::WakeSettings {
                 enabled: settings.general.wake_word_enabled,
@@ -103,6 +105,10 @@ pub fn run() {
             setup::setup_restart,
             preferences::settings_get,
             preferences::settings_set,
+            notes::notes_list,
+            notes::notes_add,
+            notes::notes_remove,
+            notes::notes_clear,
             brain::spoken_set,
             brain::spoken_sample,
             brain::ask,
