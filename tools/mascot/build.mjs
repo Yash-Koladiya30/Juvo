@@ -171,11 +171,100 @@ function merge(into, other) {
   for (const i of other.indices) into.indices.push(i + offset);
 }
 
-const HEAD = [1.0, 0.978, 0.92];
+// The head follows the drawing: seen from the front its edge is the logo's
+// own outline (fuller at the cheeks, not a circle), and it is a little
+// boxier than a ball from the side and the top as well.
+const HEAD_OUTLINE = outline(
+  "M200 78C285 78 338 128 338 212C338 300 286 348 200 348C114 348 62 300 62 212C62 128 115 78 200 78Z",
+  48,
+);
+const HEAD_DEPTH = 0.9;
+/** Below 1 the profile is boxier than a circle. */
+const HEAD_SQUARE = 0.86;
+const HEAD_TOP = Math.max(...HEAD_OUTLINE.map((p) => p[1]));
+const HEAD_BOTTOM = Math.min(...HEAD_OUTLINE.map((p) => p[1]));
+
+/** How far the outline is from the middle in each direction. */
+const HEAD_RADII = Array.from({ length: 720 }, (_, i) => {
+  const angle = (2 * Math.PI * i) / 720;
+  const [dx, dy] = [Math.cos(angle), Math.sin(angle)];
+  let far = 0;
+  HEAD_OUTLINE.forEach((p, k) => {
+    const q = HEAD_OUTLINE[(k + 1) % HEAD_OUTLINE.length];
+    const [ex, ey] = [q[0] - p[0], q[1] - p[1]];
+    const det = ex * dy - ey * dx;
+    if (Math.abs(det) < 1e-12) return;
+    const t = (ex * p[1] - ey * p[0]) / det;
+    const u = (dx * p[1] - dy * p[0]) / det;
+    if (t > far && u >= 0 && u <= 1) far = t;
+  });
+  return far;
+});
+
+function headRadius(angle) {
+  const turn = (((angle / (2 * Math.PI)) % 1) + 1) % 1;
+  const at = turn * 720;
+  const [i, k] = [Math.floor(at) % 720, at - Math.floor(at)];
+  return HEAD_RADII[i] * (1 - k) + HEAD_RADII[(i + 1) % 720] * k;
+}
+
+/** Where a direction on a ball lands on the head. */
+function headPoint([ux, uy, uz]) {
+  const flat = Math.hypot(ux, uy);
+  const radius = headRadius(Math.atan2(uy, ux));
+  return [
+    ux * radius,
+    uy * radius,
+    Math.sign(uz) * HEAD_DEPTH * Math.abs(uz) ** HEAD_SQUARE * (flat <= 1 ? 1 : 0),
+  ];
+}
+
+/** The head's own mesh, with normals measured from the surface itself. */
+function headShape(name, color, segments = 96) {
+  const [positions, normals, indices] = [[], [], []];
+  const rings = segments / 2;
+  const at = (phi, theta) =>
+    headPoint([Math.sin(phi) * Math.cos(theta), Math.sin(phi) * Math.sin(theta), Math.cos(phi)]);
+  const tiny = 1e-3;
+  for (let i = 0; i <= rings; i++) {
+    // The poles face the viewer and the back, where the face is smooth.
+    const phi = Math.min(Math.PI - tiny, Math.max(tiny, (Math.PI * i) / rings));
+    for (let j = 0; j <= segments; j++) {
+      const theta = (2 * Math.PI * j) / segments;
+      const p = at(phi, theta);
+      const n = norm(
+        cross(
+          sub(at(phi + tiny, theta), at(phi - tiny, theta)),
+          sub(at(phi, theta + tiny), at(phi, theta - tiny)),
+        ),
+      );
+      positions.push(p);
+      normals.push(dot(n, p) < 0 ? mul(n, -1) : n);
+    }
+  }
+  const row = segments + 1;
+  for (let i = 0; i < rings; i++) {
+    for (let j = 0; j < segments; j++) {
+      const a = i * row + j;
+      indices.push(a, a + row, a + 1, a + 1, a + row, a + row + 1);
+    }
+  }
+  return { name, color, positions, normals, indices };
+}
+
 /** The point on the head's front for a given x and y, and its normal. */
 function onHead(x, y, lift = 0) {
-  const z = HEAD[2] * Math.sqrt(Math.max(0, 1 - (x / HEAD[0]) ** 2 - (y / HEAD[1]) ** 2));
-  const n = norm([x / HEAD[0] ** 2, y / HEAD[1] ** 2, z / HEAD[2] ** 2]);
+  const depth = (px, py) => {
+    const share = Math.min(1, Math.hypot(px, py) / headRadius(Math.atan2(py, px)));
+    return HEAD_DEPTH * Math.sqrt(1 - share * share) ** HEAD_SQUARE;
+  };
+  const z = depth(x, y);
+  const step = 1e-3;
+  const n = norm([
+    -(depth(x + step, y) - depth(x - step, y)) / (2 * step),
+    -(depth(x, y + step) - depth(x, y - step)) / (2 * step),
+    1,
+  ]);
   return [add([x, y, z], mul(n, lift)), n];
 }
 
@@ -230,11 +319,11 @@ function skin(name, color, polygon, lift, rings = 28) {
 // ---- the character ------------------------------------------------------------
 
 function buildParts() {
-  const head = ellipsoid("head", SKY, HEAD, [0, 0, 0], undefined, 72);
+  const head = headShape("head", SKY);
   // Lighter at the top, deeper at the bottom, as in the drawing.
   const [light, mid, deep] = [linear(SKY_LIGHT), linear(SKY), linear(SKY_DEEP)];
   head.colors = head.positions.map((p) => {
-    const k = (1 - p[1] / HEAD[1]) / 2;
+    const k = (HEAD_TOP - p[1]) / (HEAD_TOP - HEAD_BOTTOM);
     return k < 0.5 ? mix(light, mid, k * 2) : mix(mid, deep, k * 2 - 1);
   });
   const parts = [head];
