@@ -25,6 +25,9 @@ async function startBar(root: HTMLElement): Promise<void> {
     setMode: (mode: Mode) => {
       ask("set_mode", { mode });
     },
+    ask: (text) => {
+      ask("ask", { text });
+    },
   };
   const apply = (update: BarUpdate): void => {
     view = nextBar(view, update);

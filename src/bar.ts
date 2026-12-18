@@ -211,6 +211,8 @@ export interface BarActions {
   /** Stops the task (also the paused card's Cancel). */
   stop: () => void;
   setMode: (mode: Mode) => void;
+  /** A request typed into the bar. */
+  ask: (text: string) => void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -280,7 +282,27 @@ function build(root: HTMLElement, actions: BarActions): Parts {
   const top = el("div", "juvo-bar-top");
   top.append(mark, middle, side);
   const card = el("div", "juvo-bar-card");
-  root.append(top, card);
+
+  const form = el("form", "juvo-bar-ask");
+  const input = el("input", "juvo-bar-input");
+  input.id = "juvo-ask";
+  input.type = "text";
+  input.autocomplete = "off";
+  input.placeholder = "Type a request";
+  input.setAttribute("aria-label", "Type a request for Juvo");
+  form.append(
+    input,
+    button("Ask", "juvo-button", () => undefined),
+  );
+  form.lastElementChild?.setAttribute("type", "submit");
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (text === "") return;
+    input.value = "";
+    actions.ask(text);
+  });
+  root.append(top, card, form);
 
   const parts = { line, meter, plan, note, mode, where, card };
   built.set(root, parts);

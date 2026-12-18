@@ -3,7 +3,7 @@
 //! speech model and tell the UI what Juvo hears. The UI turns the short
 //! codes into words.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -20,6 +20,8 @@ use juvo_core::stop::StopToken;
 use juvo_core::wake::{strip_wake_phrase, WakeEvent, WakeListener, WakeTiming};
 use juvo_speech::{LocalStt, LocalWake, SpeechModelFiles, WakeModelFiles};
 use serde::Serialize;
+
+use crate::brain::{models_dir, Brain};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 const EVENT: &str = "listening";
@@ -171,14 +173,6 @@ fn said(event: DictationEvent) -> Update {
     }
 }
 
-/// Where downloaded models live: `JUVO_MODELS_DIR` for development,
-/// otherwise the app's data folder.
-fn models_dir(app: &AppHandle) -> Option<PathBuf> {
-    std::env::var_os("JUVO_MODELS_DIR")
-        .map(PathBuf::from)
-        .or_else(|| app.path().app_data_dir().ok().map(|d| d.join("models")))
-}
-
 /// The installed speech model to use on this machine, if any.
 fn speech_model(root: &Path) -> Option<(String, SpeechModelFiles)> {
     let manifest = Manifest::bundled().ok()?;
@@ -276,7 +270,16 @@ fn load_speech(
             };
             let ui = app.clone();
             let dictation = Dictation::start(Arc::new(stt), languages, move |e| {
-                let _ = ui.emit(EVENT, said(e));
+                let update = said(e);
+                let request = match &update {
+                    Update::Said { text, .. } => Some(text.clone()),
+                    _ => None,
+                };
+                let _ = ui.emit(EVENT, update);
+                // Shown first, then acted on.
+                if let (Some(text), Some(brain)) = (request, ui.try_state::<Brain>()) {
+                    brain.request(&text);
+                }
             });
             let Ok(dictation) = dictation else { return };
             *speech.dictation.lock().unwrap_or_else(|e| e.into_inner()) = Some(dictation);

@@ -25,6 +25,8 @@ pub mod keychain;
 pub mod macos;
 mod microphone;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
+mod os;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 mod os_hotkey;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod os_microphone;
@@ -61,6 +63,8 @@ pub use macos::MacApps as OsApps;
 #[cfg(target_os = "macos")]
 pub use macos::MacPermissions as OsPermissions;
 pub use microphone::{MicEvent, MicListener, MicSession, Microphone};
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub use os::{NoOverlay, OsPlatform};
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub use os_hotkey::OsHotkey;
 #[cfg(any(target_os = "macos", target_os = "windows"))]

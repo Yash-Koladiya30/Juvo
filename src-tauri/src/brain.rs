@@ -1,0 +1,158 @@
+//! The app's brain: one conductor on the real operating system. Requests
+//! come from speech (see `listening`) or the window; progress goes to the
+//! Juvo Bar as `task` events.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use juvo_core::audit::AuditLog;
+use juvo_core::brain::conductor::{Conductor, ConductorSettings, ModelSource};
+use juvo_core::brain::model::Model;
+use juvo_core::hardware;
+use juvo_core::mode::Mode;
+use juvo_core::models::{Downloader, Manifest, ModelRole};
+use juvo_core::platform::{NoOverlay, OsPlatform};
+use juvo_core::settings::Settings;
+use juvo_core::stop::StopToken;
+use juvo_llm::{LocalModel, LocalModelConfig};
+use tauri::{AppHandle, Emitter, Manager, State};
+
+const EVENT: &str = "task";
+const NO_MODEL: &str =
+    "Juvo's planning model is not installed yet, so it can only do simple commands such as opening an app.";
+
+/// Kept for the life of the app. Empty if the conductor could not start.
+pub struct Brain(Option<Conductor>);
+
+/// Where downloaded models live: `JUVO_MODELS_DIR` for development,
+/// otherwise the app's data folder.
+pub fn models_dir(app: &AppHandle) -> Option<PathBuf> {
+    std::env::var_os("JUVO_MODELS_DIR")
+        .map(PathBuf::from)
+        .or_else(|| app.path().app_data_dir().ok().map(|d| d.join("models")))
+}
+
+/// Loads the installed planner model for this machine's tier.
+fn load_planner(root: Option<PathBuf>) -> Result<Arc<dyn Model>, String> {
+    let root = root.ok_or(NO_MODEL)?;
+    let manifest = Manifest::bundled().map_err(|_| NO_MODEL)?;
+    let downloads = Downloader::new(&root, StopToken::new());
+    let tier = hardware::tier_for(&hardware::detect());
+    // Only the weights are needed: the planner reads element lists.
+    let installed = |m: &juvo_core::models::ModelEntry| {
+        m.weights()
+            .is_some_and(|w| downloads.model_dir(m).join(&w.name).is_file())
+    };
+    let entry = manifest
+        .installed_choice(ModelRole::Planner, tier, installed)
+        .ok_or(NO_MODEL)?;
+    let weights = entry.weights().ok_or(NO_MODEL)?;
+    let mut config = LocalModelConfig::new(downloads.model_dir(entry).join(&weights.name));
+    if let Some(tokens) = entry.context_tokens {
+        // The whole window is rarely needed and costs memory.
+        config.context_tokens = tokens.min(16_384);
+    }
+    let model = LocalModel::load(config)
+        .map_err(|_| "Juvo's planning model could not be loaded.".to_owned())?;
+    Ok(Arc::new(model))
+}
+
+fn conductor_settings(settings: &Settings) -> ConductorSettings {
+    ConductorSettings {
+        mode: settings.modes.default_mode,
+        autopilot_allowed: settings.modes.autopilot_allowed,
+        limits: settings.safety.clone(),
+        ..ConductorSettings::default()
+    }
+}
+
+impl Brain {
+    pub fn start(app: &AppHandle, settings: &Settings) -> Self {
+        // The Focus Halo is drawn once the overlay window exists (M4).
+        let platform = Arc::new(OsPlatform::new(Box::new(NoOverlay)));
+        let root = models_dir(app);
+        let model: ModelSource = Box::new(move || load_planner(root.clone()));
+        let audit = app
+            .path()
+            .app_data_dir()
+            .ok()
+            .map(|d| AuditLog::new(d.join("audit")));
+        let ui = app.clone();
+        let conductor = Conductor::start(
+            platform,
+            model,
+            conductor_settings(settings),
+            audit,
+            move |update| {
+                let _ = ui.emit(EVENT, update);
+            },
+        );
+        Self(conductor.ok())
+    }
+
+    /// What the user asked, spoken or typed.
+    pub fn request(&self, text: &str) {
+        if let Some(c) = &self.0 {
+            c.request(text);
+        }
+    }
+}
+
+/// A request typed into the window.
+#[tauri::command]
+pub fn ask(brain: State<'_, Brain>, text: String) {
+    brain.request(&text);
+}
+
+/// The confirm card's buttons.
+#[tauri::command]
+pub fn answer_confirm(brain: State<'_, Brain>, yes: bool) {
+    if let Some(c) = &brain.0 {
+        c.answer(yes);
+    }
+}
+
+#[tauri::command]
+pub fn resume_task(brain: State<'_, Brain>) {
+    if let Some(c) = &brain.0 {
+        c.resume();
+    }
+}
+
+#[tauri::command]
+pub fn stop_task(brain: State<'_, Brain>) {
+    if let Some(c) = &brain.0 {
+        c.stop();
+    }
+}
+
+#[tauri::command]
+pub fn set_mode(brain: State<'_, Brain>, mode: Mode) {
+    if let Some(c) = &brain.0 {
+        c.set_mode(mode);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_carry_over() {
+        let mut s = Settings::default();
+        s.modes.default_mode = Mode::Preview;
+        s.safety.max_steps = 7;
+        let c = conductor_settings(&s);
+        assert_eq!(
+            (c.mode, c.autopilot_allowed, c.limits.max_steps),
+            (Mode::Preview, false, 7)
+        );
+    }
+
+    #[test]
+    fn without_models_the_user_is_told_what_still_works() {
+        let none = load_planner(Some(std::env::temp_dir().join("juvo-no-models-here")));
+        assert_eq!(none.err().as_deref(), Some(NO_MODEL));
+        assert_eq!(load_planner(None).err().as_deref(), Some(NO_MODEL));
+    }
+}

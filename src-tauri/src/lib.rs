@@ -1,11 +1,13 @@
 //! Tauri shell for Juvo. Keeps OS and model logic in `juvo-core`.
 
+mod brain;
 mod listening;
 
 use juvo_core::settings::{Hotkey, Settings, SettingsStore};
 use juvo_core::AppInfo;
 use tauri::Manager;
 
+use brain::Brain;
 use listening::Listening;
 
 #[tauri::command]
@@ -32,6 +34,7 @@ pub fn run() {
             let settings = load_settings(app);
             // Loading repairs a bad hotkey, so this only fails on a bug.
             let hotkey = Hotkey::parse(&settings.general.hotkey)?;
+            app.manage(Brain::start(app.handle(), &settings));
             let languages = settings.general.speech_languages.clone();
             let wake = listening::WakeSettings {
                 enabled: settings.general.wake_word_enabled,
@@ -54,7 +57,12 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info,
             listening::listening_status,
-            listening::cancel_listening
+            listening::cancel_listening,
+            brain::ask,
+            brain::answer_confirm,
+            brain::resume_task,
+            brain::stop_task,
+            brain::set_mode
         ])
         .run(tauri::generate_context!())
         .expect("error while running Juvo");

@@ -234,6 +234,29 @@ body {
   outline-offset: 2px;
 }
 
+.juvo-bar-ask {
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--juvo-line);
+}
+
+.juvo-bar-input {
+  flex: 1;
+  min-width: 0;
+  font: 400 0.95rem var(--juvo-ui);
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--juvo-line);
+  background: var(--juvo-night);
+  color: var(--juvo-white);
+}
+
+.juvo-bar-input:focus-visible {
+  outline: 2px solid var(--juvo-sky);
+  outline-offset: 1px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .juvo-bar-meter {
     transition: none;

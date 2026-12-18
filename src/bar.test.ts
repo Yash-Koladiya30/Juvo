@@ -17,7 +17,7 @@ function after(...updates: BarUpdate[]) {
 }
 
 function actions(): BarActions {
-  return { answer: vi.fn(), resume: vi.fn(), stop: vi.fn(), setMode: vi.fn() };
+  return { answer: vi.fn(), resume: vi.fn(), stop: vi.fn(), setMode: vi.fn(), ask: vi.fn() };
 }
 
 describe("bar states", () => {
@@ -204,5 +204,20 @@ describe("renderBar", () => {
     mode.value = "preview";
     mode.dispatchEvent(new Event("change"));
     expect(act.setMode).toHaveBeenCalledWith("preview");
+  });
+
+  it("sends a typed request once and clears the field", () => {
+    const root = document.createElement("section");
+    const act = actions();
+    renderBar(root, start, act);
+    const input = root.querySelector<HTMLInputElement>("#juvo-ask");
+    const form = root.querySelector("form");
+    if (!input || !form) throw new Error("no request field");
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(act.ask).not.toHaveBeenCalled();
+    input.value = "  open Notes ";
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(act.ask).toHaveBeenCalledExactlyOnceWith("open Notes");
+    expect(input.value).toBe("");
   });
 });

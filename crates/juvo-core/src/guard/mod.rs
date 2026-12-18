@@ -206,6 +206,11 @@ impl PendingConfirmation {
         &self.action
     }
 
+    /// The element the action is aimed at, for the confirm card.
+    pub fn target(&self) -> Option<&NumberedElement> {
+        self.target.as_ref()
+    }
+
     /// The user said yes. Turns into an approval for exactly this action.
     pub fn accept(self) -> Approval {
         Approval::new(self.action, self.target, self.raw_needed).with_targeted(self.targeted_pid)

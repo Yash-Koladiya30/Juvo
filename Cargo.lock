@@ -2196,6 +2196,7 @@ name = "juvo-app"
 version = "0.1.0"
 dependencies = [
  "juvo-core",
+ "juvo-llm",
  "juvo-speech",
  "serde",
  "serde_json",
