@@ -16,7 +16,16 @@ import {
   type AccountsView,
 } from "./accounts";
 import { choiceNeeded, renderChoice } from "./choice";
+import "@fontsource/sora/600.css";
+import "@fontsource/sora/700.css";
+import "@fontsource/sora/800.css";
+import "@fontsource/ibm-plex-sans/400.css";
+import "@fontsource/ibm-plex-sans/500.css";
+import "@fontsource/ibm-plex-sans/600.css";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/500.css";
 import { renderShell, renderTabs, type AppInfo } from "./app";
+import { setSky } from "./sky";
 import { startBar } from "./bar-start";
 import { renderTryout } from "./tryout";
 import { renderSettings, type Issue, type Settings, type SettingsView } from "./settings";
@@ -325,7 +334,11 @@ async function boot(): Promise<void> {
     renderShell(root, info);
     return;
   }
-  renderShell(root, info);
+  const sky = renderShell(root, info);
+  // The scene follows the clock.
+  window.setInterval(() => {
+    setSky(sky, new Date().getHours());
+  }, 600_000);
   const tabs = document.createElement("nav");
   const bar = document.createElement("section");
   bar.setAttribute("aria-label", "Juvo Bar");

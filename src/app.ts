@@ -1,10 +1,19 @@
+import { renderSky } from "./sky";
+
 export interface AppInfo {
   name: string;
   version: string;
 }
 
-/** Renders the placeholder shell. Real UI arrives in M4. */
-export function renderShell(root: HTMLElement, info: AppInfo): void {
+/**
+ * Renders the top of the window: the app's name and version over the sky
+ * scene. Returns the scene, so the caller can keep it in step with the clock.
+ */
+export function renderShell(
+  root: HTMLElement,
+  info: AppInfo,
+  hour: number = new Date().getHours(),
+): HTMLElement {
   root.replaceChildren();
   const title = document.createElement("h1");
   title.className = "juvo-title";
@@ -12,7 +21,9 @@ export function renderShell(root: HTMLElement, info: AppInfo): void {
   const sub = document.createElement("p");
   sub.className = "juvo-sub";
   sub.textContent = `v${info.version} · on this device`;
-  root.append(title, sub);
+  const sky = renderSky(hour, title, sub);
+  root.append(sky);
+  return sky;
 }
 
 /** Draws a row of tabs. `onSelect` is told which one was chosen. */

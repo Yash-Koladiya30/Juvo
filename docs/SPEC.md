@@ -311,7 +311,9 @@ The card shows exactly what will happen ("Send email to priya@… with 1 attachm
 | Mist  | `#EAF4FB` | Light tinted surfaces                            |
 | White | `#FFFFFF` | Text on dark, light surfaces                     |
 
-UI colours are flat: no gradients. The one exception is the mascot.
+UI colours are flat: no gradients. The exceptions are the mascot and the sky scene.
+
+**Sky scene.** The top of Juvo's window is a small living scene: sky, sun or moon, drifting clouds, a sea with slow waves, a strip of sand, and the mascot floating above the water. It follows the time of day on the user's computer (dawn, day, dusk, night). It is decoration only: hidden from screen readers, and still when the system asks for reduced motion. Sand `#F3E3C3` and sunlight `#FFF3C4` are used only there.
 
 **Mascot.** Juvo's character is a glossy sky-blue sprite with a white face patch, big dark eyes, small fin ears and a curl on its head ending in a glowing dot; the dot lights up when Juvo listens. It is the app icon. Masters are in `assets/mascot/`.
 

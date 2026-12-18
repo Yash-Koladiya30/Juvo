@@ -632,3 +632,295 @@ body {
   color: var(--juvo-mist);
   min-height: 1.3em;
 }
+
+/* ---- The sky scene ---------------------------------------------------- */
+
+/*
+ * Sky, sun or moon, clouds, sea and sand. The one place besides the mascot
+ * where colours blend. Sand and sunlight are scene colours only.
+ */
+.juvo-sky {
+  --sky-top: #3eb6ff;
+  --sky-low: #c9ebff;
+  --sun: #fff3c4;
+  --sun-x: 62%;
+  --sun-y: 30%;
+  --cloud: rgb(255 255 255 / 92%);
+  --sea-far: #2a9be6;
+  --sea-near: #0b7fd1;
+  --sand: #f3e3c3;
+  --ink: #0b1220;
+  --ink-soft: #1c3a5c;
+  position: relative;
+  height: 168px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: linear-gradient(var(--sky-top), var(--sky-low) 72%);
+  transition: background 1.2s ease;
+}
+
+.juvo-sky[data-phase="dawn"] {
+  --sky-top: #6fc3ff;
+  --sky-low: #ffd9c2;
+  --sun: #ffe1b0;
+  --sun-x: 22%;
+  --sun-y: 62%;
+  --cloud: rgb(255 244 236 / 92%);
+  --sea-far: #5aaee6;
+  --sea-near: #2a86cf;
+}
+
+.juvo-sky[data-phase="dusk"] {
+  --sky-top: #23406f;
+  --sky-low: #f2a07b;
+  --sun: #ffc98a;
+  --sun-x: 58%;
+  --sun-y: 64%;
+  --cloud: rgb(255 214 190 / 80%);
+  --sea-far: #2f5f96;
+  --sea-near: #1b4e86;
+  --sand: #d9bf9a;
+  --ink: #ffffff;
+  --ink-soft: #eaf4fb;
+}
+
+.juvo-sky[data-phase="night"] {
+  --sky-top: #0b1220;
+  --sky-low: #17325a;
+  --sun: #eaf4fb;
+  --sun-x: 60%;
+  --sun-y: 26%;
+  --cloud: rgb(143 163 188 / 35%);
+  --sea-far: #14365f;
+  --sea-near: #0e2a4d;
+  --sand: #2a3550;
+  --ink: #ffffff;
+  --ink-soft: #8fa3bc;
+}
+
+.juvo-sky-art,
+.juvo-sky-art > * {
+  position: absolute;
+}
+
+.juvo-sky-art {
+  inset: 0;
+}
+
+/* Sun by day, moon by night: one disc with a soft glow that breathes. */
+.juvo-sky-sun {
+  left: var(--sun-x);
+  top: var(--sun-y);
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: var(--sun);
+  box-shadow:
+    0 0 0 10px color-mix(in srgb, var(--sun) 22%, transparent),
+    0 0 44px 12px color-mix(in srgb, var(--sun) 45%, transparent);
+  animation: juvo-sky-glow 6s ease-in-out infinite alternate;
+  transition:
+    left 1.2s ease,
+    top 1.2s ease;
+}
+
+@keyframes juvo-sky-glow {
+  to {
+    box-shadow:
+      0 0 0 14px color-mix(in srgb, var(--sun) 16%, transparent),
+      0 0 60px 18px color-mix(in srgb, var(--sun) 38%, transparent);
+  }
+}
+
+/* Stars only come out at night. */
+.juvo-sky-stars {
+  inset: 0 0 45%;
+  opacity: 0;
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 30%, #fff 99%, transparent),
+    radial-gradient(1px 1px at 27% 62%, #fff 99%, transparent),
+    radial-gradient(1.4px 1.4px at 41% 18%, #fff 99%, transparent),
+    radial-gradient(1px 1px at 55% 48%, #fff 99%, transparent),
+    radial-gradient(1.2px 1.2px at 63% 22%, #fff 99%, transparent),
+    radial-gradient(1px 1px at 88% 58%, #fff 99%, transparent),
+    radial-gradient(1.3px 1.3px at 93% 14%, #fff 99%, transparent);
+  transition: opacity 1.2s ease;
+}
+
+.juvo-sky[data-phase="night"] .juvo-sky-stars {
+  opacity: 0.9;
+  animation: juvo-sky-twinkle 4s ease-in-out infinite alternate;
+}
+
+@keyframes juvo-sky-twinkle {
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* Clouds: three soft shapes that cross the sky at their own pace. */
+.juvo-sky-cloud {
+  left: -140px;
+  width: 96px;
+  height: 26px;
+  border-radius: 20px;
+  background: var(--cloud);
+  animation: juvo-sky-drift linear infinite;
+}
+
+.juvo-sky-cloud::before,
+.juvo-sky-cloud::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  background: inherit;
+}
+
+.juvo-sky-cloud::before {
+  left: 14px;
+  top: -14px;
+  width: 38px;
+  height: 38px;
+}
+
+.juvo-sky-cloud::after {
+  left: 44px;
+  top: -9px;
+  width: 30px;
+  height: 30px;
+}
+
+.juvo-sky-cloud-a {
+  top: 26px;
+  animation-duration: 95s;
+  animation-delay: -30s;
+}
+
+.juvo-sky-cloud-b {
+  top: 58px;
+  scale: 0.7;
+  opacity: 0.8;
+  animation-duration: 140s;
+  animation-delay: -95s;
+}
+
+.juvo-sky-cloud-c {
+  top: 14px;
+  scale: 0.55;
+  opacity: 0.7;
+  animation-duration: 180s;
+  animation-delay: -150s;
+}
+
+@keyframes juvo-sky-drift {
+  to {
+    transform: translateX(1100px);
+  }
+}
+
+/* The sea: two lines of waves sliding past each other. */
+.juvo-sky-wave {
+  left: 0;
+  width: 1600px;
+  height: 40px;
+  animation: juvo-sky-roll linear infinite;
+}
+
+.juvo-sky-wave path {
+  transition: fill 1.2s ease;
+}
+
+.juvo-sky-wave-far {
+  bottom: 14px;
+  animation-duration: 16s;
+  animation-direction: reverse;
+}
+
+.juvo-sky-wave-far path {
+  fill: var(--sea-far);
+}
+
+.juvo-sky-wave-near {
+  bottom: 0;
+  animation-duration: 9s;
+}
+
+.juvo-sky-wave-near path {
+  fill: var(--sea-near);
+}
+
+@keyframes juvo-sky-roll {
+  to {
+    transform: translateX(-200px);
+  }
+}
+
+/* A strip of sand in the near corner. */
+.juvo-sky-sand {
+  left: -8%;
+  bottom: -34px;
+  width: 62%;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--sand);
+  transition: background 1.2s ease;
+}
+
+/* The mascot floats above the water. */
+.juvo-sky-mascot {
+  right: 34px;
+  bottom: 30px;
+  width: 92px;
+  height: 92px;
+  filter: drop-shadow(0 10px 12px rgb(11 18 32 / 28%));
+  animation: juvo-sky-float 5s ease-in-out infinite alternate;
+}
+
+@keyframes juvo-sky-float {
+  from {
+    transform: translateY(0) rotate(-2deg);
+  }
+
+  to {
+    transform: translateY(-9px) rotate(2deg);
+  }
+}
+
+.juvo-sky-words {
+  position: relative;
+  padding: 22px 26px;
+}
+
+.juvo-sky .juvo-title {
+  font-size: 2.6rem;
+  font-weight: 800;
+  color: var(--ink);
+  transition: color 1.2s ease;
+}
+
+.juvo-sky .juvo-sub {
+  color: var(--ink-soft);
+  transition: color 1.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* A still picture: nothing drifts, rolls, floats or twinkles. */
+  .juvo-sky *,
+  .juvo-sky {
+    animation: none !important;
+    transition: none;
+  }
+
+  .juvo-sky-cloud-a {
+    left: 18%;
+  }
+
+  .juvo-sky-cloud-b {
+    left: 46%;
+  }
+
+  .juvo-sky-cloud-c {
+    left: 60%;
+  }
+}
