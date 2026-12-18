@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 use juvo_core::brain::conductor::{Conductor, ConductorSettings, ModelSource, TaskUpdate};
@@ -17,12 +18,71 @@ use juvo_core::platform::OsPlatform;
 use juvo_core::providers::{connect_planner, Destination};
 use juvo_core::settings::{MotionPreference, Settings};
 use juvo_core::stop::StopToken;
+use juvo_core::voice::{spoken, Speaker, SystemSpeaker};
 use juvo_llm::{LocalModel, LocalModelConfig};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 const EVENT: &str = "task";
 const NO_MODEL: &str =
     "Juvo's planning model is not installed yet, so it can only do simple commands such as opening an app.";
+
+/// Spoken replies: results and questions said out loud by the system's
+/// voice, when the user has switched that on.
+pub struct Spoken {
+    speaker: SystemSpeaker,
+    on: AtomicBool,
+}
+
+impl Spoken {
+    pub fn new(on: bool) -> Self {
+        Self {
+            speaker: SystemSpeaker::new(),
+            on: AtomicBool::new(on),
+        }
+    }
+
+    fn hear(&self, update: &TaskUpdate) {
+        // A stop or the user taking over also ends what is being said.
+        if matches!(update, TaskUpdate::Stopped | TaskUpdate::Paused) {
+            self.speaker.stop();
+        }
+        if self.on.load(Ordering::SeqCst) {
+            if let Some(text) = spoken(update) {
+                self.speaker.say(&text);
+            }
+        }
+    }
+
+    /// Juvo goes quiet when the user starts to talk.
+    pub fn hush(&self) {
+        self.speaker.stop();
+    }
+}
+
+/// Switches spoken replies on or off, and keeps the choice.
+#[tauri::command]
+pub fn spoken_set(app: AppHandle, voice: State<'_, Spoken>, on: bool) -> Result<bool, String> {
+    let dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|_| "The settings folder was not found.")?;
+    let mut settings = crate::accounts::load_settings(&app);
+    settings.voice.tts_enabled = on;
+    juvo_core::settings::SettingsStore::new(dir)
+        .save(&settings)
+        .map_err(|_| "The settings could not be saved.")?;
+    voice.on.store(on, Ordering::SeqCst);
+    if !on {
+        voice.speaker.stop();
+    }
+    Ok(on)
+}
+
+/// Says one line, so the user hears the voice before choosing.
+#[tauri::command]
+pub fn spoken_sample(voice: State<'_, Spoken>) {
+    voice.speaker.say("Hello, I am Juvo. This is how I sound.");
+}
 
 /// Kept for the life of the app. Empty if the conductor could not start.
 pub struct Brain(Option<Conductor>);
@@ -131,6 +191,9 @@ impl Brain {
             conductor_settings(settings),
             audit,
             move |update| {
+                if let Some(voice) = ui.try_state::<Spoken>() {
+                    voice.hear(&update);
+                }
                 let _ = ui.emit(EVENT, update);
             },
         );

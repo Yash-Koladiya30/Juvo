@@ -28,6 +28,8 @@ export interface AccountsStatus {
   using: string | null;
   /** The account that turns speech into text, or null for this computer. */
   voice: string | null;
+  /** Results and questions are also said out loud. */
+  speaks: boolean;
   accounts: AccountRow[];
 }
 
@@ -59,6 +61,10 @@ export interface AccountsActions {
   /** Who turns speech into text: an account, or null for this computer. */
   setVoice: (id: string | null) => void;
   restart: () => void;
+  /** Spoken replies on or off. */
+  setSpeaks: (on: boolean) => void;
+  /** Says one line in the voice Juvo would use. */
+  sample: () => void;
 }
 
 export function firstAccounts(status: AccountsStatus): AccountsView {
@@ -275,6 +281,19 @@ function voiceSection(view: AccountsView, actions: AccountsActions): HTMLElement
     list.append(item);
   }
   section.append(list);
+
+  // Spoken replies: off unless the user wants them.
+  const speak = el("div", "juvo-setup-buttons");
+  const label = el("label", "juvo-setup-check");
+  const box = el("input", "");
+  box.type = "checkbox";
+  box.checked = view.status.speaks;
+  box.addEventListener("change", () => {
+    actions.setSpeaks(box.checked);
+  });
+  label.append(box, " Also say results and questions out loud");
+  speak.append(label, button("Hear a sample", actions.sample));
+  section.append(speak);
   if (view.voiceChanged) {
     const buttons = el("div", "juvo-setup-buttons");
     buttons.append(button("Restart Juvo to use this", actions.restart, true));
@@ -287,6 +306,11 @@ function voiceSection(view: AccountsView, actions: AccountsActions): HTMLElement
       able.length === 0
         ? "Only an OpenAI key or OpenRouter can hear for Juvo. A ChatGPT plan and Claude cannot take sound, so with those Juvo hears on this computer, or you type."
         : "“Hey Juvo” is always listened for on this computer. Nothing you say is saved.",
+    ),
+    el(
+      "p",
+      "juvo-setup-note",
+      "Juvo speaks with your computer's own voice: nothing is downloaded or sent for that. Answers are always written in the bar too.",
     ),
   );
   return section;

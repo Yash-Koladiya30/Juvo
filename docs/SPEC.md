@@ -244,7 +244,7 @@ After each action (or batch of quick actions), Juvo captures a fresh frame + tre
 - **Ears from an account (optional):** instead of the local model, a connected OpenAI key or OpenRouter can turn speech into text. The recording is sent once, after the user has finished speaking, never while they speak; it needs the cloud switch; "Hey Juvo" is still detected on the device. An account that can hear becomes the voice when it is first chosen and no speech model is installed, so nothing has to be downloaded to start talking. A ChatGPT plan and Claude cannot take sound.
 - **Ears:** local Whisper-class STT, English (US/UK/Canadian/Indian accents) and Hindi, with voice activity detection and streaming partial transcripts. Code-mixed Hindi-English supported best-effort.
 - **Wake:** "Hey Juvo" via an open-source wake word engine with a custom-trained model; sensitivity slider; off switch.
-- **Voice (TTS):** optional local text-to-speech for summaries and confirmations. Off by default.
+- **Voice (TTS):** optional spoken results and questions, in the system's own voice on the device (nothing downloaded, nothing sent). Off by default. Juvo goes quiet when the user starts to talk, on stop, and when the user takes over. Everything spoken is also written in the bar.
 - Audio is processed in memory and discarded. It is never written to disk or logged.
 
 ---

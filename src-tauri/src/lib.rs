@@ -49,6 +49,7 @@ pub fn run() {
             // Without its own window the bar is still in the main window.
             let _ = bar::open(app.handle(), settings.ui.bar_position);
             app.manage(accounts::Accounts::default());
+            app.manage(brain::Spoken::new(settings.voice.tts_enabled));
             app.manage(Brain::start(app.handle(), &settings));
             let languages = settings.general.speech_languages.clone();
             let wake = listening::WakeSettings {
@@ -102,6 +103,8 @@ pub fn run() {
             setup::setup_restart,
             preferences::settings_get,
             preferences::settings_set,
+            brain::spoken_set,
+            brain::spoken_sample,
             brain::ask,
             brain::answer_confirm,
             brain::resume_task,

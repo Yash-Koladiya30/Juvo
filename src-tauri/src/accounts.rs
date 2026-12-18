@@ -104,6 +104,8 @@ pub struct AccountsStatus {
     /// The provider that turns speech into text, or `None` for the model
     /// on this computer.
     voice: Option<String>,
+    /// Results and questions are also said out loud.
+    speaks: bool,
     accounts: Vec<AccountRow>,
 }
 
@@ -273,6 +275,7 @@ fn status(app: &AppHandle, accounts: &Accounts) -> AccountsStatus {
     AccountsStatus {
         using,
         voice,
+        speaks: settings.voice.tts_enabled,
         accounts: rows(&settings, accounts),
     }
 }

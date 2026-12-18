@@ -27,6 +27,7 @@ function status(over: Partial<AccountsStatus> = {}): AccountsStatus {
   return {
     using: null,
     voice: null,
+    speaks: false,
     accounts: [
       account({ id: "chatgpt", kind: "chat_gpt" }),
       account({ id: "anthropic", kind: "anthropic" }),
@@ -49,6 +50,8 @@ function draw(view: AccountsView) {
     find: vi.fn(),
     setVoice: vi.fn(),
     restart: vi.fn(),
+    setSpeaks: vi.fn(),
+    sample: vi.fn(),
   };
   renderAccounts(root, view, actions);
   const labels = (): string[] => [...root.querySelectorAll("button")].map((b) => b.textContent);
@@ -230,5 +233,21 @@ describe("accounts", () => {
     const { root } = draw(firstAccounts(status({ accounts: [deepseek] })));
     expect(root.textContent).toContain("With a DeepSeek API key.");
     expect(root.querySelector('input[aria-label="API key for DeepSeek"]')).not.toBeNull();
+  });
+
+  it("keeps spoken replies off until asked, with a sample to hear first", () => {
+    const { root, actions, press } = draw(firstAccounts(status()));
+    const box = [...root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((b) =>
+      b.parentElement?.textContent.includes("out loud"),
+    );
+    expect(box?.checked).toBe(false);
+    if (box) {
+      box.checked = true;
+      box.dispatchEvent(new Event("change"));
+    }
+    expect(actions.setSpeaks).toHaveBeenCalledWith(true);
+    press("Hear a sample");
+    expect(actions.sample).toHaveBeenCalledOnce();
+    expect(root.textContent).toContain("your computer's own voice");
   });
 });

@@ -16,7 +16,7 @@ function account(over: Partial<AccountRow> & Pick<AccountRow, "id" | "kind">): A
   };
 }
 
-const local: AccountsStatus = { using: null, voice: null, accounts: [] };
+const local: AccountsStatus = { using: null, voice: null, speaks: false, accounts: [] };
 const openai = account({ id: "openai", kind: "open_ai", speech: true });
 const apps: Sharing = {
   only: null,
@@ -43,7 +43,12 @@ describe("what is sent", () => {
   });
 
   it("names the company and what goes to it", () => {
-    const sent = whatIsSent({ using: "openai", voice: "openai", accounts: [openai] });
+    const sent = whatIsSent({
+      using: "openai",
+      voice: "openai",
+      speaks: false,
+      accounts: [openai],
+    });
     expect(sent).toHaveLength(2);
     expect(sent[0]).toContain("To OpenAI: your request");
     expect(sent[0]).toContain("a picture of that app");
@@ -52,14 +57,16 @@ describe("what is sent", () => {
 
   it("leaves the picture out when screenshots are switched off", () => {
     const quiet = { ...openai, send_screenshots: false };
-    const sent = whatIsSent({ using: "openai", voice: null, accounts: [quiet] });
+    const sent = whatIsSent({ using: "openai", voice: null, speaks: false, accounts: [quiet] });
     expect(sent).toHaveLength(1);
     expect(sent[0]).not.toContain("picture");
   });
 
   it("says nothing leaves for a program on this computer", () => {
     const ollama = account({ id: "ollama", kind: "ollama", cloud: false });
-    expect(whatIsSent({ using: "ollama", voice: null, accounts: [ollama] })).toEqual([]);
+    expect(whatIsSent({ using: "ollama", voice: null, speaks: false, accounts: [ollama] })).toEqual(
+      [],
+    );
   });
 });
 

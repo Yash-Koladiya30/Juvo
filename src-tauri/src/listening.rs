@@ -313,6 +313,10 @@ fn on_talk(app: &AppHandle, speech: &Speech, event: &TalkEvent) {
     match event {
         TalkEvent::Listening => {
             speech.key_held.store(true, Ordering::SeqCst);
+            // Juvo stops talking when the user starts to.
+            if let Some(voice) = app.try_state::<crate::brain::Spoken>() {
+                voice.hush();
+            }
             cancel_wake(speech);
         }
         TalkEvent::Heard(_) | TalkEvent::Cancelled | TalkEvent::Failed(_) => {

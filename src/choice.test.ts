@@ -3,7 +3,12 @@ import type { AccountsStatus } from "./accounts";
 import { choiceNeeded, renderChoice, type ThinkingPath } from "./choice";
 import type { SetupStatus } from "./setup";
 
-const accounts = (using: string | null): AccountsStatus => ({ using, voice: null, accounts: [] });
+const accounts = (using: string | null): AccountsStatus => ({
+  using,
+  voice: null,
+  speaks: false,
+  accounts: [],
+});
 const setup = (installed: boolean, downloading = false): SetupStatus => ({
   models: [
     { id: "ears", name: "Whisper", role: "speech_to_text", bytes: 1, installed: false },

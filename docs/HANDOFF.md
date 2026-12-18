@@ -148,7 +148,7 @@ one commit each. Tick them off here as they land:
 
 1. [x] A clear "what is sent, and to whom" block in Setup, with the one-app Private Window
        picker right there (`privacy.private_window_app` exists in the settings and the guard).
-2. [ ] Spoken replies (PLAN M3 TTS): the system's own voice first, so nothing is downloaded.
+2. [x] Spoken replies (PLAN M3 TTS): the system's own voice first, so nothing is downloaded.
 3. [ ] "Remember …" preferences (PLAN M5): local, viewable, deletable.
 4. [ ] A daily update check (PLAN M6), off unless the user turns it on.
 

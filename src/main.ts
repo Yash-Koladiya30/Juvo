@@ -208,6 +208,16 @@ async function startAccounts(
     restart: () => {
       ask("setup_restart");
     },
+    setSpeaks: (on) => {
+      invoke<boolean>("spoken_set", { on })
+        .then((speaks) => {
+          show({ ...view, status: { ...view.status, speaks } });
+        })
+        .catch(fail);
+    },
+    sample: () => {
+      ask("spoken_sample");
+    },
   };
   settle(view.status);
   // AI programs already running on this computer are found without asking.
@@ -225,7 +235,7 @@ async function startAccounts(
 /** "What is sent, and to whom", kept in step with the chosen accounts. */
 async function startSharing(root: HTMLElement): Promise<(accounts: AccountsStatus) => void> {
   let sharing = await invoke<Sharing>("sharing_status");
-  let accounts: AccountsStatus = { using: null, voice: null, accounts: [] };
+  let accounts: AccountsStatus = { using: null, voice: null, speaks: false, accounts: [] };
   const show = (): void => {
     renderSharing(root, accounts, sharing, {
       setOnly: (only) => {
