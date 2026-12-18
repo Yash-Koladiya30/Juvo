@@ -149,6 +149,7 @@ Owner's standing wishes from this session:
   paddle-boarder. It should look as real as it can ("original dikhna chahiye"). It is CSS and
   SVG drawings (`public/scene/`), so it is stylised.
 - The background does not move: the owner asked for no animation, to keep CPU low.
+- No timers on confirmations; what the user said runs at once (SPEC §6.2, 2026-12-19).
 - Panels are clear frosted glass: the sunset must show through. The owner rejected milky,
   mostly white glass ("white hi dikh raha hai").
 - To see the UI as WebKit draws it without Screen Recording permission, render a page in a

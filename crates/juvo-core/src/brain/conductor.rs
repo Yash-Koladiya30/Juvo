@@ -6,7 +6,7 @@
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde::Serialize;
 
@@ -34,9 +34,9 @@ pub enum TaskUpdate {
         why: Option<String>,
         target: Option<String>,
     },
+    /// Waits for an answer; there is no countdown.
     Confirm {
         question: String,
-        seconds: u32,
     },
     ConfirmClosed,
     Paused,
@@ -276,23 +276,19 @@ impl Card {
 }
 
 impl Confirmer for Card {
-    fn confirm(&self, pending: &PendingConfirmation, countdown: Duration) -> bool {
+    fn confirm(&self, pending: &PendingConfirmation) -> bool {
         let (tx, rx) = mpsc::channel();
         *self.waiting.lock().unwrap_or_else(|e| e.into_inner()) = Some(tx);
         (self.notify)(TaskUpdate::Confirm {
             question: confirm_question(pending),
-            seconds: countdown.as_secs() as u32,
         });
-        let end = Instant::now() + countdown;
+        // Waits for Do it, Cancel or a spoken answer; a stop means no.
         let yes = loop {
             if self.stop.is_stopped() {
                 break false;
             }
-            let left = end.saturating_duration_since(Instant::now());
-            match rx.recv_timeout(left.min(Duration::from_millis(50))) {
+            match rx.recv_timeout(Duration::from_millis(50)) {
                 Ok(yes) => break yes,
-                // No answer in time means no.
-                Err(RecvTimeoutError::Timeout) if left.is_zero() => break false,
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break false,
             }

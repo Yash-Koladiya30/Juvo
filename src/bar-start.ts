@@ -26,7 +26,6 @@ export async function startBar(
   ownWindow = false,
 ): Promise<void> {
   let view = firstBar(await invoke<ListeningStatus>("listening_status"));
-  let countdown: number | undefined;
   const actions: BarActions = {
     answer: (yes) => {
       ask("answer_confirm", { yes });
@@ -64,15 +63,6 @@ export async function startBar(
     view = nextBar(view, update);
     renderBar(root, view, actions);
     onView(view);
-    // One timer runs the countdown while the confirm card is open.
-    if (view.confirm && countdown === undefined) {
-      countdown = window.setInterval(() => {
-        apply({ state: "tick" });
-      }, 1000);
-    } else if (!view.confirm && countdown !== undefined) {
-      window.clearInterval(countdown);
-      countdown = undefined;
-    }
   };
   renderBar(root, view, actions);
   onView(view);

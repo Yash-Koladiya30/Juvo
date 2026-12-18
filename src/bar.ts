@@ -20,7 +20,8 @@ export const MODES: readonly { mode: Mode; label: string; hint: string }[] = [
 export type TaskUpdate =
   | { state: "thinking"; request: string }
   | { state: "step"; why: string | null; target: string | null }
-  | { state: "confirm"; question: string; seconds: number }
+  /** Waits for an answer; there is no countdown. */
+  | { state: "confirm"; question: string }
   | { state: "confirm_closed" }
   | { state: "paused" }
   | { state: "resumed" }
@@ -34,18 +35,13 @@ export type TaskUpdate =
   /** The task just finished can be saved as a skill of this many steps. */
   | { state: "skill_offer"; steps: number };
 
-/** A second passed while the confirm card is open. */
-export interface Tick {
-  state: "tick";
-}
-
 /** The offered task was saved as a skill (or could not be). */
 export interface SkillSaved {
   state: "skill_saved";
   ok: boolean;
 }
 
-export type BarUpdate = ListeningUpdate | TaskUpdate | Tick | SkillSaved;
+export type BarUpdate = ListeningUpdate | TaskUpdate | SkillSaved;
 
 export type Phase =
   "idle" | "listening" | "thinking" | "working" | "paused" | "confirm" | "summary";
@@ -65,7 +61,7 @@ export interface BarView {
   steps: Step[];
   working: boolean;
   paused: boolean;
-  confirm: { question: string; seconds: number; left: number } | null;
+  confirm: { question: string } | null;
   summary: { text: string; ok: boolean } | null;
   /** Something Juvo said along the way. */
   note: string | null;
@@ -153,14 +149,7 @@ export function nextBar(view: BarView, update: BarUpdate): BarView {
         ],
       };
     case "confirm":
-      return {
-        ...view,
-        confirm: { question: update.question, seconds: update.seconds, left: update.seconds },
-      };
-    case "tick":
-      return view.confirm
-        ? { ...view, confirm: { ...view.confirm, left: Math.max(0, view.confirm.left - 1) } }
-        : view;
+      return { ...view, confirm: { question: update.question } };
     case "confirm_closed":
       return { ...view, confirm: null };
     case "paused":
@@ -379,7 +368,9 @@ function renderCard(card: HTMLElement, view: BarView, actions: BarActions): void
     if (kind === "confirm") {
       card.setAttribute("role", "alertdialog");
       card.setAttribute("aria-label", "Juvo asks before it continues");
-      const ring = el("span", "juvo-ring");
+      // A question mark, not a clock: the card waits for an answer.
+      const ring = el("span", "juvo-ring", "?");
+      ring.setAttribute("aria-hidden", "true");
       const buttons = el("div", "juvo-bar-buttons");
       const cancel = button("Cancel", "juvo-button", () => {
         actions.answer(false);
@@ -392,7 +383,7 @@ function renderCard(card: HTMLElement, view: BarView, actions: BarActions): void
       );
       card.append(ring, el("p", "juvo-bar-question"), buttons);
       // The card itself takes the keys: Enter says yes, Escape says no.
-      // Doing nothing cancels when the countdown ends.
+      // It waits for the answer; there is no countdown.
       card.tabIndex = -1;
       card.focus();
     } else if (kind === "paused") {
@@ -409,13 +400,6 @@ function renderCard(card: HTMLElement, view: BarView, actions: BarActions): void
   if (view.confirm && kind === "confirm") {
     const question = card.querySelector<HTMLElement>(".juvo-bar-question");
     if (question) setText(question, view.confirm.question);
-    const ring = card.querySelector<HTMLElement>(".juvo-ring");
-    if (ring) {
-      const share = view.confirm.seconds > 0 ? view.confirm.left / view.confirm.seconds : 0;
-      ring.style.setProperty("--left", share.toFixed(3));
-      setText(ring, String(view.confirm.left));
-      ring.setAttribute("aria-label", `${String(view.confirm.left)} seconds left, then cancelled`);
-    }
   }
 }
 

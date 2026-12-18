@@ -123,8 +123,7 @@ fn a_sensitive_step_waits_for_the_answer() {
         );
         c.request("delete my account");
         let question = loop {
-            if let TaskUpdate::Confirm { question, seconds } = next(&rx) {
-                assert_eq!(seconds, 10);
+            if let TaskUpdate::Confirm { question } = next(&rx) {
                 break question;
             }
         };
@@ -145,11 +144,10 @@ fn a_sensitive_step_waits_for_the_answer() {
 }
 
 #[test]
-fn no_answer_in_time_means_no() {
+fn the_card_waits_for_an_answer_with_no_countdown() {
     let p = fixture::platform();
     let del = id(&p, "Delete account");
     let mut s = settings();
-    s.limits.confirm_countdown_secs = 0;
     s.limits.max_replans = 0;
     let (c, rx) = start(
         &p,
@@ -159,11 +157,17 @@ fn no_answer_in_time_means_no() {
         s,
     );
     c.request("delete my account");
+    while !matches!(next(&rx), TaskUpdate::Confirm { .. }) {}
+    // Well past the old ten seconds' worth of polling, it still waits.
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(
+        rx.try_recv().is_err(),
+        "nothing happens until the user answers"
+    );
+    assert_eq!(p.current_screen().as_deref(), Some("fixture"));
+    c.answer(false);
     let updates = until_end(&rx);
     assert!(updates.contains(&TaskUpdate::ConfirmClosed));
-    assert_eq!(p.current_screen().as_deref(), Some("fixture"));
-    // A late answer changes nothing.
-    c.answer(true);
     assert_eq!(p.current_screen().as_deref(), Some("fixture"));
 }
 
@@ -290,9 +294,8 @@ fn updates_print_their_kind_only_and_match_the_bar() {
     assert_eq!(
         json(&TaskUpdate::Confirm {
             question: "Send?".into(),
-            seconds: 10
         }),
-        r#"{"state":"confirm","question":"Send?","seconds":10}"#
+        r#"{"state":"confirm","question":"Send?"}"#
     );
     assert_eq!(
         json(&TaskUpdate::ConfirmClosed),

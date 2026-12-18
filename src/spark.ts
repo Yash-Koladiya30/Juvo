@@ -18,18 +18,14 @@ export interface Spark {
   at: { x: number; y: number } | null;
   /** How loud the voice is, 0 to 1, while listening. */
   level: number;
-  /** While asking: the share of the time to answer that is left, 1 to 0. */
-  left: number;
-  /** While asking: seconds the user has in all. */
-  seconds: number;
 }
 
-export const hiddenSpark: Spark = { state: "hidden", at: null, level: 0, left: 1, seconds: 0 };
+export const hiddenSpark: Spark = { state: "hidden", at: null, level: 0 };
 
 /** How long "done" or a problem stays before the Spark goes. */
 export const SPARK_LINGER_MS = 2500;
 
-export type SparkUpdate = TaskUpdate | ListeningUpdate | { state: "tick" } | { state: "gone" };
+export type SparkUpdate = TaskUpdate | ListeningUpdate | { state: "gone" };
 
 /** True while a task owns the Spark, so hearing updates do not hide it. */
 function busy(spark: Spark): boolean {
@@ -57,13 +53,9 @@ export function nextSpark(spark: Spark, update: SparkUpdate): Spark {
     case "step":
       return spark.state === "hidden" ? spark : { ...spark, state: "working" };
     case "confirm":
-      return { ...spark, state: "asking", left: 1, seconds: Math.max(1, update.seconds) };
-    case "tick":
-      return spark.state === "asking"
-        ? { ...spark, left: Math.max(0, spark.left - 1 / spark.seconds) }
-        : spark;
+      return { ...spark, state: "asking" };
     case "confirm_closed":
-      return spark.state === "asking" ? { ...spark, state: "working", left: 1 } : spark;
+      return spark.state === "asking" ? { ...spark, state: "working" } : spark;
     case "paused":
       return spark.state === "hidden" ? spark : { ...spark, state: "paused" };
     case "resumed":
@@ -126,5 +118,4 @@ export function renderSpark(node: HTMLElement, spark: Spark): void {
     node.style.removeProperty("top");
   }
   node.style.setProperty("--level", spark.level.toFixed(2));
-  node.style.setProperty("--left", spark.left.toFixed(3));
 }

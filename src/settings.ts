@@ -245,15 +245,6 @@ export function renderSettings(
       issues,
     ),
     row(
-      "safety.confirm_countdown_secs",
-      "Seconds to answer before Juvo cancels",
-      number(s.safety.confirm_countdown_secs, 5, 30, (value) => {
-        change({ ...s, safety: { ...s.safety, confirm_countdown_secs: value } });
-      }),
-      null,
-      issues,
-    ),
-    row(
       "safety.max_steps",
       "Most steps in one task",
       number(s.safety.max_steps, 1, 200, (value) => {

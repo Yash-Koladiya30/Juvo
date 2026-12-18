@@ -14,17 +14,20 @@ use super::planner::{plan, PlanEvent, PlanInput};
 use crate::action::{Action, Target};
 use crate::audit::{AuditEntry, AuditLog, AuditResult};
 use crate::eyes::{ElementList, ListOptions, NumberedElement};
-use crate::guard::{DenyReason, Guard, GuardContext, PendingConfirmation, RunState, Verdict};
+use crate::guard::{
+    ConfirmReason, DenyReason, Guard, GuardContext, PendingConfirmation, RunState, Verdict,
+};
 use crate::hands::{Hands, HandsError, Outcome, Via};
 use crate::mode::Mode;
 use crate::platform::{OverlayItem, OverlayScene, Platform, PlatformError, Point, Role, TreeScope};
 use crate::skills::SkillStep;
 use crate::stop::StopSwitch;
 
-/// Asks the user to approve a sensitive action (the confirm card).
-/// Returning false — including on countdown timeout — cancels it.
+/// Asks the user to approve a sensitive action (the confirm card). It waits
+/// for an answer, with no countdown; returning false (Cancel, Esc, a stop)
+/// cancels the action.
 pub trait Confirmer {
-    fn confirm(&self, pending: &PendingConfirmation, countdown: Duration) -> bool;
+    fn confirm(&self, pending: &PendingConfirmation) -> bool;
 }
 
 /// What the Juvo Bar shows while a turn runs. Never includes typed text.
@@ -346,7 +349,8 @@ impl Session<'_> {
                 why: action.why().map(str::to_owned),
                 target: step.target.as_ref().map(|t| t.name.clone()),
             });
-            match self.run_instant(InstantIntent::Actions(vec![action]), ctx, events) {
+            // The user said the skill's phrase, not this step: risky steps ask.
+            match self.run_actions(InstantIntent::Actions(vec![action]), ctx, events, false) {
                 Some(TurnResult::Done(_)) => {}
                 Some(other) => return other,
                 None => {
@@ -384,11 +388,27 @@ impl Session<'_> {
     /// Runs an instant intent without the planner. Returns `None` when the
     /// intent cannot run ("again" with nothing to repeat, or opening an app
     /// that does not exist), so the caller can fall back to the planner.
+    ///
+    /// The user's own words named these actions, so a risky one (closing a
+    /// tab, quitting an app) runs without asking again.
     pub fn run_instant(
         &self,
         intent: InstantIntent,
         ctx: &mut GuardContext,
         events: &mut dyn FnMut(SessionEvent),
+    ) -> Option<TurnResult> {
+        self.run_actions(intent, ctx, events, true)
+    }
+
+    /// [`Self::run_instant`]; `user_said` is false for steps the user did
+    /// not name themselves (a saved skill), which still ask before risky
+    /// actions.
+    fn run_actions(
+        &self,
+        intent: InstantIntent,
+        ctx: &mut GuardContext,
+        events: &mut dyn FnMut(SessionEvent),
+        user_said: bool,
     ) -> Option<TurnResult> {
         let guard = Guard::new();
         let hands = Hands::new(self.platform, self.stop.token()).with_halo(self.halo);
@@ -455,16 +475,21 @@ impl Session<'_> {
             let approval = match verdict {
                 Verdict::Allow(a) => a,
                 Verdict::Confirm(pending) => {
-                    let countdown = Duration::from_secs(ctx.limits.confirm_countdown_secs.into());
-                    events(SessionEvent::Confirming {
-                        reason: format!("{:?}", pending.reason),
-                    });
-                    if !self.confirmer.confirm(&pending, countdown) {
-                        events(SessionEvent::Cancelled);
-                        self.record(&action, &list, ctx, None, AuditResult::Cancelled);
-                        return Some(TurnResult::NeedsReplan(
-                            "Not done: you did not say yes.".into(),
-                        ));
+                    // Asking "close the tab?" after "close tab" adds nothing.
+                    // Password fields and raw input in Assist still ask.
+                    let named_by_user =
+                        user_said && matches!(pending.reason, ConfirmReason::Sensitive(_));
+                    if !named_by_user {
+                        events(SessionEvent::Confirming {
+                            reason: format!("{:?}", pending.reason),
+                        });
+                        if !self.confirmer.confirm(&pending) {
+                            events(SessionEvent::Cancelled);
+                            self.record(&action, &list, ctx, None, AuditResult::Cancelled);
+                            return Some(TurnResult::NeedsReplan(
+                                "Not done: you did not say yes.".into(),
+                            ));
+                        }
                     }
                     pending.accept()
                 }
@@ -560,7 +585,6 @@ impl Session<'_> {
         input.mode = ctx.mode;
         let guard = Guard::new();
         let hands = Hands::new(self.platform, self.stop.token()).with_halo(self.halo);
-        let countdown = Duration::from_secs(ctx.limits.confirm_countdown_secs.into());
         let mut step = 0;
         // An earlier action of this turn led to a different screen, so the
         // planner has not seen what is there now.
@@ -645,7 +669,7 @@ impl Session<'_> {
                     events(SessionEvent::Confirming {
                         reason: format!("{:?}", pending.reason),
                     });
-                    if self.confirmer.confirm(&pending, countdown)
+                    if self.confirmer.confirm(&pending)
                         && self.stop.run_state() == RunState::Running
                     {
                         self.record(&action, &list, ctx, None, AuditResult::Confirmed);

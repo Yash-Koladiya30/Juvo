@@ -259,20 +259,22 @@ After each action (or batch of quick actions), Juvo captures a fresh frame + tre
 
 ### 6.2 Confirmation
 
-A **confirm card** with a **10-second countdown** appears before any action that:
+When Juvo itself chose the action (a planner step, or a step of a saved Skill), a **confirm card** appears before any action that:
 
 - sends a message or email, posts, or shares;
 - deletes, overwrites or empties anything;
 - pays, purchases, or submits payment details;
 - submits personal data in a form;
 - enters credentials or signs in;
-- quits an app or closes a window or tab (always, even if the user turns other confirmations off);
+- quits an app or closes a window or tab;
 - types text containing a line break (each line break presses Return);
 - targets an element whose own label is a risky word (Send, Delete, Pay, Submit, Buy…).
 
 Held modifier keys are folded into later keys when judging risk, so "hold Ctrl" then "type w" counts as Ctrl+W. Typing dangerous shell commands (for example recursive deletes or piping a download into a shell) is denied outright. When the guard cannot decide, it denies.
 
-The card shows exactly what will happen ("Send email to priya@… with 1 attachment"). The default on timeout is **cancel**, not proceed. Confirm by click, Enter, or saying "yes"/"haan".
+When the user's own words name the action ("close tab", "press cmd+w", "quit Spotify"), it runs at once: asking again adds nothing. Typing into a password field, and raw input in Assist mode, still ask.
+
+The card shows exactly what will happen ("Send email to priya@… with 1 attachment"), with the keys as they will really be pressed on this computer. **There is no countdown**: the card waits for an answer. Confirm by click, Enter, or saying "yes"/"haan"; Cancel, Esc, "no"/"nahi" or Stop mean no.
 
 ### 6.3 Data boundaries
 

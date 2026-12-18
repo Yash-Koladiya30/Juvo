@@ -72,33 +72,24 @@ describe("bar states", () => {
     );
   });
 
-  it("asks before a sensitive step and counts down", () => {
+  it("asks before a sensitive step and waits, with no countdown", () => {
     const asking = after(
       { state: "thinking", request: "x" },
       { state: "step", why: "send the email", target: "Send" },
-      { state: "confirm", question: "Send email to Priya with 1 attachment?", seconds: 10 },
-      { state: "tick" },
-      { state: "tick" },
+      { state: "confirm", question: "Send email to Priya with 1 attachment?" },
     );
     expect(phaseOf(asking)).toBe("confirm");
-    expect(asking.confirm).toMatchObject({ seconds: 10, left: 8 });
+    expect(asking.confirm).toEqual({ question: "Send email to Priya with 1 attachment?" });
     expect(headline(asking)).toBe("Juvo asks first:");
     const answered = nextBar(asking, { state: "confirm_closed" });
     expect(phaseOf(answered)).toBe("working");
-    // The countdown never goes below zero, and a stray tick changes nothing.
-    const zero = Array.from({ length: 20 }).reduce<typeof asking>(
-      (v) => nextBar(v, { state: "tick" }),
-      asking,
-    );
-    expect(zero.confirm?.left).toBe(0);
-    expect(nextBar(start, { state: "tick" })).toBe(start);
   });
 
   it("pauses only while working, and pausing closes the confirm card", () => {
     expect(phaseOf(after({ state: "paused" }))).toBe("idle");
     const paused = after(
       { state: "thinking", request: "x" },
-      { state: "confirm", question: "Delete it?", seconds: 10 },
+      { state: "confirm", question: "Delete it?" },
       { state: "paused" },
     );
     expect(phaseOf(paused)).toBe("paused");
@@ -167,21 +158,21 @@ describe("renderBar", () => {
     expect(list?.lastElementChild?.textContent).toBe("step 7");
   });
 
-  it("confirm card: buttons and keys answer, countdown shows", () => {
+  it("confirm card: buttons and keys answer, and nothing counts down", () => {
     const root = document.createElement("section");
     document.body.append(root);
     const act = actions();
     const asking = after(
       { state: "thinking", request: "x" },
-      { state: "confirm", question: "Send it?", seconds: 10 },
-      { state: "tick" },
+      { state: "confirm", question: "Send it?" },
     );
     renderBar(root, asking, act);
     const card = root.querySelector<HTMLElement>("[role=alertdialog]");
     if (!card) throw new Error("no confirm card");
     expect(card.textContent).toContain("Send it?");
     expect(document.activeElement).toBe(card);
-    expect(card.querySelector(".juvo-ring")?.textContent).toBe("9");
+    expect(card.querySelector(".juvo-ring")?.textContent).toBe("?");
+    expect(card.textContent).not.toMatch(/\d+ seconds?/);
     const [doIt, cancel] = [...card.querySelectorAll("button")];
     doIt?.click();
     cancel?.click();

@@ -10,8 +10,7 @@ use std::cell::RefCell;
 
 struct Answer(bool, RefCell<usize>);
 impl Confirmer for Answer {
-    fn confirm(&self, _: &PendingConfirmation, countdown: Duration) -> bool {
-        assert_eq!(countdown, Duration::from_secs(10));
+    fn confirm(&self, _: &PendingConfirmation) -> bool {
         *self.1.borrow_mut() += 1;
         self.0
     }
@@ -355,7 +354,7 @@ fn every_action_carried_out_is_timed() {
 fn waiting_for_the_user_is_not_timed_as_checking() {
     struct Slow;
     impl Confirmer for Slow {
-        fn confirm(&self, _: &PendingConfirmation, _: Duration) -> bool {
+        fn confirm(&self, _: &PendingConfirmation) -> bool {
             std::thread::sleep(Duration::from_millis(80));
             true
         }
@@ -546,4 +545,46 @@ fn preview_says_nothing_was_done() {
         ))
     );
     assert!(p.actions().is_empty(), "nothing was done");
+}
+
+#[test]
+fn what_the_user_said_runs_without_asking_but_a_skill_step_asks() {
+    use crate::brain::instant::recognize;
+    use crate::platform::fake::RecordedAction;
+    use crate::skills::SkillStep;
+    let p = fixture::platform();
+    let m = ScriptedModel::new(Vec::<String>::new());
+    let c = Answer(false, RefCell::new(0));
+    let s = session(&p, &m, &c, None, switch());
+    let mut gctx = ctx(Mode::Autopilot);
+    gctx.autopilot_allowed = true;
+    let closes = |p: &FakePlatform| {
+        p.actions()
+            .iter()
+            .filter(|a| matches!(a, RecordedAction::KeyChord(_)))
+            .count()
+    };
+
+    // "close tab": the user named it, so no card.
+    let mut seen = Vec::new();
+    let r = s.run_instant(recognize("close tab").unwrap(), &mut gctx, &mut |e| {
+        seen.push(format!("{e:?}"))
+    });
+    assert!(matches!(r, Some(TurnResult::Done(_))), "{r:?} {seen:?}");
+    assert_eq!(*c.1.borrow(), 0, "no card for what the user said");
+    assert_eq!(closes(&p), 1);
+
+    // The same step inside a saved skill was not said by the user: it asks,
+    // and with no yes nothing happens.
+    let step = SkillStep {
+        action: Action::Key {
+            keys: vec!["ctrl".into(), "w".into()],
+            why: None,
+        },
+        target: None,
+    };
+    let r = s.run_skill(&[step], &mut gctx, &mut |_| {});
+    assert!(matches!(r, TurnResult::NeedsReplan(_)), "{r:?}");
+    assert_eq!(*c.1.borrow(), 1, "the skill step asked");
+    assert_eq!(closes(&p), 1, "and was not done");
 }

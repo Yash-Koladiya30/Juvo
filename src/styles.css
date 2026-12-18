@@ -448,10 +448,11 @@ body {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font: 500 0.85rem var(--juvo-mono);
-  background:
-    radial-gradient(closest-side, #ffffff 78%, transparent 80%),
-    conic-gradient(var(--juvo-sky) calc(var(--left, 1) * 100%), var(--juvo-line) 0);
+  font: 600 1.1rem var(--juvo-display);
+  color: var(--juvo-link);
+  background: #ffffff;
+  border: 3px solid var(--juvo-sky);
+  box-sizing: border-box;
 }
 
 .juvo-button {

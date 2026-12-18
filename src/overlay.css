@@ -211,15 +211,11 @@ body {
 }
 
 /* Asking: a ring round the dot runs down with the time to answer. */
+/* Waiting for an answer: a still ring, no countdown. */
 #spark[data-state="asking"] .juvo-spark-ring {
   opacity: 1;
   stroke: var(--juvo-white);
   stroke-width: 2.5;
-  stroke-dasharray: 1;
-  stroke-dashoffset: calc(1 - var(--left, 1));
-  transform: rotate(-90deg);
-  transform-origin: 13px 13px;
-  transition: stroke-dashoffset 1s linear;
 }
 
 /* Paused: the dot goes pale and shows two bars; nothing moves. */
@@ -286,10 +282,6 @@ body {
   /* The Spark jumps instead of flying, and nothing spins or shakes. */
   #spark,
   .juvo-spark-dot,
-  #spark[data-state="asking"] .juvo-spark-ring {
-    transition: none;
-  }
-
   #spark[data-state="thinking"] .juvo-spark-curl,
   #spark[data-state="problem"] svg {
     animation: none;

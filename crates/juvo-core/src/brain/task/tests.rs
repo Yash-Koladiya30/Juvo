@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 struct Yes;
 impl Confirmer for Yes {
-    fn confirm(&self, _: &PendingConfirmation, _: Duration) -> bool {
+    fn confirm(&self, _: &PendingConfirmation) -> bool {
         true
     }
 }

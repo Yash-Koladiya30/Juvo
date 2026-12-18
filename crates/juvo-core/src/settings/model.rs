@@ -92,6 +92,9 @@ pub struct Modes {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Safety {
+    /// No longer used: the confirm card waits for an answer, with no
+    /// countdown (owner's decision, 2026-12-19). Kept so settings files that
+    /// have it load unchanged.
     pub confirm_countdown_secs: u32,
     pub max_steps: u32,
     pub max_replans: u32,

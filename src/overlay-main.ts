@@ -22,7 +22,6 @@ async function start(): Promise<void> {
 
   let spark = hiddenSpark;
   let leave: number | undefined;
-  let countdown: number | undefined;
   const feed = (update: SparkUpdate): void => {
     spark = nextSpark(spark, update);
     renderSpark(pointer, spark);
@@ -31,15 +30,6 @@ async function start(): Promise<void> {
       leave = window.setTimeout(() => {
         feed({ state: "gone" });
       }, SPARK_LINGER_MS);
-    }
-    // One timer runs the ring down while Juvo waits for an answer.
-    if (spark.state === "asking" && countdown === undefined) {
-      countdown = window.setInterval(() => {
-        feed({ state: "tick" });
-      }, 1000);
-    } else if (spark.state !== "asking" && countdown !== undefined) {
-      window.clearInterval(countdown);
-      countdown = undefined;
     }
   };
   renderSpark(pointer, spark);

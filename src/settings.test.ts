@@ -55,7 +55,8 @@ describe("settings screen", () => {
     expect(input("general-hotkey").value).toBe("Ctrl+Space");
     expect(input("general-wake_word_enabled").checked).toBe(true);
     expect(menu("modes-default_mode").value).toBe("assist");
-    expect(input("safety-confirm_countdown_secs").value).toBe("10");
+    // Confirmations wait for an answer: there is no countdown to set.
+    expect(root.querySelector("#safety-confirm_countdown_secs")).toBeNull();
     expect(input("privacy-crash_reports").checked).toBe(false);
     for (const control of root.querySelectorAll("input, select")) {
       expect(root.querySelector(`label[for="${control.id}"]`), control.id).not.toBeNull();

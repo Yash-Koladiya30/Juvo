@@ -133,7 +133,6 @@ mod tests {
         assert_eq!(
             said(TaskUpdate::Confirm {
                 question: "Send the email?".into(),
-                seconds: 10
             })
             .as_deref(),
             Some("Send the email?")

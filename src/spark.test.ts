@@ -52,20 +52,10 @@ describe("the Spark", () => {
     ).toEqual(hiddenSpark);
   });
 
-  it("counts the time to answer down while asking", () => {
-    let spark = after(
-      { state: "thinking", request: "r" },
-      { state: "confirm", question: "q", seconds: 10 },
-    );
-    expect(spark).toMatchObject({ state: "asking", left: 1 });
-    spark = nextSpark(nextSpark(spark, { state: "tick" }), { state: "tick" });
-    expect(spark.left).toBeCloseTo(0.8);
-    for (let i = 0; i < 20; i++) spark = nextSpark(spark, { state: "tick" });
-    expect(spark.left).toBe(0);
-    expect(nextSpark(spark, { state: "confirm_closed" })).toMatchObject({
-      state: "working",
-      left: 1,
-    });
+  it("waits for an answer while asking, then works on", () => {
+    const spark = after({ state: "thinking", request: "r" }, { state: "confirm", question: "q" });
+    expect(spark).toMatchObject({ state: "asking" });
+    expect(nextSpark(spark, { state: "confirm_closed" })).toMatchObject({ state: "working" });
   });
 
   it("holds its place when the user speaks during a task", () => {

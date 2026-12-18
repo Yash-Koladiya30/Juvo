@@ -77,7 +77,7 @@ struct Answer {
 }
 
 impl Confirmer for Answer {
-    fn confirm(&self, _: &PendingConfirmation, _: Duration) -> bool {
+    fn confirm(&self, _: &PendingConfirmation) -> bool {
         self.asked.set(self.asked.get() + 1);
         self.yes
     }
