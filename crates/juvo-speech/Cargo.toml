@@ -8,7 +8,16 @@ rust-version.workspace = true
 
 [dependencies]
 juvo-core.workspace = true
+
+# Linked statically where that works.
+[target.'cfg(not(target_os = "windows"))'.dependencies]
 sherpa-onnx = "=2.0.4"
+
+# The prebuilt static Windows library uses the static C runtime (/MT), which
+# cannot be linked together with Rust and llama.cpp (/MD). Its DLL build has
+# no such clash; the DLLs must ship next to the app (see docs/PLAN.md, M6).
+[target.'cfg(target_os = "windows")'.dependencies]
+sherpa-onnx = { version = "=2.0.4", default-features = false, features = ["shared"] }
 
 [dev-dependencies]
 tempfile = "3"

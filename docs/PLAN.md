@@ -82,7 +82,7 @@ Work top to bottom. Tick a task only when it is implemented, tested and all chec
 - [ ] Try each provider for real: ChatGPT sign-in, Ollama, LM Studio, Jan, Anthropic, OpenAI, Gemini (`juvo-bench run <provider>/<model>`)
 - [ ] Optional local MCP server so other agents can ask Juvo to act (off by default, every action through guard)
 - [ ] macOS signing + notarization + stapled `.dmg`
-- [ ] Windows MSIX and MSI signing
+- [ ] Windows MSIX and MSI signing (bundle the sherpa-onnx and ONNX Runtime DLLs that `juvo-speech` links to on Windows)
 - [ ] Auto-update with signed feeds
 - [ ] Performance pass against all SPEC targets on reference machines (both OSes)
 - [ ] User docs, privacy notice, release notes; en-US/en-GB/en-CA/en-IN + Hindi strings

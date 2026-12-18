@@ -361,11 +361,18 @@ mod tests {
 
     #[test]
     fn a_release_beats_partials_still_being_worked_out() {
-        let stt = ScriptedStt::new([Ok("op"), Ok("Open Spotify.")]).slow(Duration::from_millis(80));
+        let stt =
+            ScriptedStt::new([Ok("op"), Ok("Open Spotify.")]).slow(Duration::from_millis(300));
         let (d, rx, stt) = rig(stt);
         d.so_far(audio(1));
-        std::thread::sleep(Duration::from_millis(20));
-        // These arrive while the first snapshot is still being recognised.
+        // Wait until the first snapshot is being recognised, however slow
+        // the machine; these then arrive while it is still busy.
+        for _ in 0..500 {
+            if !stt.calls.lock().unwrap().is_empty() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
         d.so_far(audio(2));
         d.so_far(audio(3));
         d.finish(audio(4));
