@@ -121,6 +121,11 @@ impl Settings {
                 issue(&mut out, "models.planner", "no such provider");
             }
         }
+        if let Some(id) = &self.models.speech {
+            if !self.cloud.providers.iter().any(|p| p.id() == *id) {
+                issue(&mut out, "models.speech", "no such provider");
+            }
+        }
         out
     }
 
@@ -148,6 +153,7 @@ impl Settings {
                     self.models.idle_unload_secs = d.models.idle_unload_secs
                 }
                 "models.planner" => self.models.planner = None,
+                "models.speech" => self.models.speech = None,
                 _ if f.starts_with("safety.") => self.safety = d.safety.clone(),
                 _ if f.starts_with("cloud.providers[") => {
                     // Keep the provider but switch it off until the user fixes it.

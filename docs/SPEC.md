@@ -14,7 +14,7 @@ Juvo can run **entirely on the user's device**: no account, no API key, no inter
 
 ### 1.1 Principles
 
-1. **Local first, the user's choice.** Everything works offline on supported hardware. At first run the user picks who does the thinking: this computer (private, one download) or their own account (quick to start, screen content goes to that company). Nothing leaves the device unless the user chose it, the UI always says where data is going, and speech is always recognised on the device.
+1. **Local first, the user's choice.** Everything works offline on supported hardware. At first run the user picks who does the thinking: this computer (private, one download) or their own account (quick to start, screen content goes to that company). Nothing leaves the device unless the user chose it, the UI always says where data is going. Speech is recognised on the device unless the user picks an account to do it.
 2. **The user is in charge.** Juvo stops instantly when asked, pauses when the user touches the mouse or keyboard, and asks before anything consequential.
 3. **Fast where it can be.** Simple commands run without any model call. Complex tasks start acting within about a second and a half.
 4. **Accessibility before pixels.** Juvo targets real UI elements through the OS accessibility APIs. Raw coordinates are a last resort.
@@ -241,6 +241,7 @@ After each action (or batch of quick actions), Juvo captures a fresh frame + tre
 
 ### 5.9 Voice
 
+- **Ears from an account (optional):** instead of the local model, a connected OpenAI key or OpenRouter can turn speech into text. The recording is sent once, after the user has finished speaking, never while they speak; it needs the cloud switch; "Hey Juvo" is still detected on the device. An account that can hear becomes the voice when it is first chosen and no speech model is installed, so nothing has to be downloaded to start talking. A ChatGPT plan and Claude cannot take sound.
 - **Ears:** local Whisper-class STT, English (US/UK/Canadian/Indian accents) and Hindi, with voice activity detection and streaming partial transcripts. Code-mixed Hindi-English supported best-effort.
 - **Wake:** "Hey Juvo" via an open-source wake word engine with a custom-trained model; sensitivity slider; off switch.
 - **Voice (TTS):** optional local text-to-speech for summaries and confirmations. Off by default.

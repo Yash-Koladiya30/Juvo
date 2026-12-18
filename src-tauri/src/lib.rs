@@ -85,6 +85,7 @@ pub fn run() {
             accounts::accounts_models,
             accounts::accounts_use,
             accounts::accounts_set_screenshots,
+            accounts::accounts_voice,
             bar::bar_show,
             bar::bar_hide,
             bar::bar_resize,

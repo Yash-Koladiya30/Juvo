@@ -13,7 +13,7 @@ use juvo_core::providers::chatgpt::ChatGpt;
 use juvo_core::providers::chatgpt::SignInError;
 use juvo_core::providers::discover::{find_local_servers, Found};
 use juvo_core::providers::openrouter;
-use juvo_core::providers::{list_chatgpt_models, list_models};
+use juvo_core::providers::{can_transcribe, list_chatgpt_models, list_models};
 use juvo_core::settings::secrets::{provider_key, set_provider_key};
 use juvo_core::settings::{CloudProvider, CloudProviderKind as Kind, Settings, SettingsStore};
 use juvo_core::stop::StopToken;
@@ -30,7 +30,28 @@ fn services() -> Vec<CloudProvider> {
         .map(usual)
         .collect();
     all.push(openrouter::provider());
+    all.push(deepseek());
     all
+}
+
+/// DeepSeek speaks OpenAI's chat format at its own address.
+fn deepseek() -> CloudProvider {
+    CloudProvider {
+        kind: Kind::OpenAiCompatible,
+        base_url: Some("https://api.deepseek.com".into()),
+        ..usual(Kind::OpenAiCompatible)
+    }
+}
+
+/// The name of a known service that is reached as "any server".
+fn service_name(p: &CloudProvider) -> Option<&'static str> {
+    if is_openrouter(p) {
+        Some(OPENROUTER)
+    } else if p.id() == deepseek().id() {
+        Some("DeepSeek")
+    } else {
+        None
+    }
 }
 
 /// Kept for the life of the app. There is one `ChatGpt` only: its tokens
@@ -72,12 +93,17 @@ pub struct AccountRow {
     cloud: bool,
     /// Connected by signing in on the service's page, not by typing a key.
     sign_in: bool,
+    /// It can also turn speech into text.
+    speech: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AccountsStatus {
     /// The provider that plans, or `None` for Juvo's own model.
     using: Option<String>,
+    /// The provider that turns speech into text, or `None` for the model
+    /// on this computer.
+    voice: Option<String>,
     accounts: Vec<AccountRow>,
 }
 
@@ -142,8 +168,15 @@ fn provider(settings: &Settings, found: &[Found], id: &str) -> Option<CloudProvi
 /// Makes `chosen` with `model` the planner. Only a known service switches
 /// on the cloud: a program on this computer does not need it, and one that
 /// passes requests on is refused when it is used, with the reason.
-fn choose(settings: &mut Settings, mut chosen: CloudProvider, model: String) {
+///
+/// A service that can also hear becomes the voice too, unless the user
+/// already has a speech model on this computer or chose a voice before:
+/// that way nothing has to be downloaded to start talking.
+fn choose(settings: &mut Settings, mut chosen: CloudProvider, model: String, own_speech: bool) {
     let id = chosen.id();
+    if can_transcribe(&chosen) && !own_speech && settings.models.speech.is_none() {
+        settings.models.speech = Some(id.clone());
+    }
     chosen.enabled = true;
     chosen.model = Some(model);
     if is_service(&chosen) {
@@ -180,10 +213,11 @@ fn rows(settings: &Settings, accounts: &Accounts) -> Vec<AccountRow> {
             AccountRow {
                 id: p.id(),
                 kind: p.kind,
-                name: is_openrouter(&p).then(|| OPENROUTER.to_owned()),
+                name: service_name(&p).map(str::to_owned),
                 connected,
                 email,
                 sign_in: p.kind == Kind::ChatGpt || is_openrouter(&p),
+                speech: connected && can_transcribe(&p),
                 model: p.model,
                 send_screenshots: p.send_screenshots,
                 cloud: true,
@@ -203,6 +237,7 @@ fn rows(settings: &Settings, accounts: &Accounts) -> Vec<AccountRow> {
             send_screenshots: p.send_screenshots,
             cloud: false,
             sign_in: false,
+            speech: false,
         });
     }
     // A program chosen earlier that is not running now is still listed.
@@ -218,6 +253,7 @@ fn rows(settings: &Settings, accounts: &Accounts) -> Vec<AccountRow> {
                 send_screenshots: p.send_screenshots,
                 cloud: false,
                 sign_in: false,
+                speech: false,
             });
         }
     }
@@ -233,8 +269,10 @@ fn status(app: &AppHandle, accounts: &Accounts) -> AccountsStatus {
             .iter()
             .any(|p| p.id() == *id && p.enabled)
     });
+    let voice = settings.models.speech.clone();
     AccountsStatus {
         using,
+        voice,
         accounts: rows(&settings, accounts),
     }
 }
@@ -368,8 +406,17 @@ pub async fn accounts_set_key(
     let key = Secret::new(key.trim().to_owned());
     if key.expose().is_empty() {
         set_provider_key(accounts.secrets.as_ref(), &p, &key).map_err(|e| e.to_string())?;
-        if settings.models.planner.as_deref() == Some(id.as_str()) {
-            settings.models.planner = None;
+        let (plans, hears) = (
+            settings.models.planner.as_deref() == Some(id.as_str()),
+            settings.models.speech.as_deref() == Some(id.as_str()),
+        );
+        if plans || hears {
+            if plans {
+                settings.models.planner = None;
+            }
+            if hears {
+                settings.models.speech = None;
+            }
             store(&app)?
                 .save(&settings)
                 .map_err(|_| "The settings could not be saved.")?;
@@ -426,7 +473,49 @@ pub fn accounts_use(
             let model = model
                 .filter(|m| !m.trim().is_empty())
                 .ok_or("Choose a model first.")?;
-            choose(&mut settings, p, model);
+            choose(
+                &mut settings,
+                p,
+                model,
+                crate::setup::speech_installed(&app),
+            );
+        }
+    }
+    store(&app)?
+        .save(&settings)
+        .map_err(|_| "The settings could not be saved.")?;
+    Ok(status(&app, &accounts))
+}
+
+/// Chooses who turns speech into text: a connected provider that can, or
+/// `None` for the model on this computer. Juvo uses the change after a
+/// restart.
+#[tauri::command]
+pub fn accounts_voice(
+    app: AppHandle,
+    accounts: State<'_, Accounts>,
+    id: Option<String>,
+) -> Result<AccountsStatus, String> {
+    let mut settings = load_settings(&app);
+    match id {
+        None => settings.models.speech = None,
+        Some(id) => {
+            let found = accounts
+                .found
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone();
+            let p = provider(&settings, &found, &id).ok_or("No such provider.")?;
+            if !can_transcribe(&p) {
+                return Err("This account cannot turn speech into text.".into());
+            }
+            let id = p.id();
+            if !settings.cloud.providers.iter().any(|s| s.id() == id) {
+                settings.cloud.providers.push(p);
+            }
+            // The user's voice goes to this service: that is the cloud.
+            settings.cloud.enabled = true;
+            settings.models.speech = Some(id);
         }
     }
     store(&app)?
@@ -476,7 +565,7 @@ mod tests {
     fn choosing_a_service_switches_the_cloud_on_and_makes_it_the_planner() {
         let mut s = Settings::default();
         assert!(!s.cloud.enabled);
-        choose(&mut s, usual(Kind::Anthropic), "some-model".into());
+        choose(&mut s, usual(Kind::Anthropic), "some-model".into(), false);
         assert!(s.cloud.enabled);
         assert_eq!(s.models.planner.as_deref(), Some("anthropic"));
         let p = &s.cloud.providers[0];
@@ -484,7 +573,7 @@ mod tests {
         assert_eq!(p.model.as_deref(), Some("some-model"));
         assert!(s.validate().is_empty());
         // Choosing again changes the model and adds nothing.
-        choose(&mut s, usual(Kind::Anthropic), "other".into());
+        choose(&mut s, usual(Kind::Anthropic), "other".into(), false);
         assert_eq!(s.cloud.providers.len(), 1);
         assert_eq!(s.cloud.providers[0].model.as_deref(), Some("other"));
     }
@@ -492,7 +581,7 @@ mod tests {
     #[test]
     fn choosing_a_program_on_this_computer_leaves_the_cloud_off() {
         let mut s = Settings::default();
-        choose(&mut s, local(), "llava".into());
+        choose(&mut s, local(), "llava".into(), false);
         assert!(!s.cloud.enabled);
         assert_eq!(s.models.planner.as_deref(), Some("ollama"));
         assert!(s.validate().is_empty());
@@ -553,9 +642,47 @@ mod tests {
         };
         assert!(!is_service(&other) && !is_openrouter(&other));
         let mut s = Settings::default();
-        choose(&mut s, router.clone(), "some/model".into());
+        choose(&mut s, router.clone(), "some/model".into(), false);
         assert!(s.cloud.enabled);
         assert_eq!(s.models.planner, Some(router.id()));
         assert!(s.validate().is_empty());
+    }
+
+    #[test]
+    fn an_account_that_can_hear_becomes_the_voice_unless_one_is_there() {
+        // Claude cannot hear: the voice stays on this computer.
+        let mut s = Settings::default();
+        choose(&mut s, usual(Kind::Anthropic), "m".into(), false);
+        assert_eq!(s.models.speech, None);
+        // OpenAI and OpenRouter can.
+        let mut s = Settings::default();
+        choose(&mut s, usual(Kind::OpenAi), "m".into(), false);
+        assert_eq!(s.models.speech.as_deref(), Some("openai"));
+        assert!(s.validate().is_empty());
+        // A voice chosen earlier is kept.
+        choose(&mut s, openrouter::provider(), "m".into(), false);
+        assert_eq!(s.models.speech.as_deref(), Some("openai"));
+        // With a speech model already on this computer, nothing changes.
+        let mut s = Settings::default();
+        choose(&mut s, usual(Kind::OpenAi), "m".into(), true);
+        assert_eq!(s.models.speech, None);
+        // The ChatGPT plan does not allow sound.
+        let mut s = Settings::default();
+        choose(&mut s, usual(Kind::ChatGpt), "m".into(), false);
+        assert_eq!(s.models.speech, None);
+    }
+
+    #[test]
+    fn deepseek_is_a_known_service_with_a_key_not_a_sign_in() {
+        let d = deepseek();
+        assert!(is_service(&d) && !is_openrouter(&d));
+        assert_eq!(service_name(&d), Some("DeepSeek"));
+        assert_eq!(service_name(&openrouter::provider()), Some("OpenRouter"));
+        assert_eq!(service_name(&usual(Kind::OpenAi)), None);
+        assert!(!can_transcribe(&d));
+        let mut s = Settings::default();
+        choose(&mut s, d, "deepseek-flash".into(), false);
+        assert!(s.cloud.enabled && s.validate().is_empty());
+        assert_eq!(s.models.speech, None);
     }
 }

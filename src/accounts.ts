@@ -19,11 +19,15 @@ export interface AccountRow {
   cloud: boolean;
   /** Connected on the service's own page, not by typing a key. */
   sign_in: boolean;
+  /** It can also turn speech into text. */
+  speech: boolean;
 }
 
 export interface AccountsStatus {
   /** The account that plans, or null for Juvo's own model. */
   using: string | null;
+  /** The account that turns speech into text, or null for this computer. */
+  voice: string | null;
   accounts: AccountRow[];
 }
 
@@ -38,6 +42,8 @@ export interface AccountsView {
   /** The account something is being done with, or "find". */
   busy: string | null;
   problem: string | null;
+  /** The voice was changed: Juvo uses that after a restart. */
+  voiceChanged: boolean;
 }
 
 export interface AccountsActions {
@@ -50,10 +56,13 @@ export interface AccountsActions {
   use: (id: string, model: string) => void;
   setScreenshots: (id: string, send: boolean) => void;
   find: () => void;
+  /** Who turns speech into text: an account, or null for this computer. */
+  setVoice: (id: string | null) => void;
+  restart: () => void;
 }
 
 export function firstAccounts(status: AccountsStatus): AccountsView {
-  return { status, models: {}, picked: {}, busy: null, problem: null };
+  return { status, models: {}, picked: {}, busy: null, problem: null, voiceChanged: false };
 }
 
 const KIND_TEXT: Record<AccountKind, { title: string; why: string }> = {
@@ -67,9 +76,11 @@ const KIND_TEXT: Record<AccountKind, { title: string; why: string }> = {
 };
 
 function accountWhy(row: AccountRow): string {
-  // A named service of the "any server" kind is OpenRouter.
+  // Named services of the "any server" kind: OpenRouter signs in, others take a key.
   if (row.cloud && row.kind === "open_ai_compatible") {
-    return "One sign-in for Claude, Gemini, GPT and more. Your OpenRouter credits pay.";
+    return row.sign_in
+      ? "One sign-in for Claude, Gemini, GPT and more. Your OpenRouter credits pay."
+      : `With a ${accountTitle(row)} API key.`;
   }
   return KIND_TEXT[row.kind].why;
 }
@@ -219,6 +230,68 @@ function accountRow(
   return item;
 }
 
+/** Who hears: the model on this computer, or an account that can. */
+function voiceSection(view: AccountsView, actions: AccountsActions): HTMLElement {
+  const section = el("section", "juvo-setup-section");
+  section.append(el("h2", "juvo-setup-heading", "Who hears you"));
+  const list = el("ul", "juvo-setup-list");
+  const { voice, accounts } = view.status;
+  const local = voice === null;
+  const own = row(
+    "On this computer",
+    "Private, works offline. Needs a 360 MB download.",
+    local ? "In use" : "",
+    local,
+  );
+  if (!local) {
+    const buttons = el("div", "juvo-setup-buttons");
+    buttons.append(
+      button("Hear on this computer", () => {
+        actions.setVoice(null);
+      }),
+    );
+    own.append(buttons);
+  }
+  list.append(own);
+  const able = accounts.filter((a) => a.speech || a.id === voice);
+  for (const account of able) {
+    const title = accountTitle(account);
+    const inUse = voice === account.id;
+    const item = row(
+      `Through ${title}`,
+      `No download. What you say goes to ${title}, once you have finished speaking.`,
+      inUse ? "In use" : "",
+      inUse,
+    );
+    if (!inUse) {
+      const buttons = el("div", "juvo-setup-buttons");
+      buttons.append(
+        button(`Hear through ${title}`, () => {
+          actions.setVoice(account.id);
+        }),
+      );
+      item.append(buttons);
+    }
+    list.append(item);
+  }
+  section.append(list);
+  if (view.voiceChanged) {
+    const buttons = el("div", "juvo-setup-buttons");
+    buttons.append(button("Restart Juvo to use this", actions.restart, true));
+    section.append(buttons);
+  }
+  section.append(
+    el(
+      "p",
+      "juvo-setup-note",
+      able.length === 0
+        ? "Only an OpenAI key or OpenRouter can hear for Juvo. A ChatGPT plan and Claude cannot take sound, so with those Juvo hears on this computer, or you type."
+        : "“Hey Juvo” is always listened for on this computer. Nothing you say is saved.",
+    ),
+  );
+  return section;
+}
+
 export function renderAccounts(
   root: HTMLElement,
   view: AccountsView,
@@ -264,5 +337,5 @@ export function renderAccounts(
         : "Nothing leaves this computer. Claude and Gemini plans cannot be used by other apps: use an API key, or OpenRouter.",
     ),
   );
-  root.replaceChildren(section);
+  root.replaceChildren(section, voiceSection(view, actions));
 }

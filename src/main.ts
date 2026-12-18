@@ -194,8 +194,23 @@ async function startAccounts(
     find: () => {
       run("find", "accounts_find");
     },
+    setVoice: (id) => {
+      const before = view.status.voice;
+      show({ ...view, problem: null });
+      invoke<AccountsStatus>("accounts_voice", { id })
+        .then((status) => {
+          view = { ...view, voiceChanged: view.voiceChanged || status.voice !== before };
+          settle(status);
+        })
+        .catch(fail);
+    },
+    restart: () => {
+      ask("setup_restart");
+    },
   };
   settle(view.status);
+  // AI programs already running on this computer are found without asking.
+  run("find", "accounts_find");
   await listen<AccountsUpdate>("accounts", (event) => {
     if (event.payload.state === "signed_in") {
       void invoke<AccountsStatus>("accounts_status").then(settle);

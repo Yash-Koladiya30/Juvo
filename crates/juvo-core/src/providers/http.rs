@@ -141,6 +141,23 @@ impl Http {
         self.json(self.send(path, body)?)
     }
 
+    /// Posts a body that is not JSON (a form with a file in it).
+    pub fn post_bytes(
+        &self,
+        path: &str,
+        content_type: &str,
+        body: &[u8],
+    ) -> Result<Value, Failure> {
+        let url = format!("{}{path}", self.base.as_str());
+        self.json(self.signed(|headers| {
+            let mut req = self.agent.post(&url).header("content-type", content_type);
+            for (k, v) in headers {
+                req = req.header(*k, v);
+            }
+            req.send(body)
+        })?)
+    }
+
     /// Posts and returns the answer as it arrives. Dropping the reader
     /// closes the connection, which stops the model.
     pub fn stream(&self, path: &str, body: &Value) -> Result<BufReader<impl Read>, Failure> {

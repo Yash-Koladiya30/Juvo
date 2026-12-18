@@ -18,6 +18,7 @@ function account(over: Partial<AccountRow> & Pick<AccountRow, "id" | "kind">): A
     send_screenshots: true,
     cloud: true,
     sign_in: over.kind === "chat_gpt",
+    speech: false,
     ...over,
   };
 }
@@ -25,6 +26,7 @@ function account(over: Partial<AccountRow> & Pick<AccountRow, "id" | "kind">): A
 function status(over: Partial<AccountsStatus> = {}): AccountsStatus {
   return {
     using: null,
+    voice: null,
     accounts: [
       account({ id: "chatgpt", kind: "chat_gpt" }),
       account({ id: "anthropic", kind: "anthropic" }),
@@ -45,6 +47,8 @@ function draw(view: AccountsView) {
     use: vi.fn(),
     setScreenshots: vi.fn(),
     find: vi.fn(),
+    setVoice: vi.fn(),
+    restart: vi.fn(),
   };
   renderAccounts(root, view, actions);
   const labels = (): string[] => [...root.querySelectorAll("button")].map((b) => b.textContent);
@@ -185,5 +189,46 @@ describe("accounts", () => {
     expect(root.querySelector('input[type="password"]')).toBeNull();
     press("Sign in with OpenRouter");
     expect(actions.signIn).toHaveBeenCalledWith("openai_compatible.abc");
+  });
+
+  it("hears on this computer unless an account that can is chosen", () => {
+    const { root, labels } = draw(firstAccounts(status()));
+    expect(root.textContent).toContain("Who hears you");
+    // Neither a ChatGPT plan nor Claude can take sound.
+    expect(labels().some((l) => l.startsWith("Hear through"))).toBe(false);
+    expect(root.textContent).toContain("cannot take sound");
+  });
+
+  it("offers the voice through an account that can hear, and says where it goes", () => {
+    const openai = account({ id: "openai", kind: "open_ai", connected: true, speech: true });
+    const { root, actions, press } = draw(firstAccounts(status({ accounts: [openai] })));
+    expect(root.textContent).toContain("What you say goes to OpenAI");
+    press("Hear through OpenAI");
+    expect(actions.setVoice).toHaveBeenCalledWith("openai");
+  });
+
+  it("shows the voice in use, the way back, and the restart it needs", () => {
+    const openai = account({ id: "openai", kind: "open_ai", connected: true, speech: true });
+    const view: AccountsView = {
+      ...firstAccounts(status({ voice: "openai", accounts: [openai] })),
+      voiceChanged: true,
+    };
+    const { actions, press, labels } = draw(view);
+    expect(labels()).not.toContain("Hear through OpenAI");
+    press("Hear on this computer");
+    expect(actions.setVoice).toHaveBeenCalledWith(null);
+    press("Restart Juvo to use this");
+    expect(actions.restart).toHaveBeenCalledOnce();
+  });
+
+  it("names a key-only service by its own name", () => {
+    const deepseek = account({
+      id: "openai_compatible.d",
+      kind: "open_ai_compatible",
+      name: "DeepSeek",
+    });
+    const { root } = draw(firstAccounts(status({ accounts: [deepseek] })));
+    expect(root.textContent).toContain("With a DeepSeek API key.");
+    expect(root.querySelector('input[aria-label="API key for DeepSeek"]')).not.toBeNull();
   });
 });

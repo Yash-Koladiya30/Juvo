@@ -71,6 +71,6 @@ export function renderChoice(root: HTMLElement, choose: (path: ThinkingPath) => 
   const note = document.createElement("p");
   note.className = "juvo-setup-note";
   note.textContent =
-    "Your voice stays on this computer either way. Password fields are never read. You can change this later in Setup.";
+    "You also choose who hears you: this computer, or an account that can. Password fields are never read. You can change all of this later in Setup.";
   root.replaceChildren(heading, cards, note);
 }

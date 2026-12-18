@@ -7,13 +7,15 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use juvo_core::ears::{Dictation, DictationEvent, HoldTiming, PushToTalk, TalkEvent};
+use juvo_core::ears::{Dictation, DictationEvent, HoldTiming, PushToTalk, SpeechToText, TalkEvent};
 use juvo_core::hardware;
 use juvo_core::models::{Downloader, Manifest, ModelRole};
 use juvo_core::platform::{
     GlobalHotkey, OsHotkey, OsMicrophone, OsPermissions, Permission, Permissions, PlatformError,
     PlatformResult,
 };
+use juvo_core::providers::connect_speech;
+use juvo_core::settings::secrets::provider_key;
 use juvo_core::settings::Hotkey;
 use juvo_core::settings::SpeechLanguage;
 use juvo_core::stop::StopToken;
@@ -117,6 +119,9 @@ struct Hearing {
     wake: Mutex<Option<WakeListener>>,
     /// The talk key is held: the wake word stays out of the way.
     key_held: AtomicBool,
+    /// Speech goes to a service the user chose. It is then sent once, when
+    /// the user has finished, never while they are still speaking.
+    remote: AtomicBool,
 }
 
 type Speech = Arc<Hearing>;
@@ -251,6 +256,23 @@ fn start_wake(app: &AppHandle, speech: &Speech, sensitivity: f32) -> Option<()> 
     Some(())
 }
 
+/// What turns speech into text: the service the user chose, or the model
+/// on this computer. Never one in place of the other: if the chosen one
+/// cannot be used, there is no speech until the user changes it in Setup.
+fn recogniser(app: &AppHandle, speech: &Speech) -> Option<Arc<dyn SpeechToText>> {
+    let settings = crate::accounts::load_settings(app);
+    if let Some(id) = &settings.models.speech {
+        let provider = settings.cloud.providers.iter().find(|p| p.id() == *id)?;
+        let accounts = app.try_state::<crate::accounts::Accounts>()?;
+        let key = provider_key(accounts.secrets.as_ref(), provider).ok()?;
+        let stt = connect_speech(provider, key.as_ref(), settings.cloud.enabled).ok()?;
+        speech.remote.store(true, Ordering::SeqCst);
+        return Some(Arc::new(stt));
+    }
+    let (id, files) = models_dir(app).and_then(|root| speech_model(&root))?;
+    Some(Arc::new(LocalStt::load(id, files).ok()?))
+}
+
 /// Loads the speech models in the background, so the app opens at once.
 fn load_speech(
     app: &AppHandle,
@@ -262,14 +284,11 @@ fn load_speech(
     let _ = std::thread::Builder::new()
         .name("juvo-speech-load".into())
         .spawn(move || {
-            let Some((id, files)) = models_dir(&app).and_then(|root| speech_model(&root)) else {
-                return;
-            };
-            let Ok(stt) = LocalStt::load(id, files) else {
+            let Some(stt) = recogniser(&app, &speech) else {
                 return;
             };
             let ui = app.clone();
-            let dictation = Dictation::start(Arc::new(stt), languages, move |e| {
+            let dictation = Dictation::start(stt, languages, move |e| {
                 let update = said(e);
                 let request = match &update {
                     Update::Said { text, .. } => Some(text.clone()),
@@ -302,6 +321,7 @@ fn on_talk(app: &AppHandle, speech: &Speech, event: &TalkEvent) {
         _ => {}
     }
     let recognising = match event {
+        TalkEvent::SoFar(_) if speech.remote.load(Ordering::SeqCst) => false,
         TalkEvent::SoFar(u) => with_speech(speech, |d| d.so_far(u.clone())),
         TalkEvent::Heard(u) => with_speech(speech, |d| d.finish(u.clone())),
         TalkEvent::Cancelled | TalkEvent::Failed(_) => with_speech(speech, Dictation::cancel),

@@ -54,7 +54,7 @@ Juvo asks once, on first start. There is no hidden default, and Juvo has no serv
 | Claude, OpenAI, Gemini      | Your API key, kept in the system keychain    | Your key     |
 | Ollama, LM Studio and alike | Found by itself when running on your machine | Nobody       |
 
-Your voice is turned into text on your computer in every case. The Juvo Bar always shows where a request goes.
+Your voice is turned into text on your computer, unless you pick an account to hear for you (an OpenAI key or OpenRouter can). The Juvo Bar always shows where a request goes.
 
 ## You stay in charge
 

@@ -148,6 +148,9 @@ pub struct Models {
     pub idle_unload_secs: u32,
     /// Which model plans: a [`CloudProvider::id`], or `None` for Juvo's own.
     pub planner: Option<String>,
+    /// Who turns speech into text: a [`CloudProvider::id`], or `None` for
+    /// the model on this computer.
+    pub speech: Option<String>,
 }
 
 impl Default for Models {
@@ -156,6 +159,7 @@ impl Default for Models {
             tier_override: None,
             idle_unload_secs: 300,
             planner: None,
+            speech: None,
         }
     }
 }

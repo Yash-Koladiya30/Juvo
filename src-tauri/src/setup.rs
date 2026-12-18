@@ -66,8 +66,9 @@ pub struct Setup(Mutex<Option<StopToken>>);
 /// its picture reader, which the planner does not use yet.
 ///
 /// With `own_planner` false the user plans with their own account or
-/// program, and Juvo's planner is not needed.
-fn wanted(manifest: &Manifest, own_planner: bool) -> Vec<ModelEntry> {
+/// program, and Juvo's planner is not needed; with `own_speech` false an
+/// account turns speech into text, and the speech model is not needed.
+fn wanted(manifest: &Manifest, own_planner: bool, own_speech: bool) -> Vec<ModelEntry> {
     let tier = hardware::tier_for(&hardware::detect());
     [
         ModelRole::SpeechToText,
@@ -76,6 +77,7 @@ fn wanted(manifest: &Manifest, own_planner: bool) -> Vec<ModelEntry> {
     ]
     .into_iter()
     .filter(|role| own_planner || *role != ModelRole::Planner)
+    .filter(|role| own_speech || *role != ModelRole::SpeechToText)
     .filter_map(|role| manifest.recommended(role, tier))
     .map(|m| {
         let mut m = m.clone();
@@ -89,6 +91,22 @@ fn wanted(manifest: &Manifest, own_planner: bool) -> Vec<ModelEntry> {
 
 fn own_planner(app: &AppHandle) -> bool {
     crate::accounts::load_settings(app).models.planner.is_none()
+}
+
+fn own_speech(app: &AppHandle) -> bool {
+    crate::accounts::load_settings(app).models.speech.is_none()
+}
+
+/// A speech model for this machine is already on this computer.
+pub fn speech_installed(app: &AppHandle) -> bool {
+    let (Ok(manifest), Some(root)) = (Manifest::bundled(), models_dir(app)) else {
+        return false;
+    };
+    let downloads = Downloader::new(root, StopToken::new());
+    let tier = hardware::tier_for(&hardware::detect());
+    manifest
+        .installed_choice(ModelRole::SpeechToText, tier, |m| downloads.is_installed(m))
+        .is_some()
 }
 
 fn permissions() -> Vec<PermissionRow> {
@@ -116,7 +134,7 @@ pub fn setup_status(app: AppHandle, setup: State<'_, Setup>) -> SetupStatus {
     let models = match (Manifest::bundled(), models_dir(&app)) {
         (Ok(manifest), Some(root)) => {
             let downloads = Downloader::new(root, StopToken::new());
-            wanted(&manifest, own_planner(&app))
+            wanted(&manifest, own_planner(&app), own_speech(&app))
                 .iter()
                 .map(|m| ModelRow {
                     id: m.id.clone(),
@@ -160,7 +178,7 @@ pub fn setup_download(
         .name("juvo-setup-download".into())
         .spawn(move || {
             let downloads = Downloader::new(root, stop);
-            for model in wanted(&manifest, planner && own_planner(&ui)) {
+            for model in wanted(&manifest, planner && own_planner(&ui), own_speech(&ui)) {
                 if downloads.is_installed(&model) {
                     continue;
                 }
@@ -271,7 +289,7 @@ mod tests {
     fn wants_speech_wake_and_a_planner_without_its_picture_reader() {
         let manifest = Manifest::bundled().unwrap();
         let roles = |own| {
-            wanted(&manifest, own)
+            wanted(&manifest, own, true)
                 .iter()
                 .map(|m| m.role)
                 .collect::<Vec<_>>()
@@ -280,7 +298,14 @@ mod tests {
             roles(false),
             vec![ModelRole::SpeechToText, ModelRole::WakeWord]
         );
-        let wanted = wanted(&manifest, true);
+        assert_eq!(
+            wanted(&manifest, true, false)
+                .iter()
+                .map(|m| m.role)
+                .collect::<Vec<_>>(),
+            vec![ModelRole::WakeWord, ModelRole::Planner]
+        );
+        let wanted = wanted(&manifest, true, true);
         let roles: Vec<ModelRole> = wanted.iter().map(|m| m.role).collect();
         assert_eq!(
             roles,

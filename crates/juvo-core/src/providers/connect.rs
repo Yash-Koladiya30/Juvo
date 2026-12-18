@@ -13,6 +13,7 @@ use super::ollama::{self, Ollama};
 use super::openai::{self, can_chat, Flavor, OpenAi};
 use super::remote::{Api, RemoteModel};
 use super::responses::Responses;
+use super::transcribe::RemoteStt;
 use super::{Destination, ModelInfo};
 use crate::brain::model::ModelError;
 use crate::platform::{PlatformError, Secret, SecretStore};
@@ -41,6 +42,8 @@ pub enum ConnectError {
     NoKey,
     #[error("sign in with ChatGPT first")]
     NotSignedIn,
+    #[error("this account cannot turn speech into text")]
+    NoSpeech,
     #[error("the server address {0}")]
     Address(&'static str),
     #[error(transparent)]
@@ -175,6 +178,36 @@ pub fn connect(
             api,
         ),
         destination,
+    })
+}
+
+/// Whether this provider can turn speech into text for Juvo: OpenAI with
+/// an API key, and OpenRouter. The others either take no sound (Anthropic),
+/// do not allow it for this kind of sign-in (the ChatGPT plan), or have
+/// not been built yet.
+pub fn can_transcribe(provider: &CloudProvider) -> bool {
+    match provider.kind {
+        Kind::OpenAi => provider.base_url.is_none(),
+        Kind::OpenAiCompatible => provider.id() == super::openrouter::provider().id(),
+        _ => false,
+    }
+}
+
+/// Connects to a provider for speech-to-text. The user's voice then leaves
+/// this computer, so it needs the cloud switch like everything else.
+pub fn connect_speech(
+    provider: &CloudProvider,
+    key: Option<&Secret>,
+    allow_cloud: bool,
+) -> Result<RemoteStt, ConnectError> {
+    if !can_transcribe(provider) {
+        return Err(ConnectError::NoSpeech);
+    }
+    let server = Server::new(provider, key, allow_cloud)?;
+    Ok(if provider.kind == Kind::OpenAi {
+        RemoteStt::openai(server.http, &server.destination)
+    } else {
+        RemoteStt::openrouter(server.http, &server.destination)
     })
 }
 

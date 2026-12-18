@@ -27,13 +27,15 @@ mod responses;
 mod stream;
 #[cfg(test)]
 mod test_server;
+mod transcribe;
 
 pub use base_url::BaseUrl;
 pub use connect::{
-    connect, connect_chatgpt, connect_planner, list_chatgpt_models, list_models, ConnectError,
-    Connection,
+    can_transcribe, connect, connect_chatgpt, connect_planner, connect_speech, list_chatgpt_models,
+    list_models, ConnectError, Connection,
 };
 pub use remote::RemoteModel;
+pub use transcribe::RemoteStt;
 
 /// Where a request goes. The bar shows this for every request.
 #[derive(Debug, Clone, PartialEq, Eq)]
