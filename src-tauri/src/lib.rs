@@ -1,5 +1,6 @@
 //! Tauri shell for Juvo. Keeps OS and model logic in `juvo-core`.
 
+mod activity;
 mod brain;
 mod listening;
 mod overlay;
@@ -35,6 +36,7 @@ pub fn run() {
             let settings = load_settings(app);
             // Loading repairs a bad hotkey, so this only fails on a bug.
             let hotkey = Hotkey::parse(&settings.general.hotkey)?;
+            activity::prune(app.handle(), settings.privacy.audit_retention_days);
             // Juvo works without the overlay; it only loses its drawings.
             let _ = overlay::open(app.handle());
             app.manage(Brain::start(app.handle(), &settings));
@@ -61,6 +63,9 @@ pub fn run() {
             app_info,
             listening::listening_status,
             listening::cancel_listening,
+            activity::activity_list,
+            activity::activity_export,
+            activity::activity_delete_all,
             brain::ask,
             brain::answer_confirm,
             brain::resume_task,

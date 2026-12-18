@@ -6,7 +6,6 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use juvo_core::audit::AuditLog;
 use juvo_core::brain::conductor::{Conductor, ConductorSettings, ModelSource};
 use juvo_core::brain::model::Model;
 use juvo_core::hardware;
@@ -79,11 +78,7 @@ impl Brain {
         let platform = Arc::new(OsPlatform::new(Box::new(overlay)));
         let root = models_dir(app);
         let model: ModelSource = Box::new(move || load_planner(root.clone()));
-        let audit = app
-            .path()
-            .app_data_dir()
-            .ok()
-            .map(|d| AuditLog::new(d.join("audit")));
+        let audit = crate::activity::log(app);
         let ui = app.clone();
         let conductor = Conductor::start(
             platform,

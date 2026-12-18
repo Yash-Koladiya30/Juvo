@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderShell } from "./app";
+import { renderShell, renderTabs } from "./app";
 
 describe("renderShell", () => {
   it("shows the app name and version", () => {
@@ -14,5 +14,17 @@ describe("renderShell", () => {
     root.textContent = "old";
     renderShell(root, { name: "Juvo", version: "0.1.0" });
     expect(root.textContent).not.toContain("old");
+  });
+});
+
+describe("renderTabs", () => {
+  it("marks the selected tab and reports clicks", () => {
+    const root = document.createElement("nav");
+    const picked: string[] = [];
+    renderTabs(root, ["Juvo", "Activity"], "Juvo", (tab) => picked.push(tab));
+    const tabs = [...root.querySelectorAll("[role=tab]")];
+    expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["true", "false"]);
+    (tabs[1] as HTMLButtonElement).click();
+    expect(picked).toEqual(["Activity"]);
   });
 });

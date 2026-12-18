@@ -1,6 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { renderShell, type AppInfo } from "./app";
+import {
+  emptyActivity,
+  renderActivity,
+  type ActivityActions,
+  type ActivityEntry,
+  type ActivityView,
+} from "./activity";
+import { renderShell, renderTabs, type AppInfo } from "./app";
 import { firstBar, nextBar, renderBar, type BarActions, type BarUpdate, type Mode } from "./bar";
 import type { ListeningStatus } from "./listening";
 
@@ -54,6 +61,58 @@ async function startBar(root: HTMLElement): Promise<void> {
   });
 }
 
+/** The activity log: loaded each time its tab is opened. */
+function startActivity(root: HTMLElement): () => void {
+  let view: ActivityView = emptyActivity;
+  const show = (next: ActivityView): void => {
+    view = next;
+    renderActivity(root, view, actions);
+  };
+  const load = (): void => {
+    invoke<ActivityEntry[]>("activity_list")
+      .then((entries) => {
+        show({ ...view, entries, confirmingDelete: false });
+      })
+      .catch((problem: unknown) => {
+        show({ ...view, notice: String(problem) });
+      });
+  };
+  const actions: ActivityActions = {
+    setFilter: (filter) => {
+      show({ ...view, filter });
+    },
+    exportAll: () => {
+      invoke<string>("activity_export")
+        .then((path) => {
+          show({ ...view, notice: `Saved to ${path}` });
+        })
+        .catch((problem: unknown) => {
+          show({ ...view, notice: String(problem) });
+        });
+    },
+    askDelete: () => {
+      show({ ...view, confirmingDelete: true });
+    },
+    answerDelete: (confirmed) => {
+      if (!confirmed) {
+        show({ ...view, confirmingDelete: false });
+        return;
+      }
+      invoke("activity_delete_all")
+        .then(() => {
+          show({ ...emptyActivity, notice: "The activity log was deleted." });
+        })
+        .catch((problem: unknown) => {
+          show({ ...view, confirmingDelete: false, notice: String(problem) });
+        });
+    },
+  };
+  show(view);
+  return load;
+}
+
+const TABS = ["Juvo", "Activity"] as const;
+
 async function boot(): Promise<void> {
   const root = document.getElementById("app");
   if (!root) return;
@@ -66,9 +125,21 @@ async function boot(): Promise<void> {
     return;
   }
   renderShell(root, info);
+  const tabs = document.createElement("nav");
   const bar = document.createElement("section");
   bar.setAttribute("aria-label", "Juvo Bar");
-  root.append(bar);
+  const activity = document.createElement("section");
+  activity.setAttribute("aria-label", "Activity");
+  activity.hidden = true;
+  root.append(tabs, bar, activity);
+  const loadActivity = startActivity(activity);
+  const select = (tab: string): void => {
+    renderTabs(tabs, TABS, tab, select);
+    bar.hidden = tab !== "Juvo";
+    activity.hidden = tab !== "Activity";
+    if (tab === "Activity") loadActivity();
+  };
+  select("Juvo");
   await startBar(bar);
 }
 

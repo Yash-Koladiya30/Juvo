@@ -21,13 +21,14 @@ body {
   margin: 0;
   min-height: 100vh;
   display: grid;
-  place-items: center;
+  justify-items: center;
+  align-content: start;
   padding: 24px 16px;
   box-sizing: border-box;
 }
 
 #app {
-  width: min(100%, 620px);
+  width: min(100%, 760px);
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -46,6 +47,125 @@ body {
   font-size: 0.8rem;
   color: var(--juvo-fog);
   margin: 0;
+}
+
+/* ---- Tabs ------------------------------------------------------------ */
+
+.juvo-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--juvo-line);
+}
+
+.juvo-tab {
+  font: 500 0.9rem var(--juvo-ui);
+  padding: 8px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--juvo-fog);
+  cursor: pointer;
+}
+
+.juvo-tab[aria-selected="true"] {
+  color: var(--juvo-white);
+  border-bottom-color: var(--juvo-sky);
+}
+
+.juvo-tab:focus-visible {
+  outline: 2px solid var(--juvo-sky);
+  outline-offset: -2px;
+}
+
+/* ---- Activity log ------------------------------------------------------ */
+
+.juvo-activity {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.juvo-activity-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.juvo-field {
+  font: 400 0.9rem var(--juvo-ui);
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--juvo-line);
+  background: var(--juvo-slate);
+  color: var(--juvo-white);
+  min-width: 0;
+}
+
+.juvo-field:focus-visible {
+  outline: 2px solid var(--juvo-sky);
+  outline-offset: 1px;
+}
+
+.juvo-activity-ask {
+  font-weight: 500;
+}
+
+.juvo-button-danger {
+  background: var(--juvo-white);
+  border-color: var(--juvo-white);
+  color: var(--juvo-night);
+}
+
+.juvo-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.juvo-activity-count,
+.juvo-activity-notice {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--juvo-fog);
+}
+
+.juvo-activity-notice {
+  color: var(--juvo-mist);
+}
+
+.juvo-activity-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.juvo-activity-table th {
+  text-align: left;
+  font: 500 0.72rem var(--juvo-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--juvo-fog);
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--juvo-line);
+}
+
+.juvo-activity-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--juvo-slate);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.juvo-activity-table td:first-child {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--juvo-fog);
+}
+
+.juvo-activity-table td[data-result="denied"],
+.juvo-activity-table td[data-result="failed"],
+.juvo-activity-table td[data-result="cancelled"] {
+  color: var(--juvo-fog);
 }
 
 /* ---- Juvo Bar -------------------------------------------------------- */
