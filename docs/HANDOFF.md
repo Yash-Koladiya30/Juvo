@@ -64,7 +64,10 @@ exFAT has no symlinks. Git, ESLint and Vitest ignore those files. Two things nee
 - Freefall study notes are in `docs/research/freefall.md`. Don't re-read their code unless
   needed, and never copy code, prompts, UI or formats.
 - Keep the dev build small (`[profile.dev]` uses line-tables debug info). If the disk fills,
-  `cargo clean` is safe.
+  `cargo clean` is safe. On the first Mac the disk is small: `target/debug` reached 12 GB in
+  one day and, together with model downloads, filled the disk, which made unrelated tests
+  fail. Check `df -h /` before downloading models, and delete models that lost a benchmark
+  (their results stay in `bench/results`).
 
 ## Progress
 
