@@ -436,6 +436,7 @@ impl Session<'_> {
             InstantIntent::Again => vec![repeat_of(ctx.recent.last())?],
             InstantIntent::Actions(a) => a,
         };
+        let summary = instant_summary(&actions);
         // Reading the screen is slow; instant actions only need it when a
         // repeated action names an element.
         let observe_start = Instant::now();
@@ -525,7 +526,7 @@ impl Session<'_> {
                 }
             }
         }
-        Some(TurnResult::Done("done".into()))
+        Some(TurnResult::Done(summary))
     }
 
     /// Plans and executes one turn against the current screen.
@@ -855,3 +856,17 @@ impl Session<'_> {
 
 #[cfg(test)]
 mod tests;
+
+/// What an instant command did, in a few words for the bar. Typed text is
+/// not repeated.
+fn instant_summary(actions: &[Action]) -> String {
+    match actions {
+        [Action::Open { app, .. }] => format!("Opened {app}."),
+        [Action::Scroll { direction, .. }] => {
+            format!("Scrolled {}.", format!("{direction:?}").to_lowercase())
+        }
+        [Action::Key { keys, .. }] => format!("Pressed {}.", keys.join("+")),
+        [Action::Type { .. }] => "Typed it.".into(),
+        _ => "Done.".into(),
+    }
+}

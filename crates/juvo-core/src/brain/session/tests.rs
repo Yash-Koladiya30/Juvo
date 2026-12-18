@@ -516,3 +516,17 @@ fn a_turn_that_only_talks_or_only_shows_ends_the_task() {
     let (r, _) = turn(&p, Mode::Assist, click(save) + say);
     assert_eq!(r, TurnResult::LookAgain);
 }
+
+#[test]
+fn instant_commands_say_what_they_did() {
+    use crate::brain::instant::{recognize, InstantIntent};
+    let said = |request: &str| match recognize(request) {
+        Some(InstantIntent::Actions(a)) => super::instant_summary(&a),
+        _ => panic!("{request} is not an instant command"),
+    };
+    assert_eq!(said("open the calculator"), "Opened Calculator.");
+    assert_eq!(said("scroll down"), "Scrolled down.");
+    assert_eq!(said("copy"), "Pressed ctrl+c.");
+    let typed = said("type my secret plan");
+    assert!(!typed.contains("secret"), "typed text is not repeated");
+}
