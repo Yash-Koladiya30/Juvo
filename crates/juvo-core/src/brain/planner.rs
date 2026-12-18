@@ -64,6 +64,8 @@ pub struct PlanInput {
     pub history: Vec<String>,
     /// What the user asked Juvo to remember, in their words.
     pub notes: Vec<String>,
+    /// The user's recent requests, oldest first.
+    pub recent: Vec<String>,
     pub max_tokens: u32,
 }
 
@@ -77,6 +79,7 @@ impl PlanInput {
             screenshot: None,
             history: Vec::new(),
             notes: Vec::new(),
+            recent: Vec::new(),
             max_tokens: 400,
         }
     }
@@ -95,6 +98,14 @@ pub fn build_request(input: &PlanInput, use_grammar: bool) -> GenRequest {
         for n in input.notes.iter().rev().take(20).rev() {
             prompt.push_str("- ");
             prompt.push_str(n);
+            prompt.push('\n');
+        }
+    }
+    if !input.recent.is_empty() {
+        prompt.push_str("The user's earlier requests, oldest first (for words like \"again\" or \"that\"; do not redo them):\n");
+        for r in input.recent.iter().rev().take(8).rev() {
+            prompt.push_str("- ");
+            prompt.push_str(r);
             prompt.push('\n');
         }
     }

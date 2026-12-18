@@ -138,3 +138,14 @@ fn remembered_notes_reach_the_planner_and_none_changes_nothing() {
         plain
     );
 }
+
+#[test]
+fn recent_requests_reach_the_planner_and_none_changes_nothing() {
+    let mut input = PlanInput::new("do that again for March", "");
+    let plain = build_request(&input, true).prompt;
+    input.recent = vec!["export the February report".into()];
+    let prompt = build_request(&input, true).prompt;
+    assert!(prompt.contains("earlier requests"));
+    assert!(prompt.contains("- export the February report\n"));
+    assert!(!plain.contains("earlier requests"));
+}

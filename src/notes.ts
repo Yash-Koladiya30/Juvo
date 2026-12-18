@@ -11,10 +11,21 @@ export interface Note {
   at_ms: number;
 }
 
+/** Mirrors `RecentStatus` in the app. */
+export interface RecentStatus {
+  /** Juvo keeps the last few requests. */
+  on: boolean;
+  /** Oldest first. */
+  items: { text: string; done: boolean; at_ms: number }[];
+}
+
 export interface NotesActions {
   add: (text: string) => void;
   remove: (id: number) => void;
   clear: () => void;
+  /** Keep the last few requests, or not (which also forgets them). */
+  setRecent: (on: boolean) => void;
+  clearRecent: () => void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -28,7 +39,54 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-export function renderNotes(root: HTMLElement, notes: Note[], actions: NotesActions): void {
+function recentSection(recent: RecentStatus, actions: NotesActions): HTMLElement {
+  const section = el("section", "juvo-setup-section");
+  section.append(el("h2", "juvo-setup-heading", "Recent requests"));
+  const label = el("label", "juvo-setup-check");
+  const box = el("input", "");
+  box.type = "checkbox";
+  box.checked = recent.on;
+  box.addEventListener("change", () => {
+    actions.setRecent(box.checked);
+  });
+  label.append(box, " Remember my last few requests");
+  section.append(label);
+  if (recent.items.length > 0) {
+    const list = el("ul", "juvo-setup-list");
+    // Newest first for reading.
+    for (const item of [...recent.items].reverse()) {
+      const row = el("li", "juvo-setup-row");
+      row.append(
+        el("span", "juvo-notes-text", item.text),
+        el("span", "juvo-setup-state", item.done ? "Done" : "Not finished"),
+      );
+      list.append(row);
+    }
+    const buttons = el("div", "juvo-setup-buttons");
+    const clear = el("button", "juvo-button", "Forget these requests");
+    clear.type = "button";
+    clear.addEventListener("click", actions.clearRecent);
+    buttons.append(clear);
+    section.append(list, buttons);
+  }
+  section.append(
+    el(
+      "p",
+      "juvo-setup-note",
+      recent.on
+        ? "Juvo keeps your last 15 requests on this computer, so you can say “do that again”. With an account chosen, they go along with your requests. Switching this off forgets them."
+        : "Juvo forgets each request when it is done.",
+    ),
+  );
+  return section;
+}
+
+export function renderNotes(
+  root: HTMLElement,
+  notes: Note[],
+  actions: NotesActions,
+  recent: RecentStatus = { on: false, items: [] },
+): void {
   const section = el("section", "juvo-setup-section");
   section.append(
     el("h2", "juvo-setup-heading", "What Juvo remembers"),
@@ -79,5 +137,5 @@ export function renderNotes(root: HTMLElement, notes: Note[], actions: NotesActi
     form.append(clear);
   }
   section.append(form);
-  root.replaceChildren(section);
+  root.replaceChildren(section, recentSection(recent, actions));
 }

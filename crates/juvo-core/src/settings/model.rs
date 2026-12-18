@@ -122,6 +122,10 @@ pub struct Privacy {
     pub telemetry: bool,
     /// Opt-in crash reports without screen, text or audio content.
     pub crash_reports: bool,
+    /// Keep the user's last few requests so later ones can refer to them.
+    /// On by default (the owner's decision, 2026-12-18); the user can
+    /// switch it off and delete what was kept.
+    pub remember_recent: bool,
 }
 
 impl Default for Privacy {
@@ -131,6 +135,7 @@ impl Default for Privacy {
             audit_retention_days: 30,
             telemetry: false,
             crash_reports: false,
+            remember_recent: true,
         }
     }
 }

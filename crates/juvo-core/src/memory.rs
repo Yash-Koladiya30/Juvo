@@ -127,6 +127,90 @@ impl Notes {
     }
 }
 
+pub const RECENT_FILE: &str = "recent.json";
+/// Only the last few requests are kept.
+pub const MAX_RECENT: usize = 15;
+
+/// A request Juvo worked on, in the user's words.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Past {
+    pub text: String,
+    /// Juvo finished it (false: it gave up).
+    pub done: bool,
+    pub at_ms: u64,
+}
+
+/// The user's recent requests, kept so that "do that again, but for
+/// March" makes sense. Kept only while the user leaves that switched on;
+/// listed and deletable in Settings; never part of the activity log.
+#[derive(Debug, Clone)]
+pub struct Recent {
+    path: PathBuf,
+}
+
+impl Recent {
+    pub fn new(dir: impl Into<PathBuf>) -> Self {
+        Self {
+            path: dir.into().join(RECENT_FILE),
+        }
+    }
+
+    /// Oldest first.
+    pub fn list(&self) -> Vec<Past> {
+        fs::read_to_string(&self.path)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default()
+    }
+
+    /// The requests as the planner gets them, oldest first.
+    pub fn texts(&self) -> Vec<String> {
+        self.list()
+            .into_iter()
+            .map(|p| {
+                if p.done {
+                    p.text
+                } else {
+                    format!("{} (not finished)", p.text)
+                }
+            })
+            .collect()
+    }
+
+    pub fn add(&self, text: &str, done: bool) -> io::Result<Vec<Past>> {
+        let text = tidy(text);
+        let mut all = self.list();
+        if text.is_empty() {
+            return Ok(all);
+        }
+        // The same request again moves to the end instead of filling the list.
+        all.retain(|p| !p.text.eq_ignore_ascii_case(&text));
+        let at_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        all.push(Past { text, done, at_ms });
+        if all.len() > MAX_RECENT {
+            let extra = all.len() - MAX_RECENT;
+            all.drain(..extra);
+        }
+        if let Some(dir) = self.path.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        let part = self.path.with_extension("json.part");
+        fs::write(&part, serde_json::to_vec_pretty(&all).unwrap_or_default())?;
+        fs::rename(part, &self.path)?;
+        Ok(all)
+    }
+
+    pub fn clear(&self) -> io::Result<()> {
+        match fs::remove_file(&self.path) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -204,5 +288,33 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join(FILE_NAME), "not json").unwrap();
         assert!(Notes::new(dir.path()).list().is_empty());
+    }
+
+    #[test]
+    fn recent_requests_are_kept_in_order_without_doubles() {
+        let dir = tempfile::tempdir().unwrap();
+        let recent = Recent::new(dir.path());
+        assert!(recent.texts().is_empty());
+        recent.add("open the report", true).unwrap();
+        recent.add("email it to Priya", false).unwrap();
+        recent.add("Open the report", true).unwrap();
+        assert_eq!(
+            recent.texts(),
+            vec!["email it to Priya (not finished)", "Open the report"]
+        );
+        for i in 0..MAX_RECENT + 3 {
+            recent.add(&format!("request {i}"), true).unwrap();
+        }
+        let all = recent.list();
+        assert_eq!(all.len(), MAX_RECENT);
+        assert_eq!(
+            all.last().unwrap().text,
+            format!("request {}", MAX_RECENT + 2)
+        );
+        recent.add("   ", true).unwrap();
+        assert_eq!(recent.list().len(), MAX_RECENT);
+        recent.clear().unwrap();
+        recent.clear().unwrap();
+        assert!(recent.list().is_empty());
     }
 }

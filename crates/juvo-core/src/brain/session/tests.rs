@@ -54,6 +54,7 @@ fn session<'a>(
         decider: None,
         teach_wait: Duration::from_millis(600),
         notes: &[],
+        recent: &[],
     }
 }
 

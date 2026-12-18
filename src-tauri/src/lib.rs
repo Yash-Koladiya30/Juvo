@@ -51,6 +51,7 @@ pub fn run() {
             // Without its own window the bar is still in the main window.
             let _ = bar::open(app.handle(), settings.ui.bar_position);
             app.manage(accounts::Accounts::default());
+            app.manage(notes::Tracker::default());
             app.manage(brain::Spoken::new(settings.voice.tts_enabled));
             app.manage(Brain::start(app.handle(), &settings));
             notes::refresh(app.handle());
@@ -111,6 +112,9 @@ pub fn run() {
             updates::update_check,
             updates::update_set_daily,
             updates::update_open,
+            notes::recent_list,
+            notes::recent_set,
+            notes::recent_clear,
             notes::notes_list,
             notes::notes_add,
             notes::notes_remove,

@@ -88,6 +88,8 @@ pub struct Session<'a> {
     pub teach_wait: Duration,
     /// What the user asked Juvo to remember; given to the planner.
     pub notes: &'a [String],
+    /// The user's recent requests, oldest first; given to the planner.
+    pub recent: &'a [String],
 }
 
 /// What Teach mode tells the user to do for one step.

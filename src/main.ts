@@ -27,7 +27,7 @@ import "@fontsource/ibm-plex-mono/500.css";
 import { renderShell, renderTabs, type AppInfo } from "./app";
 import { setSky } from "./sky";
 import { startBar } from "./bar-start";
-import { renderNotes, type Note } from "./notes";
+import { renderNotes, type Note, type RecentStatus } from "./notes";
 import { renderSharing, type Sharing } from "./sharing";
 import { renderTryout } from "./tryout";
 import { renderUpdates, type UpdateFound, type UpdateStatus, type UpdateView } from "./updates";
@@ -269,21 +269,48 @@ function startUpdates(root: HTMLElement): () => void {
 
 /** What Juvo remembers: read again each time the Settings tab opens. */
 function startNotes(root: HTMLElement): () => void {
-  const show = (notes: Note[]): void => {
-    renderNotes(root, notes, {
-      add: (text) => {
-        void invoke<Note[]>("notes_add", { text }).then(show);
+  let notes: Note[] = [];
+  let recent: RecentStatus = { on: false, items: [] };
+  const draw = (): void => {
+    const showNotes = (next: Note[]): void => {
+      notes = next;
+      draw();
+    };
+    const showRecent = (next: RecentStatus): void => {
+      recent = next;
+      draw();
+    };
+    renderNotes(
+      root,
+      notes,
+      {
+        add: (text) => {
+          void invoke<Note[]>("notes_add", { text }).then(showNotes);
+        },
+        remove: (id) => {
+          void invoke<Note[]>("notes_remove", { id }).then(showNotes);
+        },
+        clear: () => {
+          void invoke<Note[]>("notes_clear").then(showNotes);
+        },
+        setRecent: (on) => {
+          void invoke<RecentStatus>("recent_set", { on }).then(showRecent);
+        },
+        clearRecent: () => {
+          void invoke<RecentStatus>("recent_clear").then(showRecent);
+        },
       },
-      remove: (id) => {
-        void invoke<Note[]>("notes_remove", { id }).then(show);
-      },
-      clear: () => {
-        void invoke<Note[]>("notes_clear").then(show);
-      },
-    });
+      recent,
+    );
   };
   return () => {
-    void invoke<Note[]>("notes_list").then(show);
+    void Promise.all([invoke<Note[]>("notes_list"), invoke<RecentStatus>("recent_list")]).then(
+      ([n, r]) => {
+        notes = n;
+        recent = r;
+        draw();
+      },
+    );
   };
 }
 

@@ -194,6 +194,7 @@ impl Brain {
                 if let Some(voice) = ui.try_state::<Spoken>() {
                     voice.hear(&update);
                 }
+                crate::notes::observe(&ui, &update);
                 let _ = ui.emit(EVENT, update);
             },
         );
@@ -211,6 +212,13 @@ impl Brain {
     pub fn set_notes(&self, notes: Vec<String>) {
         if let Some(c) = &self.0 {
             c.set_notes(notes);
+        }
+    }
+
+    /// The user's recent requests, for the planner.
+    pub fn set_recent(&self, recent: Vec<String>) {
+        if let Some(c) = &self.0 {
+            c.set_recent(recent);
         }
     }
 
