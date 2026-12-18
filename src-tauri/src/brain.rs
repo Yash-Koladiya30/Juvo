@@ -4,6 +4,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use juvo_core::audit::AuditLog;
 use juvo_core::brain::conductor::{Conductor, ConductorSettings, ModelSource};
@@ -11,8 +12,8 @@ use juvo_core::brain::model::Model;
 use juvo_core::hardware;
 use juvo_core::mode::Mode;
 use juvo_core::models::{Downloader, Manifest, ModelRole};
-use juvo_core::platform::{NoOverlay, OsPlatform};
-use juvo_core::settings::Settings;
+use juvo_core::platform::OsPlatform;
+use juvo_core::settings::{MotionPreference, Settings};
 use juvo_core::stop::StopToken;
 use juvo_llm::{LocalModel, LocalModelConfig};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -62,14 +63,20 @@ fn conductor_settings(settings: &Settings) -> ConductorSettings {
         mode: settings.modes.default_mode,
         autopilot_allowed: settings.modes.autopilot_allowed,
         limits: settings.safety.clone(),
+        // With reduced motion the halo shows without the pause before a step.
+        halo: if settings.ui.motion == MotionPreference::Reduce {
+            Duration::ZERO
+        } else {
+            ConductorSettings::default().halo
+        },
         ..ConductorSettings::default()
     }
 }
 
 impl Brain {
     pub fn start(app: &AppHandle, settings: &Settings) -> Self {
-        // The Focus Halo is drawn once the overlay window exists (M4).
-        let platform = Arc::new(OsPlatform::new(Box::new(NoOverlay)));
+        let overlay = crate::overlay::TauriOverlay::new(app.clone());
+        let platform = Arc::new(OsPlatform::new(Box::new(overlay)));
         let root = models_dir(app);
         let model: ModelSource = Box::new(move || load_planner(root.clone()));
         let audit = app

@@ -1,0 +1,126 @@
+/* The overlay window is see-through and never takes a click. */
+:root {
+  --juvo-sky: #3eb6ff;
+  --juvo-night: #0b1220;
+  --juvo-white: #ffffff;
+  color-scheme: dark;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  pointer-events: none;
+  font-family:
+    "IBM Plex Sans",
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+
+#marks > * {
+  position: fixed;
+  box-sizing: border-box;
+}
+
+/* Focus Halo: a 2 px Sky outline that breathes once before each step. */
+.juvo-halo {
+  border: 2px solid var(--juvo-sky);
+  border-radius: 8px;
+  margin: -4px;
+  padding: 4px;
+  box-sizing: content-box;
+  box-shadow:
+    0 0 0 4px rgb(62 182 255 / 22%),
+    0 0 18px rgb(62 182 255 / 55%);
+  animation: juvo-breathe 300ms ease-out 1;
+}
+
+@keyframes juvo-breathe {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.juvo-arrow {
+  height: 3px;
+  background: var(--juvo-sky);
+  border-radius: 2px;
+  transform-origin: 0 50%;
+}
+
+.juvo-arrow::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-top: 3px solid var(--juvo-sky);
+  border-right: 3px solid var(--juvo-sky);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.juvo-badge {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  translate: -50% -50%;
+  background: var(--juvo-sky);
+  color: var(--juvo-night);
+  font-weight: 600;
+  font-size: 14px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 35%);
+}
+
+.juvo-caption {
+  max-width: 280px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--juvo-night);
+  color: var(--juvo-white);
+  border: 1px solid rgb(62 182 255 / 45%);
+  font-size: 14px;
+  line-height: 1.4;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
+}
+
+/* Progress Ribbon: a 3 px Sky line along the top edge. */
+#ribbon {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--juvo-sky);
+  transform-origin: left;
+  transform: scaleX(var(--share, 0));
+  transition:
+    transform 400ms ease-out,
+    opacity 300ms ease-out;
+}
+
+#ribbon[data-shown="false"] {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .juvo-halo {
+    animation: none;
+  }
+
+  /* The ribbon steps instead of sliding. */
+  #ribbon {
+    transition: none;
+  }
+}

@@ -2,6 +2,7 @@
 
 mod brain;
 mod listening;
+mod overlay;
 
 use juvo_core::settings::{Hotkey, Settings, SettingsStore};
 use juvo_core::AppInfo;
@@ -34,6 +35,8 @@ pub fn run() {
             let settings = load_settings(app);
             // Loading repairs a bad hotkey, so this only fails on a bug.
             let hotkey = Hotkey::parse(&settings.general.hotkey)?;
+            // Juvo works without the overlay; it only loses its drawings.
+            let _ = overlay::open(app.handle());
             app.manage(Brain::start(app.handle(), &settings));
             let languages = settings.general.speech_languages.clone();
             let wake = listening::WakeSettings {

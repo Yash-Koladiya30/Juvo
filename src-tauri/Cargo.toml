@@ -18,7 +18,7 @@ juvo-core.workspace = true
 juvo-llm.workspace = true
 juvo-speech.workspace = true
 serde.workspace = true
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["macos-private-api"] }
 
 [dev-dependencies]
 serde_json.workspace = true
