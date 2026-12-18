@@ -138,7 +138,13 @@ pub fn bar_hide(app: AppHandle) {
 #[tauri::command]
 pub fn bar_resize(app: AppHandle, height: f64) {
     if let Some(bar) = app.get_webview_window(LABEL) {
+        // macOS grows a window upwards from its bottom edge, which would
+        // push the bar off the top of the screen: put the top back.
+        let top_left = bar.outer_position().ok();
         let _ = bar.set_size(LogicalSize::new(WIDTH, self::height(height)));
+        if let Some(at) = top_left {
+            let _ = bar.set_position(at);
+        }
     }
 }
 

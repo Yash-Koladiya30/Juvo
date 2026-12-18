@@ -155,8 +155,24 @@ one commit each. Tick them off here as they land:
 3. [x] "Remember …" preferences (PLAN M5): local, viewable, deletable.
 4. [x] A daily update check (PLAN M6), off unless the user turns it on.
 
-Not planned: Freefall's always-listening "Live" mode (Juvo has "Hey Juvo") and its pointer
-tolerance setting.
+5. [x] Remembering recent requests by itself, and a Live mode (hands-free, no wake word). The
+       owner asked for both after I had left them out for privacy reasons ("do not think about
+       privacy here, build it"). Pointer tolerance is not built: Juvo does not aim by pixels.
+
+**The owner then asked for everything still missing to be built, and tested by Claude first**
+(2026-12-18, evening). Order to work in, one commit each:
+
+1. [ ] Skills (PLAN M5): save a finished task, match it, replay it, manage, import/export.
+2. [ ] The sky-and-beach look on the inner screens, and the mascot's expressions.
+3. [ ] OpenAI's rules for the ChatGPT button ("Manage usage" link, first-time notice).
+4. [ ] Hearing through a Gemini key (their sound guide moved to a new API: read it first).
+5. [ ] MCP server; the phone remote (SPEC §1.2 must change first).
+6. [ ] Accessibility pass; user docs, privacy notice, Hindi UI text.
+7. [ ] Real auto-update and the Windows installer (both need a first release to test against).
+
+Cannot be done from here, whoever asks: notarization (needs the owner's Apple Developer ID),
+the 32 GB benchmark (needs that machine), better Hindi and wake-word hearing (needs recordings
+of real voices or other models, then measuring).
 
 After that, the PLAN in order: Skills (M5), provider settings polish (OpenAI's button
 guidelines), MCP server, the phone remote, signing, auto-update, performance pass, user docs.
@@ -199,7 +215,11 @@ Other crates:
 
 ## Things not yet verified at runtime
 
-- **The whole app on a real screen**, on any OS: Setup, the bar's window (glass, focus,
+- On 2026-12-18 the built app was started on the 16 GB M1 for the first time, by Claude: it
+  stays up, uses 100 MB and 0 % CPU when idle, and creates its three windows where they
+  should be (one bug found and fixed: the bar's window slid off the top when it grew).
+  Claude could not look at it: the IDE has no Screen Recording permission, so no screenshot.
+- **The whole app as seen by a person**, on any OS: Setup, the bar's window (glass, focus,
   dragging, hiding), the menu-bar icon, the overlay (halo placement, the Spark), the sky scene.
 - Every provider against the real service: ChatGPT sign-in, OpenRouter sign-in, API keys,
   speech through OpenAI and OpenRouter. All were tested with stand-in servers only.
