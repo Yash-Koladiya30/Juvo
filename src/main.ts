@@ -25,7 +25,6 @@ import "@fontsource/ibm-plex-sans/600.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import { renderShell, renderTabs, type AppInfo } from "./app";
-import { setSky } from "./sky";
 import { startBar } from "./bar-start";
 import { renderNotes, type Note, type RecentStatus } from "./notes";
 import { renderSharing, type Sharing } from "./sharing";
@@ -544,11 +543,7 @@ async function boot(): Promise<void> {
     renderShell(root, info);
     return;
   }
-  const sky = renderShell(root, info);
-  // The scene follows the clock.
-  window.setInterval(() => {
-    setSky(sky, new Date().getHours());
-  }, 600_000);
+  renderShell(root, info);
   const tabs = document.createElement("nav");
   const bar = document.createElement("section");
   bar.setAttribute("aria-label", "Juvo Bar");

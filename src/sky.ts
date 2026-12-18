@@ -1,20 +1,11 @@
 /**
- * The living scene behind the whole window: sky, sun with its light on the
- * water, drifting clouds, a sea with three lines of waves, and sand with
- * the water lapping at it; the mascot floats above the water. It follows
- * the time of day on the user's computer and is always a daytime, light
- * scene. It is decoration only: hidden from screen readers, never in the
- * way of a click, and still when the system asks for reduced motion.
+ * The living scene behind the whole window: a sky at sunset, the sun low
+ * over the sea with its light on the water, drifting clouds, a sea with
+ * three lines of waves, and sand with the water lapping at it; the mascot
+ * floats above the water. It is always the same warm evening, never dark.
+ * It is decoration only: hidden from screen readers, never in the way of a
+ * click, and still when the system asks for reduced motion.
  */
-
-export type SkyPhase = "dawn" | "day" | "dusk";
-
-/** The scene for an hour of the day (0 to 23). There is no dark one. */
-export function skyPhase(hour: number): SkyPhase {
-  if (hour >= 5 && hour < 9) return "dawn";
-  if (hour >= 9 && hour < 17) return "day";
-  return "dusk";
-}
 
 function layer(className: string, ...children: Element[]): HTMLElement {
   const node = document.createElement("div");
@@ -41,8 +32,8 @@ function waves(className: string, height: number): SVGSVGElement {
   return svg;
 }
 
-/** Builds the scene for `hour`. Put it behind everything else. */
-export function renderSky(hour: number): HTMLElement {
+/** Builds the scene. Put it behind everything else. */
+export function renderSky(): HTMLElement {
   const mascot = document.createElement("img");
   mascot.className = "juvo-sky-mascot";
   mascot.src = "/juvo.png";
@@ -63,11 +54,5 @@ export function renderSky(hour: number): HTMLElement {
     mascot,
   );
   sky.setAttribute("aria-hidden", "true");
-  sky.dataset.phase = skyPhase(hour);
   return sky;
-}
-
-/** Moves an existing scene to the phase for `hour`. */
-export function setSky(sky: HTMLElement, hour: number): void {
-  sky.dataset.phase = skyPhase(hour);
 }

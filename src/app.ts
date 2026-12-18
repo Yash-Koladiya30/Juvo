@@ -7,19 +7,13 @@ export interface AppInfo {
 
 /**
  * Renders the window's frame: the living scene behind everything, and the
- * app's name and version on top of it. Returns the scene, so the caller
- * can keep it in step with the clock.
+ * app's name and version on top of it.
  */
-export function renderShell(
-  root: HTMLElement,
-  info: AppInfo,
-  hour: number = new Date().getHours(),
-): HTMLElement {
+export function renderShell(root: HTMLElement, info: AppInfo): void {
   root.replaceChildren();
   // One scene per page, behind the app and not inside it.
   root.parentElement?.querySelector(":scope > .juvo-sky")?.remove();
-  const sky = renderSky(hour);
-  root.before(sky);
+  root.before(renderSky());
   const head = document.createElement("header");
   head.className = "juvo-head";
   const title = document.createElement("h1");
@@ -30,7 +24,6 @@ export function renderShell(
   sub.textContent = `v${info.version} · on this device`;
   head.append(title, sub);
   root.append(head);
-  return sky;
 }
 
 /** Draws a row of tabs. `onSelect` is told which one was chosen. */

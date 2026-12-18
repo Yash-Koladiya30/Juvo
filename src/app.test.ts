@@ -22,12 +22,11 @@ describe("the scene behind the app", () => {
     const page = document.createElement("div");
     const root = document.createElement("main");
     page.append(root);
-    const sky = renderShell(root, { name: "Juvo", version: "0.1.0" }, 12);
-    renderShell(root, { name: "Juvo", version: "0.1.0" }, 12);
+    renderShell(root, { name: "Juvo", version: "0.1.0" });
+    renderShell(root, { name: "Juvo", version: "0.1.0" });
     expect(page.querySelectorAll(".juvo-sky")).toHaveLength(1);
     expect(page.firstElementChild?.className).toBe("juvo-sky");
     expect(root.querySelector(".juvo-sky")).toBeNull();
-    expect(sky.dataset.phase).toBe("day");
   });
 });
 
