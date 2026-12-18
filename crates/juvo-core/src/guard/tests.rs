@@ -311,3 +311,14 @@ fn system_commands_respect_mode_and_state() {
         Err(DenyReason::Stopped)
     );
 }
+
+#[test]
+fn a_yes_in_autopilot_keeps_raw_input() {
+    // Closing a tab asks first; once accepted it must still be pressable.
+    let mut c = ctx(Mode::Autopilot);
+    c.autopilot_allowed = true;
+    let Verdict::Confirm(p) = check(r#"{"act":"key","keys":["ctrl","w"]}"#, &c) else {
+        panic!("closing asks first")
+    };
+    assert!(p.accept().raw_input_allowed());
+}

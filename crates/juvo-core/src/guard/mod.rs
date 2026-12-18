@@ -343,7 +343,8 @@ impl Guard {
                 reason,
                 action: action.clone(),
                 target,
-                raw_needed,
+                // Autopilot already allows raw input; a yes must not take it away.
+                raw_needed: raw_needed || autopilot,
                 targeted_pid,
             });
         }
