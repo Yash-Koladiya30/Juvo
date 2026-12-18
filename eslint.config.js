@@ -11,13 +11,15 @@ export default tseslint.config(
     languageOptions: {
       globals: { ...globals.browser },
       parserOptions: {
-        projectService: { allowDefaultProject: ["eslint.config.js"] },
+        projectService: { allowDefaultProject: ["eslint.config.js", "tools/*/*.mjs"] },
         tsconfigRootDir: import.meta.dirname,
       },
     },
   },
   {
-    files: ["eslint.config.js"],
+    files: ["eslint.config.js", "tools/**/*.mjs"],
     ...tseslint.configs.disableTypeChecked,
   },
+  // Build scripts run in Node, not in the app's window.
+  { files: ["tools/**/*.mjs"], languageOptions: { globals: { ...globals.node } } },
 );
