@@ -18,6 +18,7 @@ use crate::guard::{DenyReason, Guard, GuardContext, PendingConfirmation, RunStat
 use crate::hands::{Hands, HandsError, Outcome, Via};
 use crate::mode::Mode;
 use crate::platform::{OverlayItem, OverlayScene, Platform, PlatformError, Point, Role, TreeScope};
+use crate::skills::SkillStep;
 use crate::stop::StopSwitch;
 
 /// Asks the user to approve a sensitive action (the confirm card).
@@ -50,6 +51,9 @@ pub enum SessionEvent {
     Timing(ActionTiming),
     /// A step was carried out, in words: `Clicked button "Save"`.
     Completed(String),
+    /// The same step as a recipe step, or `None` when it cannot be repeated
+    /// from a recipe (see `SkillStep::record`).
+    Recorded(Option<SkillStep>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -312,6 +316,66 @@ impl Session<'_> {
             }
             if Instant::now() >= end {
                 return Ok(false);
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
+    /// Replays a skill's steps without the planner. Each step finds its
+    /// target on the screen as it is now and then goes the same way as any
+    /// other action: guard, confirmation if needed, hands, audit. A step
+    /// whose target does not show up ends the replay with `NeedsReplan`, so
+    /// the caller can hand the request to the planner.
+    pub fn run_skill(
+        &self,
+        steps: &[SkillStep],
+        ctx: &mut GuardContext,
+        events: &mut dyn FnMut(SessionEvent),
+    ) -> TurnResult {
+        for step in steps {
+            match self.stop.run_state() {
+                RunState::Stopped => return TurnResult::Stopped,
+                RunState::Paused => return TurnResult::Paused,
+                RunState::Running => {}
+            }
+            let action = match self.action_for(step) {
+                Ok(a) => a,
+                Err(r) => return r,
+            };
+            events(SessionEvent::Step {
+                why: action.why().map(str::to_owned),
+                target: step.target.as_ref().map(|t| t.name.clone()),
+            });
+            match self.run_instant(InstantIntent::Actions(vec![action]), ctx, events) {
+                Some(TurnResult::Done(_)) => {}
+                Some(other) => return other,
+                None => {
+                    return TurnResult::NeedsReplan("a saved step could not be carried out".into())
+                }
+            }
+        }
+        TurnResult::Done("done".into())
+    }
+
+    /// The step's action for the screen as it is. The step before may have
+    /// opened something, so the target gets a moment to appear.
+    fn action_for(&self, step: &SkillStep) -> Result<Action, TurnResult> {
+        if !step.is_targeted() {
+            return Ok(step.action.clone());
+        }
+        let end = Instant::now() + self.settle.max(Duration::from_millis(300));
+        loop {
+            if self.stop.run_state() == RunState::Stopped {
+                return Err(TurnResult::Stopped);
+            }
+            if let Some(action) = self.snapshot().ok().and_then(|list| step.on(&list)) {
+                return Ok(action);
+            }
+            if Instant::now() >= end {
+                let name = step.target.as_ref().map_or("", |t| t.name.as_str());
+                return Err(TurnResult::NeedsReplan(format!(
+                    "could not find \"{name}\""
+                )));
             }
             std::thread::sleep(Duration::from_millis(100));
         }
@@ -672,6 +736,10 @@ impl Session<'_> {
                     events(SessionEvent::Timing(timing));
                     if !matches!(action, Action::Done { .. }) {
                         events(SessionEvent::Completed(describe(&action, target)));
+                        // Talk is not a step of the recipe, and does not spoil it.
+                        if !matches!(action, Action::Say { .. }) {
+                            events(SessionEvent::Recorded(SkillStep::record(&action, target)));
+                        }
                     }
                     closing = match &o {
                         Outcome::Said(t) if step == 1 || closing.is_some() => Some(t.clone()),

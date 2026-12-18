@@ -484,3 +484,110 @@ fn private_window_keeps_juvo_out_of_every_other_app() {
     c.set_private_app(None);
     drop(c);
 }
+
+/// The next update, which must be an offer to save the task as a skill.
+fn offered(rx: &Receiver<TaskUpdate>) -> usize {
+    match next(rx) {
+        TaskUpdate::SkillOffer { steps } => steps,
+        other => panic!("expected an offer, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_clean_task_is_offered_as_a_skill_and_then_replays_without_the_planner() {
+    let p = fixture::platform();
+    let (c, rx) = start(&p, save_plan(&p), settings());
+    c.request("save Priya");
+    assert!(matches!(
+        until_end(&rx).last(),
+        Some(TaskUpdate::Finished { .. })
+    ));
+    assert_eq!(offered(&rx), 2);
+    let skill = c.skill_from_offer("Save Priya").unwrap();
+    assert_eq!(skill.phrases, vec!["save Priya"]);
+    // The offer is used up.
+    assert!(c.skill_from_offer("Again").is_err());
+    drop(c);
+
+    // A fresh screen and a model with nothing to say: only the skill can do it.
+    let p = fixture::platform();
+    let (c, rx) = start(&p, vec![], settings());
+    c.set_skills(vec![skill]);
+    c.request("Save Priya!");
+    let updates = until_end(&rx);
+    assert_eq!(
+        updates.last(),
+        Some(&TaskUpdate::Finished {
+            summary: "Done: Save Priya.".into()
+        })
+    );
+    assert!(updates.contains(&TaskUpdate::Step {
+        why: Some("save it".into()),
+        target: Some("Save".into())
+    }));
+    assert_eq!(p.current_screen().as_deref(), Some("fixture-saved"));
+}
+
+#[test]
+fn a_skill_whose_target_is_gone_hands_over_to_the_planner() {
+    let p = fixture::platform();
+    let (c, rx) = start(&p, save_plan(&p), settings());
+    c.request("save Priya");
+    until_end(&rx);
+    offered(&rx);
+    let mut skill = c.skill_from_offer("Save Priya").unwrap();
+    drop(c);
+    // The button was renamed since the skill was saved.
+    skill.steps[1].target.as_mut().unwrap().name = "Store".into();
+
+    // The skill's first step (the name) still fits and is carried out; the
+    // planner then only has the rest to do.
+    let p = fixture::platform();
+    let save = id(&p, "Save");
+    let rest = vec![
+        format!("{{\"act\":\"click\",\"target\":{{\"id\":{save}}},\"why\":\"save it\"}}\n"),
+        "{\"act\":\"done\",\"summary\":\"Saved.\"}\n".into(),
+    ];
+    let (c, rx) = start(&p, rest, settings());
+    c.set_skills(vec![skill]);
+    c.request("save Priya");
+    let updates = until_end(&rx);
+    assert!(updates.iter().any(
+        |u| matches!(u, TaskUpdate::Note { text } if text.contains("did not fit this screen"))
+    ));
+    assert!(matches!(updates.last(), Some(TaskUpdate::Finished { .. })));
+    assert_eq!(p.current_screen().as_deref(), Some("fixture-saved"));
+}
+
+#[test]
+fn a_task_that_typed_a_password_is_not_offered_as_a_skill() {
+    let p = fixture::platform();
+    let (password, save) = (id(&p, "Password"), id(&p, "Save"));
+    let plan = format!(
+        "{{\"act\":\"type\",\"target\":{{\"id\":{password}}},\"text\":\"hunter2\",\"why\":\"enter it\"}}\n{{\"act\":\"click\",\"target\":{{\"id\":{save}}},\"why\":\"save it\"}}\n"
+    );
+    let (c, rx) = start(
+        &p,
+        vec![plan, "{\"act\":\"done\",\"summary\":\"Saved.\"}\n".into()],
+        settings(),
+    );
+    c.request("save with my password");
+    // Typing into a password field asks first.
+    loop {
+        match next(&rx) {
+            TaskUpdate::Confirm { .. } => c.answer(true),
+            TaskUpdate::Finished { .. } | TaskUpdate::GaveUp { .. } => break,
+            _ => {}
+        }
+    }
+    assert!(c.skill_from_offer("Secret").is_err());
+}
+
+#[test]
+fn one_step_and_instant_commands_are_not_worth_a_skill() {
+    let p = fixture::platform();
+    let (c, rx) = start(&p, vec![], settings());
+    c.request("scroll down");
+    until_end(&rx);
+    assert!(c.skill_from_offer("Scroll").is_err());
+}

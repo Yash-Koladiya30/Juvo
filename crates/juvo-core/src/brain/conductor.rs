@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 
 use super::model::{GenRequest, GenStats, Model, ModelError};
-use super::session::{Confirmer, Session, SessionEvent};
+use super::session::{Confirmer, Session, SessionEvent, TurnResult};
 use super::task::{run_task, TaskResult};
 use crate::action::Action;
 use crate::audit::AuditLog;
@@ -19,6 +19,7 @@ use crate::guard::{ConfirmReason, GuardContext, PendingConfirmation, RunState};
 use crate::mode::Mode;
 use crate::platform::{AppId, Platform, TreeScope};
 use crate::settings::Safety;
+use crate::skills::{matching, Skill, SkillError, SkillStep};
 use crate::stop::{is_stop_phrase, StopSwitch, StopToken};
 
 /// What the bar shows. Mirrors `TaskUpdate` in `src/bar.ts`.
@@ -56,6 +57,10 @@ pub enum TaskUpdate {
     Destination {
         cloud: Option<String>,
     },
+    /// The task just finished can be saved as a skill of this many steps.
+    SkillOffer {
+        steps: usize,
+    },
 }
 
 impl std::fmt::Debug for TaskUpdate {
@@ -74,6 +79,7 @@ impl std::fmt::Debug for TaskUpdate {
             Self::Stopped => "Stopped",
             Self::Mode { .. } => "Mode",
             Self::Destination { .. } => "Destination",
+            Self::SkillOffer { .. } => "SkillOffer",
         };
         f.write_str(kind)
     }
@@ -317,6 +323,10 @@ struct Shared {
     private_app: Mutex<Option<AppId>>,
     notes: Mutex<Vec<String>>,
     recent: Mutex<Vec<String>>,
+    skills: Mutex<Vec<Skill>>,
+    /// The last finished task, if it can be saved as a skill: the request
+    /// and its steps.
+    offer: Mutex<Option<(String, Vec<SkillStep>)>>,
     notify: Arc<dyn Fn(TaskUpdate) + Send + Sync>,
 }
 
@@ -363,6 +373,8 @@ impl Conductor {
             private_app: Mutex::new(settings.private_app.clone()),
             notes: Mutex::new(Vec::new()),
             recent: Mutex::new(Vec::new()),
+            skills: Mutex::new(Vec::new()),
+            offer: Mutex::new(None),
             notify,
         });
         (shared.notify)(TaskUpdate::Mode {
@@ -454,6 +466,22 @@ impl Conductor {
     /// from the next request on.
     pub fn set_recent(&self, recent: Vec<String>) {
         *self.shared.recent.lock().unwrap_or_else(|e| e.into_inner()) = recent;
+    }
+
+    /// The user's saved skills. A request that is one of their phrases
+    /// replays the skill instead of asking the planner.
+    pub fn set_skills(&self, skills: Vec<Skill>) {
+        *self.shared.skills.lock().unwrap_or_else(|e| e.into_inner()) = skills;
+    }
+
+    /// Makes a skill of the task that was just offered ("Save as Skill").
+    /// The caller stores it. The offer is used up.
+    pub fn skill_from_offer(&self, name: &str) -> Result<Skill, SkillError> {
+        let mut offer = self.shared.offer.lock().unwrap_or_else(|e| e.into_inner());
+        let (request, steps) = offer.clone().ok_or(SkillError::Steps)?;
+        let skill = Skill::new(name, &request, steps)?;
+        *offer = None;
+        Ok(skill)
     }
 
     pub fn mode(&self) -> Mode {
@@ -558,6 +586,46 @@ impl Shared {
             notes: &notes,
             recent: &recent,
         };
+        // A new request replaces the offer to save the one before.
+        *self.offer.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        // One of the user's skills? Then replay it; the planner is only
+        // asked if its steps do not fit the screen.
+        let skill = {
+            let skills = self.skills.lock().unwrap_or_else(|e| e.into_inner());
+            matching(&skills, request).cloned()
+        };
+        if let Some(skill) = skill {
+            let replay = session.run_skill(&skill.steps, &mut ctx, &mut |event| {
+                if let SessionEvent::Step { why, target } = event {
+                    notify(TaskUpdate::Step { why, target });
+                }
+            });
+            match replay {
+                TurnResult::Done(_) => {
+                    notify(TaskUpdate::Finished {
+                        summary: format!("Done: {}.", skill.name),
+                    });
+                    return None;
+                }
+                TurnResult::Stopped => {
+                    notify(TaskUpdate::Stopped);
+                    return None;
+                }
+                TurnResult::Paused => {
+                    notify(TaskUpdate::Paused);
+                    return Some((request.to_owned(), (ctx, scope)));
+                }
+                _ => notify(TaskUpdate::Note {
+                    text: format!(
+                        "The saved steps for “{}” did not fit this screen, so I am working it out.",
+                        skill.name
+                    ),
+                }),
+            }
+        }
+        // The steps carried out, as a recipe; `None` once one of them
+        // cannot be repeated from a recipe.
+        let mut recipe: Option<Vec<SkillStep>> = Some(Vec::new());
         let outcome = run_task(&session, request, &mut ctx, &mut |event| match event {
             SessionEvent::Step { why, target } => notify(TaskUpdate::Step { why, target }),
             SessionEvent::Said(text) => notify(TaskUpdate::Note { text }),
@@ -565,6 +633,10 @@ impl Shared {
                 *self.mode.lock().unwrap_or_else(|e| e.into_inner()) = mode;
                 notify(TaskUpdate::Mode { mode });
             }
+            SessionEvent::Recorded(step) => match (recipe.as_mut(), step) {
+                (Some(steps), Some(step)) => steps.push(step),
+                _ => recipe = None,
+            },
             // The card reports confirmations itself; the rest is not for the bar.
             SessionEvent::Confirming { .. }
             | SessionEvent::Cancelled
@@ -574,10 +646,25 @@ impl Shared {
             | SessionEvent::Timing(_)
             | SessionEvent::Completed(_) => {}
         });
+        // Worth saving: it worked first time, took more than one step, and
+        // every step can be found again by name.
+        let clean = matches!(outcome.result, TaskResult::Done(_))
+            && outcome.replans == 0
+            && !outcome.used_instant;
+        let offer = recipe
+            .filter(|steps| clean && steps.len() >= 2 && steps.len() <= crate::skills::MAX_STEPS);
         // A stop wins over whatever the interrupted task reports.
         let stopped = self.stop.run_state() == RunState::Stopped;
         match outcome.result {
-            TaskResult::Done(summary) => notify(TaskUpdate::Finished { summary }),
+            TaskResult::Done(summary) => {
+                notify(TaskUpdate::Finished { summary });
+                if let Some(steps) = offer {
+                    let count = steps.len();
+                    *self.offer.lock().unwrap_or_else(|e| e.into_inner()) =
+                        Some((request.to_owned(), steps));
+                    notify(TaskUpdate::SkillOffer { steps: count });
+                }
+            }
             _ if stopped => notify(TaskUpdate::Stopped),
             TaskResult::Stopped => notify(TaskUpdate::Stopped),
             TaskResult::GaveUp(reason) => notify(TaskUpdate::GaveUp { reason }),
