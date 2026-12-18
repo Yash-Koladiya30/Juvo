@@ -71,7 +71,7 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
         .focused(false)
         .visible_on_all_workspaces(true)
         // Juvo must not see its own drawings when it looks at the screen.
-        .content_protected(true)
+        .content_protected(hidden_from_capture())
         .position(at.x, at.y)
         .inner_size(size.width, size.height)
         .build()?;
@@ -117,6 +117,14 @@ impl Overlay for TauriOverlay {
     fn clear_overlay(&self) -> PlatformResult<()> {
         self.send(Vec::new())
     }
+}
+
+/// Juvo's own windows (the bar, the drawings) are left out of screen
+/// captures, so Juvo never reads itself. A development build started with
+/// `JUVO_SHOW_IN_CAPTURE=1` shows them, so the app can be checked from
+/// screenshots; a release build always hides them.
+pub fn hidden_from_capture() -> bool {
+    !(cfg!(debug_assertions) && std::env::var_os("JUVO_SHOW_IN_CAPTURE").is_some())
 }
 
 #[cfg(test)]

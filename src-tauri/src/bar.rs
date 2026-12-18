@@ -88,7 +88,7 @@ pub fn open(app: &AppHandle, remembered: Option<(i32, i32)>) -> tauri::Result<()
         .focused(false)
         .visible_on_all_workspaces(true)
         // Juvo must not see its own bar when it looks at the screen.
-        .content_protected(true)
+        .content_protected(crate::overlay::hidden_from_capture())
         .effects(effects)
         .position(x, y)
         .inner_size(WIDTH, START_HEIGHT)

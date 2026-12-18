@@ -74,6 +74,19 @@ cargo test -p juvo-core mac_shortcuts_smoke -- --ignored --nocapture
 Expected: Cmd+Space is taken while Spotlight uses it. Ctrl+Space is taken only when
 "Select the previous input source" is switched on in Keyboard Shortcuts.
 
+## Looking at the running app from screenshots
+
+Juvo leaves its own windows (the bar, the overlay with the Spark and the Focus Halo) out of
+screen captures, so it never reads itself. To check them from screenshots, start a development
+build with:
+
+```sh
+JUVO_SHOW_IN_CAPTURE=1 pnpm tauri dev
+```
+
+Release builds ignore the variable. Capturing another app's windows needs Screen Recording
+permission for the terminal or IDE taking the screenshot.
+
 ## Windows compile check without CI
 
 ```sh
