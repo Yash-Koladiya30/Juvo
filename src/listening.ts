@@ -100,22 +100,3 @@ export function nextView(view: ListeningView, update: ListeningUpdate): Listenin
       return { ...idle, message: explain(update.problem, view.hotkey) };
   }
 }
-
-/** Draws the view into `root`. Placeholder until the Juvo Bar (M4). */
-export function renderListening(root: HTMLElement, view: ListeningView): void {
-  let message = root.querySelector<HTMLElement>(".juvo-listening-message");
-  let meter = root.querySelector<HTMLElement>(".juvo-listening-meter");
-  if (!message || !meter) {
-    message = document.createElement("p");
-    message.className = "juvo-listening-message";
-    message.setAttribute("role", "status");
-    meter = document.createElement("div");
-    meter.className = "juvo-listening-meter";
-    meter.setAttribute("aria-hidden", "true");
-    root.replaceChildren(message, meter);
-  }
-  // Only touch the text when it changes, or screen readers repeat it.
-  if (message.textContent !== view.message) message.textContent = view.message;
-  root.dataset.listening = String(view.listening);
-  meter.style.setProperty("--level", view.level.toFixed(2));
-}

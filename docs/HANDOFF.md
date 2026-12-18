@@ -88,9 +88,12 @@ exFAT has no symlinks. Git, ESLint and Vitest ignore those files. Two things nee
    a download that was interrupted continues where it stopped.
 2. Optional local TTS (M3's last task): sherpa-onnx, already linked by `juvo-speech`, has
    text-to-speech; pick a voice model for English and Hindi the same measured way.
-3. M4 starts with the Juvo Bar. What the user says (by key or after "Hey Juvo") is recognised
-   and shown in the window, but not yet handed to the brain: connect `Update::Said` to
-   `brain::task::run_task` there.
+3. M4: the Juvo Bar's UI exists (`src/bar.ts`, see the PLAN log). Next is the Rust side: a
+   conductor in `src-tauri` that takes `Update::Said`, runs `brain::task::run_task` on a real
+   platform, emits `task` events in the shapes of `TaskUpdate` in `src/bar.ts`, and offers the
+   commands `answer_confirm`, `resume_task`, `stop_task` and `set_mode`. It needs one struct
+   that joins the real OS pieces into a `Platform` and a real `Overlay` (Focus Halo).
+   The palette changed to sky / night / white and the logo is being chosen (PLAN, Questions).
 
 Try by hand when you can (nothing below has been tried with a real voice yet):
 

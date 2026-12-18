@@ -302,20 +302,24 @@ The card shows exactly what will happen ("Send email to priya@… with 1 attachm
 
 ### 8.1 Palette
 
-| Name        | Hex       | Use                                         |
-| ----------- | --------- | ------------------------------------------- |
-| Deep Indigo | `#1E1B4B` | Primary surfaces, text on light             |
-| Juvo Violet | `#7C3AED` | Brand accent, primary buttons, ribbon start |
-| Aurora Teal | `#2DD4BF` | Focus Halo, success, ribbon end             |
-| Soft White  | `#F8FAFC` | Text on dark, light surfaces                |
+| Name  | Hex       | Use                                              |
+| ----- | --------- | ------------------------------------------------ |
+| Sky   | `#3EB6FF` | Brand accent, Focus Halo, ribbon, primary button |
+| Azure | `#0B7FD1` | Accent on white (links, the dot on light)        |
+| Night | `#0B1220` | Primary dark surface, text on light              |
+| Slate | `#141E30` | Raised dark surfaces (the Juvo Bar)              |
+| Mist  | `#EAF4FB` | Light tinted surfaces                            |
+| White | `#FFFFFF` | Text on dark, light surfaces                     |
 
-Typography: **Inter** for UI, **JetBrains Mono** for plans, element IDs and logs. Both bundled.
+Colours are flat: no gradients.
+
+Typography: **Sora** for the name and headings, **IBM Plex Sans** for UI (it covers Hindi), **IBM Plex Mono** for plans, element IDs and logs. All bundled.
 
 ### 8.2 Signature elements
 
 - **Juvo Bar** — a frosted-glass bar that slides down from the top center of the screen. States: listening (live waveform + transcript), thinking, plan (steps with current step highlighted), progress, paused, confirm, summary. Shows mode and where-data-goes at all times. Draggable; remembers position.
-- **Focus Halo** — a 2 px Aurora Teal glowing outline around the target element that **breathes once** (≈300 ms) right before each action.
-- **Progress Ribbon** — a 3 px line along the top edge of the screen, gradient Juvo Violet → Aurora Teal, filling as steps complete.
+- **Focus Halo** — a 2 px Sky glowing outline around the target element that **breathes once** (≈300 ms) right before each action.
+- **Progress Ribbon** — a 3 px Sky line along the top edge of the screen, filling as steps complete.
 - **Teach overlays** — arrows, numbered badges and short captions in brand colors, drawn on a click-through overlay.
 - **Confirm card** — anchored under the bar, countdown ring, clear primary "Do it" and default "Cancel".
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstView, nextView, renderListening, type ListeningUpdate } from "./listening";
+import { firstView, nextView, type ListeningUpdate } from "./listening";
 
 const start = firstView({ hotkey: "Ctrl+Space", problem: null });
 
@@ -71,20 +71,5 @@ describe("listening view", () => {
     const failed = after({ state: "listening" }, { state: "failed", problem: "no_microphone" });
     expect(failed.listening).toBe(false);
     expect(failed.message).toContain("No microphone");
-  });
-});
-
-describe("renderListening", () => {
-  it("announces the message and updates in place", () => {
-    const root = document.createElement("section");
-    renderListening(root, start);
-    const message = root.querySelector("[role=status]");
-    expect(message?.textContent).toBe(start.message);
-    renderListening(root, after({ state: "listening" }, { state: "level", level: 0.5 }));
-    expect(root.querySelector("[role=status]")).toBe(message);
-    expect(message?.textContent).toBe("Listening…");
-    expect(root.dataset.listening).toBe("true");
-    const meter = root.querySelector<HTMLElement>(".juvo-listening-meter");
-    expect(meter?.style.getPropertyValue("--level")).toBe("0.50");
   });
 });

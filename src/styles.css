@@ -1,11 +1,19 @@
+/* Juvo's palette: sky blue, cool night and white. Flat colours, no gradients. */
 :root {
-  --juvo-indigo: #1e1b4b;
-  --juvo-violet: #7c3aed;
-  --juvo-teal: #2dd4bf;
-  --juvo-white: #f8fafc;
+  --juvo-sky: #3eb6ff;
+  --juvo-azure: #0b7fd1;
+  --juvo-night: #0b1220;
+  --juvo-slate: #141e30;
+  --juvo-line: #334564;
+  --juvo-mist: #eaf4fb;
+  --juvo-fog: #8fa3bc;
+  --juvo-white: #ffffff;
+  --juvo-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --juvo-display: Sora, var(--juvo-ui);
+  --juvo-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
   color-scheme: dark;
-  font-family: Inter, system-ui, sans-serif;
-  background: var(--juvo-indigo);
+  font-family: var(--juvo-ui);
+  background: var(--juvo-night);
   color: var(--juvo-white);
 }
 
@@ -14,28 +22,220 @@ body {
   min-height: 100vh;
   display: grid;
   place-items: center;
+  padding: 24px 16px;
+  box-sizing: border-box;
+}
+
+#app {
+  width: min(100%, 620px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .juvo-title {
+  font-family: var(--juvo-display);
   font-size: 2rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin: 0;
 }
 
 .juvo-sub {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
-  color: var(--juvo-teal);
+  font-family: var(--juvo-mono);
+  font-size: 0.8rem;
+  color: var(--juvo-fog);
+  margin: 0;
 }
 
-.juvo-listening-message {
-  max-width: 32rem;
-  line-height: 1.5;
+/* ---- Juvo Bar -------------------------------------------------------- */
+
+.juvo-bar {
+  background: var(--juvo-slate);
+  border: 1px solid var(--juvo-line);
+  border-radius: 16px;
+  box-shadow: 0 14px 40px rgb(0 0 0 / 45%);
+  overflow: hidden;
 }
 
-.juvo-listening-meter {
+.juvo-bar-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+/* The mark: a white ring segment with the sky focus dot. */
+.juvo-bar-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: var(--juvo-sky);
+  box-shadow: 0 0 0 4px rgb(62 182 255 / 22%);
+}
+
+.juvo-bar[data-phase="idle"] .juvo-bar-mark,
+.juvo-bar[data-phase="summary"] .juvo-bar-mark {
+  box-shadow: none;
+}
+
+.juvo-bar[data-phase="paused"] .juvo-bar-mark {
+  background: var(--juvo-fog);
+  box-shadow: none;
+}
+
+.juvo-bar-middle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.juvo-bar-line {
+  margin: 0;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.juvo-bar-meter {
   height: 3px;
   border-radius: 2px;
-  background: linear-gradient(90deg, var(--juvo-violet), var(--juvo-teal));
+  background: var(--juvo-sky);
   transform: scaleX(var(--level, 0));
   transform-origin: left;
+  transition: transform 80ms linear;
+}
+
+.juvo-bar:not([data-phase="listening"]) .juvo-bar-meter {
+  display: none;
+}
+
+.juvo-bar-plan {
+  margin: 0;
+  padding-left: 1.6em;
+  font: 400 0.82rem/1.8 var(--juvo-mono);
+  color: var(--juvo-fog);
+}
+
+.juvo-bar-plan li[data-done="true"]::marker {
+  color: var(--juvo-sky);
+}
+
+.juvo-bar-plan li[aria-current="step"] {
+  color: var(--juvo-white);
+}
+
+.juvo-bar-note {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--juvo-mist);
+}
+
+.juvo-bar-side {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 45%;
+}
+
+.juvo-bar-mode,
+.juvo-bar-where {
+  font: 500 0.7rem/1 var(--juvo-mono);
+  padding: 5px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--juvo-line);
+  color: var(--juvo-fog);
+  background: transparent;
+  white-space: nowrap;
+}
+
+.juvo-bar-mode {
+  appearance: none;
+  cursor: pointer;
+  color: var(--juvo-white);
+}
+
+.juvo-bar-where[data-cloud="false"] {
+  color: var(--juvo-sky);
+  border-color: rgb(62 182 255 / 40%);
+}
+
+/* Data leaving the device is the thing to notice. */
+.juvo-bar-where[data-cloud="true"] {
+  color: var(--juvo-night);
+  background: var(--juvo-white);
+  border-color: var(--juvo-white);
+}
+
+.juvo-bar-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-top: 1px solid var(--juvo-line);
+  background: var(--juvo-night);
+}
+
+.juvo-bar-card[hidden] {
+  display: none;
+}
+
+.juvo-bar-question {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-weight: 500;
+}
+
+.juvo-bar-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.juvo-ring {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 500 0.85rem var(--juvo-mono);
+  background:
+    radial-gradient(closest-side, var(--juvo-night) 78%, transparent 80%),
+    conic-gradient(var(--juvo-sky) calc(var(--left, 1) * 100%), var(--juvo-line) 0);
+}
+
+.juvo-button {
+  font: 600 0.9rem var(--juvo-ui);
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--juvo-line);
+  background: transparent;
+  color: var(--juvo-white);
+  cursor: pointer;
+}
+
+.juvo-button-primary {
+  background: var(--juvo-sky);
+  border-color: var(--juvo-sky);
+  color: var(--juvo-night);
+}
+
+.juvo-button:focus-visible,
+.juvo-bar-mode:focus-visible {
+  outline: 2px solid var(--juvo-sky);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .juvo-bar-meter {
+    transition: none;
+  }
 }
