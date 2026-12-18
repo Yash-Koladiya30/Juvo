@@ -5,6 +5,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use juvo_core::audit::{AuditEntry, AuditFilter, AuditLog};
+use juvo_core::platform::{AppControl, OsApps};
 use tauri::{AppHandle, Manager};
 
 /// The newest entries shown at once; older ones stay on disk.
@@ -37,11 +38,33 @@ fn newest(mut entries: Vec<AuditEntry>) -> Vec<AuditEntry> {
     entries
 }
 
+/// Apps by the names people know them by: the log keeps an app's id
+/// (`com.apple.calculator`), shown as its name while the app is running.
+fn named(mut entries: Vec<AuditEntry>, running: &[(String, String)]) -> Vec<AuditEntry> {
+    for entry in &mut entries {
+        let name = entry
+            .app
+            .as_ref()
+            .and_then(|id| running.iter().find(|(i, _)| i == id))
+            .map(|(_, name)| name.clone());
+        if name.is_some() {
+            entry.app = name;
+        }
+    }
+    entries
+}
+
 #[tauri::command]
 pub fn activity_list(app: AppHandle) -> Result<Vec<AuditEntry>, String> {
     let log = log(&app).ok_or("The activity log is not available.")?;
+    let running: Vec<(String, String)> = OsApps::new()
+        .running_apps()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|a| (a.id.0, a.name))
+        .collect();
     log.read(&AuditFilter::default())
-        .map(newest)
+        .map(|entries| named(newest(entries), &running))
         .map_err(|_| "The activity log could not be read.".into())
 }
 
@@ -90,5 +113,15 @@ mod tests {
         assert_eq!(shown.len(), SHOWN);
         assert_eq!(shown[0].at_ms, SHOWN as u64 + 4);
         assert!(shown.windows(2).all(|w| w[0].at_ms > w[1].at_ms));
+
+        // Running apps are shown by name; others keep their id.
+        let mut a = entry(1);
+        a.app = Some("com.apple.calculator".into());
+        let mut b = entry(2);
+        b.app = Some("com.example.gone".into());
+        let running = [("com.apple.calculator".to_owned(), "Calculator".to_owned())];
+        let shown = named(vec![a, b, entry(3)], &running);
+        let apps: Vec<_> = shown.iter().map(|e| e.app.as_deref()).collect();
+        assert_eq!(apps, [Some("Calculator"), Some("com.example.gone"), None]);
     }
 }

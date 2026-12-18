@@ -119,6 +119,11 @@ body {
   gap: 8px;
 }
 
+/* A long app name must not push the buttons onto a second line. */
+.juvo-activity-tools select {
+  max-width: 160px;
+}
+
 .juvo-field {
   font: 400 0.9rem var(--juvo-ui);
   padding: 7px 10px;
