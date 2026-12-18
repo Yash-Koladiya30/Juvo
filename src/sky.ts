@@ -1,28 +1,29 @@
 /**
- * The living scene at the top of Juvo's window: sky, sun or moon, drifting
- * clouds, a sea with slow waves and a strip of sand, with the mascot
- * floating in it. It follows the time of day on the user's computer. It is
- * decoration only: everything in it is hidden from screen readers and it
- * stands still when the system asks for reduced motion.
+ * The living scene behind the whole window: sky, sun with its light on the
+ * water, drifting clouds, a sea with three lines of waves, and sand with
+ * the water lapping at it; the mascot floats above the water. It follows
+ * the time of day on the user's computer and is always a daytime, light
+ * scene. It is decoration only: hidden from screen readers, never in the
+ * way of a click, and still when the system asks for reduced motion.
  */
 
-export type SkyPhase = "dawn" | "day" | "dusk" | "night";
+export type SkyPhase = "dawn" | "day" | "dusk";
 
-/** The scene for an hour of the day (0 to 23). */
+/** The scene for an hour of the day (0 to 23). There is no dark one. */
 export function skyPhase(hour: number): SkyPhase {
-  if (hour >= 5 && hour < 8) return "dawn";
-  if (hour >= 8 && hour < 17) return "day";
-  if (hour >= 17 && hour < 20) return "dusk";
-  return "night";
+  if (hour >= 5 && hour < 9) return "dawn";
+  if (hour >= 9 && hour < 17) return "day";
+  return "dusk";
 }
 
-function layer(className: string): HTMLElement {
+function layer(className: string, ...children: Element[]): HTMLElement {
   const node = document.createElement("div");
   node.className = className;
+  node.append(...children);
   return node;
 }
 
-/** One line of waves, drawn wide enough to slide by one wave and repeat. */
+/** One line of eight waves, so it can slide by one wave and repeat. */
 function waves(className: string, height: number): SVGSVGElement {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
@@ -40,36 +41,29 @@ function waves(className: string, height: number): SVGSVGElement {
   return svg;
 }
 
-/**
- * Builds the scene. `words` (the app's name and version line) sit on top
- * of it and stay readable in every phase.
- */
-export function renderSky(hour: number, ...words: HTMLElement[]): HTMLElement {
-  const sky = document.createElement("header");
-  sky.className = "juvo-sky";
-  sky.dataset.phase = skyPhase(hour);
-
-  const art = layer("juvo-sky-art");
-  art.setAttribute("aria-hidden", "true");
+/** Builds the scene for `hour`. Put it behind everything else. */
+export function renderSky(hour: number): HTMLElement {
   const mascot = document.createElement("img");
   mascot.className = "juvo-sky-mascot";
   mascot.src = "/juvo.png";
   mascot.alt = "";
-  art.append(
-    layer("juvo-sky-stars"),
+  const sky = layer(
+    "juvo-sky",
     layer("juvo-sky-sun"),
-    layer("juvo-sky-cloud juvo-sky-cloud-a"),
-    layer("juvo-sky-cloud juvo-sky-cloud-b"),
-    layer("juvo-sky-cloud juvo-sky-cloud-c"),
-    waves("juvo-sky-wave juvo-sky-wave-far", 7),
-    waves("juvo-sky-wave juvo-sky-wave-near", 10),
-    layer("juvo-sky-sand"),
+    layer("juvo-sky-haze"),
+    ...["a", "b", "c", "d", "e"].map((c) => layer(`juvo-sky-cloud juvo-sky-cloud-${c}`)),
+    layer(
+      "juvo-sky-sea",
+      layer("juvo-sky-glitter"),
+      waves("juvo-sky-wave juvo-sky-wave-far", 14),
+      waves("juvo-sky-wave juvo-sky-wave-mid", 12),
+      waves("juvo-sky-wave juvo-sky-wave-near", 10),
+    ),
+    layer("juvo-sky-sand", layer("juvo-sky-foam")),
     mascot,
   );
-
-  const text = layer("juvo-sky-words");
-  text.append(...words);
-  sky.append(art, text);
+  sky.setAttribute("aria-hidden", "true");
+  sky.dataset.phase = skyPhase(hour);
   return sky;
 }
 

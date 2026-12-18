@@ -6,8 +6,9 @@ export interface AppInfo {
 }
 
 /**
- * Renders the top of the window: the app's name and version over the sky
- * scene. Returns the scene, so the caller can keep it in step with the clock.
+ * Renders the window's frame: the living scene behind everything, and the
+ * app's name and version on top of it. Returns the scene, so the caller
+ * can keep it in step with the clock.
  */
 export function renderShell(
   root: HTMLElement,
@@ -15,14 +16,20 @@ export function renderShell(
   hour: number = new Date().getHours(),
 ): HTMLElement {
   root.replaceChildren();
+  // One scene per page, behind the app and not inside it.
+  root.parentElement?.querySelector(":scope > .juvo-sky")?.remove();
+  const sky = renderSky(hour);
+  root.before(sky);
+  const head = document.createElement("header");
+  head.className = "juvo-head";
   const title = document.createElement("h1");
   title.className = "juvo-title";
   title.textContent = info.name;
   const sub = document.createElement("p");
   sub.className = "juvo-sub";
   sub.textContent = `v${info.version} · on this device`;
-  const sky = renderSky(hour, title, sub);
-  root.append(sky);
+  head.append(title, sub);
+  root.append(head);
   return sky;
 }
 

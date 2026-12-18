@@ -10,7 +10,7 @@ body {
 
 /* The system's frosted glass shows through; the window casts the shadow. */
 #bar.juvo-bar {
-  background: rgb(20 30 48 / 72%);
+  background: rgb(255 255 255 / 72%);
   border-radius: 18px;
   box-shadow: none;
 }

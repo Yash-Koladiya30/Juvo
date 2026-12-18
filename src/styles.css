@@ -1,20 +1,29 @@
-/* Juvo's palette: sky blue, cool night and white. Flat colours, no gradients. */
+/*
+ * Juvo's palette: sky blue, white and a cool dark ink. The app is light:
+ * white glass panels over a living sky and sea. Panels and controls are
+ * flat; only the scene behind them and the mascot blend colours.
+ */
 :root {
   --juvo-sky: #3eb6ff;
   --juvo-azure: #0b7fd1;
   --juvo-night: #0b1220;
-  --juvo-slate: #141e30;
-  --juvo-line: #334564;
-  --juvo-mist: #eaf4fb;
-  --juvo-fog: #8fa3bc;
+  --juvo-ink: #0b1220;
+  /* Glass panels over the scene, and solid white for fields. */
+  --juvo-paper: rgb(255 255 255 / 80%);
+  --juvo-paper-solid: #ffffff;
+  --juvo-slate: #ffffff;
+  --juvo-line: #bcd3e6;
+  /* Softer text, still dark enough to read on white (7:1 and 5.6:1). */
+  --juvo-mist: #1c3a5c;
+  --juvo-fog: #4a5f7a;
   --juvo-white: #ffffff;
   --juvo-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --juvo-display: Sora, var(--juvo-ui);
   --juvo-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
-  color-scheme: dark;
+  color-scheme: light;
   font-family: var(--juvo-ui);
-  background: var(--juvo-night);
-  color: var(--juvo-white);
+  background: #bfe3fb;
+  color: var(--juvo-ink);
 }
 
 body {
@@ -68,7 +77,7 @@ body {
 }
 
 .juvo-tab[aria-selected="true"] {
-  color: var(--juvo-white);
+  color: var(--juvo-ink);
   border-bottom-color: var(--juvo-sky);
 }
 
@@ -97,8 +106,8 @@ body {
   padding: 7px 10px;
   border-radius: 8px;
   border: 1px solid var(--juvo-line);
-  background: var(--juvo-slate);
-  color: var(--juvo-white);
+  background: var(--juvo-paper-solid);
+  color: var(--juvo-ink);
   min-width: 0;
 }
 
@@ -112,9 +121,9 @@ body {
 }
 
 .juvo-button-danger {
-  background: var(--juvo-white);
-  border-color: var(--juvo-white);
-  color: var(--juvo-night);
+  background: var(--juvo-ink);
+  border-color: var(--juvo-ink);
+  color: #ffffff;
 }
 
 .juvo-button:disabled {
@@ -151,7 +160,7 @@ body {
 
 .juvo-activity-table td {
   padding: 7px 8px;
-  border-bottom: 1px solid var(--juvo-slate);
+  border-bottom: 1px solid var(--juvo-line);
   vertical-align: top;
   overflow-wrap: anywhere;
 }
@@ -184,7 +193,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  background: var(--juvo-slate);
+  background: var(--juvo-paper);
 }
 
 .juvo-set-section legend {
@@ -215,13 +224,13 @@ body {
 }
 
 .juvo-set-issue {
-  color: var(--juvo-white);
+  color: var(--juvo-ink);
   border-left: 3px solid var(--juvo-sky);
   padding-left: 8px;
 }
 
 .juvo-set-row .juvo-field {
-  background: var(--juvo-night);
+  background: var(--juvo-paper-solid);
   max-width: 260px;
 }
 
@@ -256,10 +265,11 @@ body {
 /* ---- Juvo Bar -------------------------------------------------------- */
 
 .juvo-bar {
-  background: var(--juvo-slate);
+  background: var(--juvo-paper);
   border: 1px solid var(--juvo-line);
   border-radius: 16px;
-  box-shadow: 0 14px 40px rgb(0 0 0 / 45%);
+  box-shadow: 0 10px 34px rgb(11 60 110 / 18%);
+  backdrop-filter: blur(18px) saturate(1.2);
   overflow: hidden;
 }
 
@@ -326,11 +336,11 @@ body {
 }
 
 .juvo-bar-plan li[data-done="true"]::marker {
-  color: var(--juvo-sky);
+  color: var(--juvo-azure);
 }
 
 .juvo-bar-plan li[aria-current="step"] {
-  color: var(--juvo-white);
+  color: var(--juvo-ink);
 }
 
 .juvo-bar-note {
@@ -362,19 +372,19 @@ body {
 .juvo-bar-mode {
   appearance: none;
   cursor: pointer;
-  color: var(--juvo-white);
+  color: var(--juvo-ink);
 }
 
 .juvo-bar-where[data-cloud="false"] {
-  color: var(--juvo-sky);
+  color: var(--juvo-azure);
   border-color: rgb(62 182 255 / 40%);
 }
 
 /* Data leaving the device is the thing to notice. */
 .juvo-bar-where[data-cloud="true"] {
-  color: var(--juvo-night);
-  background: var(--juvo-white);
-  border-color: var(--juvo-white);
+  color: #ffffff;
+  background: var(--juvo-ink);
+  border-color: var(--juvo-ink);
 }
 
 .juvo-bar-card {
@@ -383,7 +393,7 @@ body {
   gap: 14px;
   padding: 14px;
   border-top: 1px solid var(--juvo-line);
-  background: var(--juvo-night);
+  background: var(--juvo-paper-solid);
 }
 
 .juvo-bar-card:focus-visible {
@@ -417,7 +427,7 @@ body {
   place-items: center;
   font: 500 0.85rem var(--juvo-mono);
   background:
-    radial-gradient(closest-side, var(--juvo-night) 78%, transparent 80%),
+    radial-gradient(closest-side, #ffffff 78%, transparent 80%),
     conic-gradient(var(--juvo-sky) calc(var(--left, 1) * 100%), var(--juvo-line) 0);
 }
 
@@ -427,14 +437,14 @@ body {
   border-radius: 8px;
   border: 1px solid var(--juvo-line);
   background: transparent;
-  color: var(--juvo-white);
+  color: var(--juvo-ink);
   cursor: pointer;
 }
 
 .juvo-button-primary {
   background: var(--juvo-sky);
   border-color: var(--juvo-sky);
-  color: var(--juvo-night);
+  color: var(--juvo-ink);
 }
 
 .juvo-button:focus-visible,
@@ -457,8 +467,8 @@ body {
   padding: 8px 10px;
   border-radius: 8px;
   border: 1px solid var(--juvo-line);
-  background: var(--juvo-night);
-  color: var(--juvo-white);
+  background: var(--juvo-paper-solid);
+  color: var(--juvo-ink);
 }
 
 .juvo-bar-input:focus-visible {
@@ -481,7 +491,7 @@ body {
 }
 
 .juvo-setup-section {
-  margin-bottom: 1.5rem;
+  margin: 1.1rem 0 1.5rem;
 }
 
 .juvo-setup-heading {
@@ -526,7 +536,7 @@ body {
 }
 
 .juvo-setup-row[data-done="true"] .juvo-setup-state {
-  color: var(--juvo-sky);
+  color: var(--juvo-azure);
 }
 
 .juvo-setup-progress {
@@ -547,7 +557,7 @@ body {
 .juvo-setup-problem {
   margin: 0.6rem 0 0;
   font-size: 0.9rem;
-  color: var(--juvo-white);
+  color: var(--juvo-ink);
 }
 
 .juvo-setup-note {
@@ -581,7 +591,7 @@ body {
   flex-direction: column;
   gap: 0.75rem;
   padding: 1.1rem;
-  background: var(--juvo-slate);
+  background: var(--juvo-paper);
   border: 1px solid var(--juvo-line);
   border-radius: 12px;
 }
@@ -633,248 +643,294 @@ body {
   min-height: 1.3em;
 }
 
-/* ---- The sky scene ---------------------------------------------------- */
+/* ---- The scene behind everything --------------------------------------- */
 
 /*
- * Sky, sun or moon, clouds, sea and sand. The one place besides the mascot
- * where colours blend. Sand and sunlight are scene colours only.
+ * A living sky and sea fills the whole window: sun with its light on the
+ * water, clouds drifting at their own pace, three lines of waves, and sand
+ * with the water lapping at it. Everything else is glass on top of it.
+ * Sand and sunlight are scene colours only.
  */
 .juvo-sky {
-  --sky-top: #3eb6ff;
-  --sky-low: #c9ebff;
-  --sun: #fff3c4;
-  --sun-x: 62%;
-  --sun-y: 30%;
-  --cloud: rgb(255 255 255 / 92%);
-  --sea-far: #2a9be6;
-  --sea-near: #0b7fd1;
-  --sand: #f3e3c3;
-  --ink: #0b1220;
-  --ink-soft: #1c3a5c;
-  position: relative;
-  height: 168px;
-  border-radius: 18px;
+  --sky-top: #2f9df4;
+  --sky-mid: #7cc8ff;
+  --sky-low: #dff2ff;
+  --sun: #fff6d6;
+  --sun-x: 70%;
+  --sun-y: 20%;
+  --cloud: 255 255 255;
+  --sea-top: #5cb8ee;
+  --sea-mid: #1f8fe0;
+  --sea-deep: #0b6fc0;
+  --crest: 255 255 255;
+  --sand: #f4e6c8;
+  --sand-wet: #e3cfa6;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
   overflow: hidden;
-  background: linear-gradient(var(--sky-top), var(--sky-low) 72%);
-  transition: background 1.2s ease;
+  pointer-events: none;
+  background: linear-gradient(var(--sky-top) 0%, var(--sky-mid) 32%, var(--sky-low) 58%);
+  transition: background 1.5s ease;
 }
 
 .juvo-sky[data-phase="dawn"] {
-  --sky-top: #6fc3ff;
-  --sky-low: #ffd9c2;
-  --sun: #ffe1b0;
-  --sun-x: 22%;
-  --sun-y: 62%;
-  --cloud: rgb(255 244 236 / 92%);
-  --sea-far: #5aaee6;
-  --sea-near: #2a86cf;
+  --sky-top: #6db9f7;
+  --sky-mid: #b9dcfb;
+  --sky-low: #ffe6d3;
+  --sun: #ffe9c2;
+  --sun-x: 24%;
+  --sun-y: 46%;
+  --cloud: 255 246 238;
+  --sea-top: #8fcbee;
+  --sea-mid: #4aa3df;
+  --sea-deep: #2283c9;
 }
 
 .juvo-sky[data-phase="dusk"] {
-  --sky-top: #23406f;
-  --sky-low: #f2a07b;
-  --sun: #ffc98a;
-  --sun-x: 58%;
-  --sun-y: 64%;
-  --cloud: rgb(255 214 190 / 80%);
-  --sea-far: #2f5f96;
-  --sea-near: #1b4e86;
-  --sand: #d9bf9a;
-  --ink: #ffffff;
-  --ink-soft: #eaf4fb;
+  --sky-top: #5ea6ee;
+  --sky-mid: #a9cdf3;
+  --sky-low: #ffd9c2;
+  --sun: #ffd9a8;
+  --sun-x: 76%;
+  --sun-y: 47%;
+  --cloud: 255 236 224;
+  --sea-top: #86bfe8;
+  --sea-mid: #3f97d8;
+  --sea-deep: #1c78bf;
+  --sand: #efdcc0;
 }
 
-.juvo-sky[data-phase="night"] {
-  --sky-top: #0b1220;
-  --sky-low: #17325a;
-  --sun: #eaf4fb;
-  --sun-x: 60%;
-  --sun-y: 26%;
-  --cloud: rgb(143 163 188 / 35%);
-  --sea-far: #14365f;
-  --sea-near: #0e2a4d;
-  --sand: #2a3550;
-  --ink: #ffffff;
-  --ink-soft: #8fa3bc;
-}
-
-.juvo-sky-art,
-.juvo-sky-art > * {
+.juvo-sky > *,
+.juvo-sky-sea > *,
+.juvo-sky-sand > * {
   position: absolute;
 }
 
-.juvo-sky-art {
-  inset: 0;
-}
-
-/* Sun by day, moon by night: one disc with a soft glow that breathes. */
+/* The sun: a bright disc inside a wide, soft glow that breathes. */
 .juvo-sky-sun {
   left: var(--sun-x);
   top: var(--sun-y);
-  width: 46px;
-  height: 46px;
-  margin: -23px 0 0 -23px;
+  width: 74px;
+  height: 74px;
+  margin: -37px 0 0 -37px;
   border-radius: 50%;
-  background: var(--sun);
+  background: radial-gradient(circle, #fff 0 38%, var(--sun) 62%, transparent 72%);
   box-shadow:
-    0 0 0 10px color-mix(in srgb, var(--sun) 22%, transparent),
-    0 0 44px 12px color-mix(in srgb, var(--sun) 45%, transparent);
-  animation: juvo-sky-glow 6s ease-in-out infinite alternate;
+    0 0 60px 30px color-mix(in srgb, var(--sun) 55%, transparent),
+    0 0 180px 90px color-mix(in srgb, var(--sun) 28%, transparent);
+  animation: juvo-sky-glow 7s ease-in-out infinite alternate;
   transition:
-    left 1.2s ease,
-    top 1.2s ease;
+    left 1.5s ease,
+    top 1.5s ease;
 }
 
 @keyframes juvo-sky-glow {
   to {
     box-shadow:
-      0 0 0 14px color-mix(in srgb, var(--sun) 16%, transparent),
-      0 0 60px 18px color-mix(in srgb, var(--sun) 38%, transparent);
+      0 0 72px 36px color-mix(in srgb, var(--sun) 48%, transparent),
+      0 0 220px 110px color-mix(in srgb, var(--sun) 22%, transparent);
   }
 }
 
-/* Stars only come out at night. */
-.juvo-sky-stars {
-  inset: 0 0 45%;
-  opacity: 0;
-  background-image:
-    radial-gradient(1.2px 1.2px at 12% 30%, #fff 99%, transparent),
-    radial-gradient(1px 1px at 27% 62%, #fff 99%, transparent),
-    radial-gradient(1.4px 1.4px at 41% 18%, #fff 99%, transparent),
-    radial-gradient(1px 1px at 55% 48%, #fff 99%, transparent),
-    radial-gradient(1.2px 1.2px at 63% 22%, #fff 99%, transparent),
-    radial-gradient(1px 1px at 88% 58%, #fff 99%, transparent),
-    radial-gradient(1.3px 1.3px at 93% 14%, #fff 99%, transparent);
-  transition: opacity 1.2s ease;
+/* Haze where the sky meets the sea. */
+.juvo-sky-haze {
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 12%;
+  background: linear-gradient(transparent, rgb(255 255 255 / 55%) 62%, transparent);
 }
 
-.juvo-sky[data-phase="night"] .juvo-sky-stars {
-  opacity: 0.9;
-  animation: juvo-sky-twinkle 4s ease-in-out infinite alternate;
-}
-
-@keyframes juvo-sky-twinkle {
-  to {
-    opacity: 0.45;
-  }
-}
-
-/* Clouds: three soft shapes that cross the sky at their own pace. */
+/*
+ * Clouds: each is a heap of soft puffs, a little blurred, with a faint
+ * shadow on its underside. They cross the sky at different heights, sizes
+ * and speeds, so the sky never repeats.
+ */
 .juvo-sky-cloud {
-  left: -140px;
-  width: 96px;
-  height: 26px;
-  border-radius: 20px;
-  background: var(--cloud);
+  left: 0;
+  width: 380px;
+  height: 130px;
+  filter: blur(3px);
+  background:
+    radial-gradient(ellipse 34% 46% at 30% 56%, rgb(var(--cloud)) 55%, transparent 100%),
+    radial-gradient(ellipse 30% 58% at 48% 40%, rgb(var(--cloud)) 55%, transparent 100%),
+    radial-gradient(ellipse 28% 44% at 68% 54%, rgb(var(--cloud)) 55%, transparent 100%),
+    radial-gradient(ellipse 22% 34% at 16% 68%, rgb(var(--cloud) / 90%) 50%, transparent 100%),
+    radial-gradient(ellipse 22% 32% at 84% 68%, rgb(var(--cloud) / 90%) 50%, transparent 100%),
+    radial-gradient(ellipse 46% 22% at 50% 80%, rgb(170 200 228 / 45%) 30%, transparent 100%);
   animation: juvo-sky-drift linear infinite;
-}
-
-.juvo-sky-cloud::before,
-.juvo-sky-cloud::after {
-  content: "";
-  position: absolute;
-  border-radius: 50%;
-  background: inherit;
-}
-
-.juvo-sky-cloud::before {
-  left: 14px;
-  top: -14px;
-  width: 38px;
-  height: 38px;
-}
-
-.juvo-sky-cloud::after {
-  left: 44px;
-  top: -9px;
-  width: 30px;
-  height: 30px;
+  will-change: transform;
 }
 
 .juvo-sky-cloud-a {
-  top: 26px;
-  animation-duration: 95s;
-  animation-delay: -30s;
+  top: 6%;
+  animation-duration: 150s;
+  animation-delay: -40s;
 }
 
 .juvo-sky-cloud-b {
-  top: 58px;
-  scale: 0.7;
-  opacity: 0.8;
-  animation-duration: 140s;
-  animation-delay: -95s;
-}
-
-.juvo-sky-cloud-c {
-  top: 14px;
-  scale: 0.55;
-  opacity: 0.7;
-  animation-duration: 180s;
+  top: 19%;
+  scale: 0.62;
+  opacity: 0.85;
+  animation-duration: 230s;
   animation-delay: -150s;
 }
 
+.juvo-sky-cloud-c {
+  top: 2%;
+  scale: 0.46;
+  opacity: 0.75;
+  animation-duration: 300s;
+  animation-delay: -260s;
+}
+
+.juvo-sky-cloud-d {
+  top: 30%;
+  scale: 0.8;
+  opacity: 0.9;
+  animation-duration: 190s;
+  animation-delay: -110s;
+}
+
+.juvo-sky-cloud-e {
+  top: 38%;
+  scale: 0.36;
+  opacity: 0.6;
+  animation-duration: 360s;
+  animation-delay: -60s;
+}
+
 @keyframes juvo-sky-drift {
+  from {
+    transform: translateX(-420px);
+  }
+
   to {
-    transform: translateX(1100px);
+    transform: translateX(calc(100vw + 420px));
   }
 }
 
-/* The sea: two lines of waves sliding past each other. */
+/* The sea, from the horizon down, deeper towards the shore. */
+.juvo-sky-sea {
+  left: 0;
+  right: 0;
+  top: 58%;
+  bottom: 0;
+  overflow: hidden;
+  background: linear-gradient(var(--sea-top), var(--sea-mid) 34%, var(--sea-deep));
+  transition: background 1.5s ease;
+}
+
+/* The sun's light on the water: a column of glints that shimmer. */
+.juvo-sky-glitter {
+  left: var(--sun-x);
+  top: 0;
+  width: 150px;
+  height: 78%;
+  margin-left: -75px;
+  background:
+    repeating-linear-gradient(rgb(255 255 255 / 70%) 0 2px, transparent 2px 9px),
+    linear-gradient(rgb(255 255 255 / 55%), transparent);
+  background-size:
+    100% 200%,
+    100% 100%;
+  mask-image: radial-gradient(ellipse 50% 100% at 50% 0, #000 20%, transparent 78%);
+  opacity: 0.5;
+  animation: juvo-sky-shimmer 5s linear infinite;
+  transition: left 1.5s ease;
+}
+
+@keyframes juvo-sky-shimmer {
+  to {
+    background-position:
+      0 18px,
+      0 0;
+  }
+}
+
+/* Three lines of waves: small and slow far away, larger and quicker near. */
 .juvo-sky-wave {
   left: 0;
-  width: 1600px;
-  height: 40px;
+  width: max(200vw, 3200px);
   animation: juvo-sky-roll linear infinite;
+  will-change: transform;
 }
 
 .juvo-sky-wave path {
-  transition: fill 1.2s ease;
+  fill: rgb(var(--crest));
 }
 
 .juvo-sky-wave-far {
-  bottom: 14px;
-  animation-duration: 16s;
+  top: 6%;
+  height: 14px;
+  opacity: 0.16;
+  animation-duration: 46s;
+}
+
+.juvo-sky-wave-mid {
+  top: 30%;
+  height: 24px;
+  opacity: 0.2;
+  animation-duration: 30s;
   animation-direction: reverse;
 }
 
-.juvo-sky-wave-far path {
-  fill: var(--sea-far);
-}
-
 .juvo-sky-wave-near {
-  bottom: 0;
-  animation-duration: 9s;
-}
-
-.juvo-sky-wave-near path {
-  fill: var(--sea-near);
+  top: 58%;
+  height: 38px;
+  opacity: 0.26;
+  animation-duration: 19s;
 }
 
 @keyframes juvo-sky-roll {
   to {
-    transform: translateX(-200px);
+    /* One wave of the eight in the line: it repeats without a seam. */
+    transform: translateX(-12.5%);
   }
 }
 
-/* A strip of sand in the near corner. */
+/* Sand along the bottom, with the water running up it and back. */
 .juvo-sky-sand {
-  left: -8%;
-  bottom: -34px;
-  width: 62%;
-  height: 60px;
-  border-radius: 50%;
-  background: var(--sand);
-  transition: background 1.2s ease;
+  left: -10%;
+  right: -10%;
+  bottom: -9vh;
+  height: 22vh;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  background: radial-gradient(ellipse 60% 100% at 50% 100%, var(--sand) 55%, var(--sand-wet));
+  transition: background 1.5s ease;
+}
+
+.juvo-sky-foam {
+  inset: -5px 0 auto;
+  height: 100%;
+  border-radius: inherit;
+  border-top: 5px solid rgb(255 255 255 / 85%);
+  box-shadow: 0 -10px 18px rgb(255 255 255 / 35%);
+  transform-origin: 50% 100%;
+  animation: juvo-sky-lap 6.5s ease-in-out infinite alternate;
+}
+
+@keyframes juvo-sky-lap {
+  from {
+    transform: scale(1.012, 1.1);
+    opacity: 0.95;
+  }
+
+  to {
+    transform: scale(1, 0.98);
+    opacity: 0.45;
+  }
 }
 
 /* The mascot floats above the water. */
 .juvo-sky-mascot {
-  right: 34px;
-  bottom: 30px;
-  width: 92px;
-  height: 92px;
-  filter: drop-shadow(0 10px 12px rgb(11 18 32 / 28%));
-  animation: juvo-sky-float 5s ease-in-out infinite alternate;
+  right: 4vw;
+  bottom: 13vh;
+  width: clamp(72px, 11vw, 124px);
+  height: auto;
+  filter: drop-shadow(0 16px 14px rgb(11 60 110 / 28%));
+  animation: juvo-sky-float 5.5s ease-in-out infinite alternate;
 }
 
 @keyframes juvo-sky-float {
@@ -883,45 +939,91 @@ body {
   }
 
   to {
-    transform: translateY(-9px) rotate(2deg);
+    transform: translateY(-12px) rotate(2deg);
   }
 }
 
-.juvo-sky-words {
-  position: relative;
-  padding: 22px 26px;
+/* The app's name, straight on the sky. */
+.juvo-head {
+  padding: 6px 6px 0;
 }
 
-.juvo-sky .juvo-title {
-  font-size: 2.6rem;
+.juvo-head .juvo-title {
+  font-size: 2.4rem;
   font-weight: 800;
-  color: var(--ink);
-  transition: color 1.2s ease;
+  color: var(--juvo-ink);
 }
 
-.juvo-sky .juvo-sub {
-  color: var(--ink-soft);
-  transition: color 1.2s ease;
+.juvo-head .juvo-sub {
+  color: var(--juvo-mist);
+}
+
+/* Everything the user reads or presses sits on glass above the scene. */
+#app {
+  position: relative;
+  z-index: 1;
+}
+
+#app > section,
+#app > nav {
+  background: var(--juvo-paper);
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 18px;
+  box-shadow: 0 10px 34px rgb(11 60 110 / 16%);
+  backdrop-filter: blur(18px) saturate(1.2);
+}
+
+#app > section {
+  padding: 18px;
+}
+
+#app > nav {
+  padding: 4px 10px 0;
+}
+
+/* The bar is already a panel of its own. */
+#app > section[aria-label="Juvo Bar"] {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* A still picture: nothing drifts, rolls, floats or twinkles. */
-  .juvo-sky *,
-  .juvo-sky {
+  /* A still picture: nothing drifts, rolls, shimmers, laps or floats. */
+  .juvo-sky,
+  .juvo-sky * {
     animation: none !important;
     transition: none;
   }
 
   .juvo-sky-cloud-a {
-    left: 18%;
+    left: 12%;
   }
 
   .juvo-sky-cloud-b {
-    left: 46%;
+    left: 48%;
   }
 
   .juvo-sky-cloud-c {
-    left: 60%;
+    left: 70%;
+  }
+
+  .juvo-sky-cloud-d {
+    left: 30%;
+  }
+
+  .juvo-sky-cloud-e {
+    left: 84%;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  #app > section,
+  #app > nav {
+    background: var(--juvo-paper-solid);
+    backdrop-filter: none;
   }
 }
 
@@ -930,12 +1032,12 @@ body {
 .juvo-sharing-box {
   padding: 0.9rem 1rem;
   border-radius: 12px;
-  background: var(--juvo-slate);
+  background: var(--juvo-paper);
   border-left: 3px solid var(--juvo-sky);
 }
 
 .juvo-sharing-box[data-leaves="true"] {
-  border-left-color: var(--juvo-white);
+  border-left-color: var(--juvo-ink);
 }
 
 .juvo-sharing-line {

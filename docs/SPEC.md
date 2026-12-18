@@ -312,11 +312,7 @@ The card shows exactly what will happen ("Send email to priya@… with 1 attachm
 | Mist  | `#EAF4FB` | Light tinted surfaces                            |
 | White | `#FFFFFF` | Text on dark, light surfaces                     |
 
-UI colours are flat: no gradients. The exceptions are the mascot and the sky scene.
-
-**Sky scene.** The top of Juvo's window is a small living scene: sky, sun or moon, drifting clouds, a sea with slow waves, a strip of sand, and the mascot floating above the water. It follows the time of day on the user's computer (dawn, day, dusk, night). It is decoration only: hidden from screen readers, and still when the system asks for reduced motion. Sand `#F3E3C3` and sunlight `#FFF3C4` are used only there.
-
-**Mascot.** Juvo's character is a glossy sky-blue sprite with a white face patch, big dark eyes, small fin ears and a curl on its head ending in a glowing dot; the dot lights up when Juvo listens. It is the app icon. Masters are in `assets/mascot/`.
+**Light, over a living scene.** Juvo is a light app whatever the system's theme: there is no dark mode. Behind everything in its window is a living scene of sky and sea: the sun with its light on the water, clouds drifting at their own pace, three lines of waves, and sand with the water lapping at it; the mascot floats above the water. It follows the time of day on the user's computer (dawn, day, evening) and is always a daytime scene. Everything the user reads or presses sits on white glass panels above it, with Night `#0B1220` text. The scene is decoration only: hidden from screen readers, never in the way of a click, and still when the system asks for reduced motion. Panels and controls are flat; only the scene and the mascot blend colours. Sand `#F4E6C8` and sunlight `#FFF6D6` are used only in the scene. Text in the accent colour uses Azure, because Sky on white is too faint to read.
 
 Typography: **Sora** for the name and headings, **IBM Plex Sans** for UI (it covers Hindi), **IBM Plex Mono** for plans, element IDs and logs. All bundled.
 

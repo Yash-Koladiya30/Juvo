@@ -2,32 +2,28 @@ import { describe, expect, it } from "vitest";
 import { renderSky, setSky, skyPhase } from "./sky";
 
 describe("the sky", () => {
-  it("follows the time of day", () => {
-    expect([0, 4].map(skyPhase)).toEqual(["night", "night"]);
-    expect([5, 7].map(skyPhase)).toEqual(["dawn", "dawn"]);
-    expect([8, 12, 16].map(skyPhase)).toEqual(["day", "day", "day"]);
-    expect([17, 19].map(skyPhase)).toEqual(["dusk", "dusk"]);
-    expect([20, 23].map(skyPhase)).toEqual(["night", "night"]);
+  it("follows the time of day and is never dark", () => {
+    expect([5, 8].map(skyPhase)).toEqual(["dawn", "dawn"]);
+    expect([9, 12, 16].map(skyPhase)).toEqual(["day", "day", "day"]);
+    expect([17, 20, 23, 0, 4].map(skyPhase)).toEqual(["dusk", "dusk", "dusk", "dusk", "dusk"]);
   });
 
-  it("is decoration: hidden from screen readers, with the words on top", () => {
-    const title = document.createElement("h1");
-    title.textContent = "Juvo";
-    const sky = renderSky(12, title);
+  it("is decoration: hidden from screen readers, with no text in it", () => {
+    const sky = renderSky(12);
     expect(sky.dataset.phase).toBe("day");
-    expect(sky.querySelector(".juvo-sky-art")?.getAttribute("aria-hidden")).toBe("true");
-    expect(sky.querySelector(".juvo-sky-art h1")).toBeNull();
-    expect(sky.querySelector(".juvo-sky-words h1")?.textContent).toBe("Juvo");
+    expect(sky.getAttribute("aria-hidden")).toBe("true");
+    expect(sky.textContent).toBe("");
     expect(sky.querySelector("img")?.alt).toBe("");
   });
 
-  it("has sun, three clouds, two lines of waves and sand", () => {
+  it("has sun, five clouds, sea with glitter and three lines of waves, and sand with foam", () => {
     const sky = renderSky(12);
-    expect(sky.querySelectorAll(".juvo-sky-cloud")).toHaveLength(3);
-    expect(sky.querySelectorAll("svg.juvo-sky-wave")).toHaveLength(2);
     expect(sky.querySelector(".juvo-sky-sun")).not.toBeNull();
-    expect(sky.querySelector(".juvo-sky-sand")).not.toBeNull();
-    // Each wave line ends where it began, so it can slide and repeat.
+    expect(sky.querySelectorAll(".juvo-sky-cloud")).toHaveLength(5);
+    expect(sky.querySelectorAll(".juvo-sky-sea svg.juvo-sky-wave")).toHaveLength(3);
+    expect(sky.querySelector(".juvo-sky-sea .juvo-sky-glitter")).not.toBeNull();
+    expect(sky.querySelector(".juvo-sky-sand .juvo-sky-foam")).not.toBeNull();
+    // Each wave line has eight waves, so sliding by one of them repeats.
     const d = sky.querySelector("svg.juvo-sky-wave path")?.getAttribute("d") ?? "";
     expect(d.match(/q50/g)).toHaveLength(8);
   });
@@ -35,6 +31,6 @@ describe("the sky", () => {
   it("changes phase in place", () => {
     const sky = renderSky(12);
     setSky(sky, 22);
-    expect(sky.dataset.phase).toBe("night");
+    expect(sky.dataset.phase).toBe("dusk");
   });
 });

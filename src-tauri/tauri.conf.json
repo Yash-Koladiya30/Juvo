@@ -15,8 +15,9 @@
       {
         "label": "main",
         "title": "Juvo",
-        "width": 720,
-        "height": 480
+        "width": 820,
+        "height": 680,
+        "theme": "Light"
       }
     ],
     "security": {

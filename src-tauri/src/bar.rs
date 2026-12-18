@@ -65,8 +65,9 @@ pub fn open(app: &AppHandle, remembered: Option<(i32, i32)>) -> tauri::Result<()
     };
     let screens: Vec<Screen> = app.available_monitors()?.iter().map(screen).collect();
     let (x, y) = place(remembered, screen(&main), &screens);
+    // A light material: Juvo is a light app whatever the system's theme.
     let glass = if cfg!(target_os = "macos") {
-        Effect::HudWindow
+        Effect::Popover
     } else {
         Effect::Acrylic
     };
@@ -77,6 +78,7 @@ pub fn open(app: &AppHandle, remembered: Option<(i32, i32)>) -> tauri::Result<()
         .build();
     WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("bar.html".into()))
         .title("Juvo Bar")
+        .theme(Some(tauri::Theme::Light))
         .transparent(true)
         .decorations(false)
         .resizable(false)
