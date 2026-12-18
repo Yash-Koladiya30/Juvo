@@ -3,24 +3,24 @@
 Read this first when resuming on any machine. If the owner just says "continue", follow
 "How to resume" below and then the work loop in `CLAUDE.md`.
 
-Last updated: 2026-12-18.
+Last updated: 2026-12-18 (evening).
 
 ## Owner: start here on the next computer (Hinglish)
 
 1. Naye computer par project lijiye: `git clone https://github.com/Yash-Koladiya30/Juvo.git`
    (pehle se hai to us folder mein `git pull`).
 2. Claude Code kholiye aur likhiye: **continue**. Baaki setup Claude is file se dekh lega.
-3. Yeh cheezein sirf aap kar sakte hain:
-   - **ChatGPT login try karna:** `cargo run --release -p juvo-bench -- sign-in`. Browser mein
-     login karke allow kijiye. Terminal mein aapke plan ke models dikhne chahiye.
-   - **Mic try karna:** `pnpm tauri dev`, phir Ctrl+Space daba kar boliye. "Listening…" dikhna
-     chahiye. Abhi yeh sirf awaaz sunta hai; awaaz se text banana agla kaam hai.
+3. Is din kya-kya hua, woh neeche "What happened on 2026-12-18" mein hai. Pehle woh padh lijiye.
+4. Yeh cheezein sirf aap kar sakte hain:
+   - **App ko pehli baar chalana.** Ab tak app ek baar bhi asli screen par nahi chali. Mac par:
+     `pnpm tauri build --bundles app`, phir `target/release/bundle/macos/Juvo.app` kholiye
+     (ya `pnpm tauri dev`). Setup screen aayegi. Jo galat dikhe woh Claude ko bataiye.
+   - **Sign in try karna:** Setup mein "Continue with ChatGPT" ya "Sign in with OpenRouter".
    - **Windows PC ho to:** Juvo wahan asli screen par kabhi nahi chala. `docs/TESTING.md` ke
      Windows wale tests chala kar result batayein.
-   - **16 GB ya 32 GB RAM wala computer ho to:** `bench/README.md` ke tests chalayein, taaki us
-     size ke liye sabse achha model chuna ja sake.
-4. Jo GitHub par nahi hai, isliye naye computer par dobara karna hoga: AI models ka download
-   (`bench/models`, 10 GB), ChatGPT login, aur API keys.
+   - **32 GB RAM wala computer ho to:** `bench/README.md` ke tests chalayein (T3).
+5. Jo GitHub par nahi hai, isliye naye computer par dobara karna hoga: AI models ka download
+   (app ke Setup se, ya `juvo-bench download ...`), sign in, aur API keys.
 
 Poori kaam ki list: `docs/PLAN.md`.
 
@@ -71,41 +71,92 @@ exFAT has no symlinks. Git, ESLint and Vitest ignore those files. Two things nee
 
 ## Progress
 
-- M0 Foundation: done. CI is green on macOS and Windows.
-- M1 Eyes & Hands: done. Real app opening (`OsApps`) is new and has only been smoke-tested read-only on macOS.
-- M2 Brain: done except measuring the **bench suite** on T3 hardware (T1 and T2 defaults: `qwen3.5-4b-q4`).
-- M3 Voice: push-to-talk, speech-to-text (T2 default: Whisper small) and the wake word are done; TTS not started.
-- M4, M5: not started. M6: connections to other models done in `providers/`, rest not started.
-- 27 unchecked tasks remain in `docs/PLAN.md` (including the bench suite).
+- M0 Foundation: done. CI green on macOS and Windows up to `c225d60`; later runs were still
+  going when this was written, so check the Actions page first.
+- M1 Eyes & Hands: done.
+- M2 Brain: done except the bench suite on T3 hardware.
+- M3 Voice: push-to-talk, speech-to-text (on the computer, or through an OpenAI key or
+  OpenRouter), wake word done. Spoken replies (TTS) not built.
+- M4 UI: everything is built but nothing is ticked except Teach, the confirm card and the
+  activity viewer, because **the app has never been run on a real screen**.
+- M5 Skills: not started.
+- M6 Ship: providers, ChatGPT and OpenRouter sign-in, the account screen and an ad-hoc signed
+  test `.dmg` exist. No notarization, no Windows installer, no auto-update.
+
+## What happened on 2026-12-18 (one long session on the 16 GB M1)
+
+In order. Every item is in the PLAN log with more detail.
+
+1. **Real app opening** (`OsApps`), **speech-to-text** (`juvo-speech`, Whisper through
+   sherpa-onnx), **wake word** ("Hey Juvo"), T2 benchmark (planner default `qwen3.5-4b-q4`,
+   speech default `whisper-small-int8`).
+2. **Conductor** (`brain::conductor`): the app now acts on requests. Overlay window (Focus Halo,
+   Teach marks, Progress Ribbon), Teach mode, confirm card by voice / keys / buttons, activity
+   viewer, settings screen.
+3. **Windows CI** was red for a long time. Cause: `rust-cache` dropped the speech library's
+   DLLs. Fixed in `crates/juvo-speech/build.rs` (copies them back on every build).
+4. **Brand.** The owner rejected the first palette and logo as "AI looking". Now: sky, night
+   and white (SPEC §8.1), Sora + IBM Plex fonts (bundled), and the mascot: character A, the
+   glossy sky-blue sprite. App icon is the character alone on a transparent PNG.
+5. **Setup screen** for a friend: model download with progress, live permission checks, and a
+   test build (`pnpm tauri build --bundles app`, ad-hoc signed, 20 MB `.dmg` made with
+   `hdiutil`).
+6. **Product decision: the user chooses who does the thinking**, at first run, with no hidden
+   default. "Start fast" = their own account; "Keep it private" = Juvo's 2.7 GB planner.
+   Reasons: a 3 GB download loses people, cloud-only would be a copy of Freefall, and Juvo has
+   no server costs either way. SPEC §1, §5.8, §8.4.
+7. **Accounts** (`src-tauri/src/accounts.rs`, `src/accounts.ts`): "Continue with ChatGPT",
+   "Sign in with OpenRouter", API keys for Claude / OpenAI / Gemini / DeepSeek, and AI programs
+   found running on the computer (Ollama, LM Studio…). Claude and Gemini plans cannot be used
+   by other apps, and Juvo never reads another app's sign-in.
+8. **README** with pictures whose words are drawn from the brand fonts
+   (`node tools/readme/build.mjs`). The owner did not want the mascot turnaround in it.
+9. **Juvo Bar as its own frosted window** at the top of the screen, **menu-bar icon**, and
+   **"Try it"** in Setup (a safe first request in Preview, the modes).
+10. **The Spark** (`src/spark.ts`): Juvo's own pointer, designed from scratch after the owner
+    showed Freefall's animated cursor. It is the dot of the mascot's curl; it never follows the
+    user's mouse.
+11. **Sky-and-beach scene** (`src/sky.ts`) at the top of the main window, following the clock.
+12. **Hearing through an account** (`providers::transcribe`): OpenAI key or OpenRouter. The
+    ChatGPT plan and Claude cannot take sound (checked in their documentation that day).
+13. The owner asked to add what Freefall has and Juvo lacks; see "Next step".
+
+Owner's standing wishes from this session:
+
+- Think and act like the product owner; do not ask about every small thing.
+- One commit per fix, pushed.
+- No AI attribution in commits. Do not copy Freefall (see CLAUDE.md); study it only.
+- The look: sky, beach, natural gentle movement. No "AI looking" colours.
+- Do not show internal design material (such as the mascot from behind) to users.
+- Replies to the owner: short. They write in Hinglish.
+
+Things that went wrong and are worth knowing:
+
+- **The disk filled twice** and then no command could even start (the tool needs a little
+  space to capture output). `target/` grows to 9 GB and more. Check `df -h /` before builds
+  and model downloads; `rm -rf target/debug` is always safe.
+- The model files in `bench/models` were partly removed during a clean-up; download again
+  when needed.
+- This Mac's GitHub token has no `workflow` scope, and `gh` is not installed. CI results were
+  read in the owner's Chrome.
 
 ## Next step
 
-**Windows CI first, then the app's conductor (M4), then optional TTS.**
+**First: run the app for real** (owner, see the top of this file) and fix what shows up. Then,
+at the owner's request ("do all of it", 2026-12-18), the things Freefall has and Juvo lacks,
+one commit each. Tick them off here as they land:
 
-1. Windows CI has failed in the "Rust tests" step since `1d88101` (archive unpacking in
-   `models/download.rs`); macOS passes. Read the log (`gh run view --log-failed` on a machine
-   with the GitHub CLI) and fix it. Two guesses were already applied without effect or proof:
-   closing the archive before deleting it, and closing each unpacked file before renaming it.
-2. Optional local TTS (M3's last task): sherpa-onnx, already linked by `juvo-speech`, has
-   text-to-speech; pick a voice model for English and Hindi the same measured way.
-3. M4: the Juvo Bar's UI (`src/bar.ts`) and the conductor behind it exist and are joined in
-   the app (`src-tauri/src/brain.rs`; see the PLAN log), but only tested on the fake platform.
-   Next: try it for real (below), then the overlay window for the Focus Halo (replace
-   `NoOverlay`), then the bar as a frosted, always-on-top strip at the top of the screen.
-   The palette changed to sky / night / white and the logo is being chosen (PLAN, Questions).
+1. [ ] A clear "what is sent, and to whom" block in Setup, with the one-app Private Window
+       picker right there (`privacy.private_window_app` exists in the settings and the guard).
+2. [ ] Spoken replies (PLAN M3 TTS): the system's own voice first, so nothing is downloaded.
+3. [ ] "Remember …" preferences (PLAN M5): local, viewable, deletable.
+4. [ ] A daily update check (PLAN M6), off unless the user turns it on.
 
-Try by hand when you can (nothing below has been tried with a real voice yet):
+Not planned: Freefall's always-listening "Live" mode (Juvo has "Hey Juvo") and its pointer
+tolerance setting.
 
-```sh
-cargo run --release -p juvo-bench -- download whisper-small-int8
-cargo run --release -p juvo-bench -- download kws-zipformer-gigaspeech-3.3m
-JUVO_MODELS_DIR="$PWD/bench/models" pnpm tauri dev
-```
-
-Also download the planner (`download qwen3.5-4b-q4`, 2.7 GB). Hold Ctrl+Space and speak, or
-type a request; after the microphone is allowed and the app restarted, say "Hey Juvo, open
-the calculator". Start with Preview mode (the menu in the bar): it plans and changes nothing.
-Acting on other apps needs Accessibility permission, and Esc-twice needs Input Monitoring.
+After that, the PLAN in order: Skills (M5), provider settings polish (OpenAI's button
+guidelines), MCP server, the phone remote, signing, auto-update, performance pass, user docs.
 
 When planner, prompt or loop code changes, run `juvo-bench run qwen3.5-4b-q4` before and after
 (see `bench/README.md`). Known weak spot: scrolling a list to find something.
@@ -133,18 +184,25 @@ Other crates:
 - `crates/juvo-llm`: llama.cpp `LocalModel`, chat templates, kept instruction prefixes.
 - `crates/juvo-speech`: sherpa-onnx `LocalStt` (Whisper + Silero voice detector) and `LocalWake`.
 - `bench`: `juvo-bench`, the task suite, results and per-tier model choice.
-- `src-tauri`: the app shell; `--fixture` opens the test page.
-- TypeScript UI in `src/`; `fixture.html` is the test page.
+- `src-tauri/src`: the app shell. `brain.rs` (conductor + which planner), `listening.rs`
+  (talk key, speech, wake word), `accounts.rs` (sign-ins, keys, found programs, voice),
+  `setup.rs` (model downloads, permissions), `bar.rs` (the bar's window), `tray.rs`,
+  `overlay.rs`, `activity.rs`, `preferences.rs`. `--fixture` opens the test page.
+- TypeScript UI in `src/`: `bar.ts` + `bar-start.ts` (the bar), `bar-main.ts` +
+  `bar-window.ts` (its own window), `overlay.ts` + `spark.ts` (drawings over other apps),
+  `choice.ts`, `accounts.ts`, `setup.ts`, `tryout.ts` (the Setup tab), `sky.ts` (the scene),
+  `activity.ts`, `settings.ts`. Pages: `index.html`, `bar.html`, `overlay.html`, `fixture.html`.
+- `tools/readme/build.mjs` (README pictures), `tools/mascot/build.mjs` (3D mascot).
 
 ## Things not yet verified at runtime
 
-- The Windows OS code (capture, accessibility, input, hotkey, microphone): the unit tests run
-  on Windows in CI, but these parts need a real Windows machine. Smoke commands are in
-  `docs/TESTING.md`.
-- The real microphone, and push-to-talk in the running app (docs/TESTING.md).
-- Every provider in `providers/` against the real service, ChatGPT sign-in included
-  (`juvo-bench sign-in`, then `juvo-bench run chatgpt/<model>`).
-- macOS real capture and accessibility smoke tests need Screen Recording and Accessibility
+- **The whole app on a real screen**, on any OS: Setup, the bar's window (glass, focus,
+  dragging, hiding), the menu-bar icon, the overlay (halo placement, the Spark), the sky scene.
+- Every provider against the real service: ChatGPT sign-in, OpenRouter sign-in, API keys,
+  speech through OpenAI and OpenRouter. All were tested with stand-in servers only.
+- The real microphone, a real voice, and "Hey Juvo" (weak for Indian-English voices in tests).
+- All Windows OS code: compiled and unit-tested in CI, never run.
+- macOS capture and accessibility smoke tests need Screen Recording and Accessibility
   permission for the terminal/IDE.
 
 ## Open questions for the owner
