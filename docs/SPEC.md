@@ -311,7 +311,9 @@ The card shows exactly what will happen ("Send email to priya@… with 1 attachm
 | Mist  | `#EAF4FB` | Light tinted surfaces                            |
 | White | `#FFFFFF` | Text on dark, light surfaces                     |
 
-Colours are flat: no gradients.
+UI colours are flat: no gradients. The one exception is the mascot.
+
+**Mascot.** Juvo's character is a glossy sky-blue sprite with a white face patch, big dark eyes, small fin ears and a curl on its head ending in a glowing dot; the dot lights up when Juvo listens. It is the app icon. Masters are in `assets/mascot/`.
 
 Typography: **Sora** for the name and headings, **IBM Plex Sans** for UI (it covers Hindi), **IBM Plex Mono** for plans, element IDs and logs. All bundled.
 

@@ -1,14 +1,14 @@
-// Builds the Juvo mascot face: a 3D model (GLB) and turnaround pictures.
+// Builds the Juvo mascot in 3D: a model (GLB) and turnaround pictures.
 //
 //   node tools/mascot/build.mjs
 //
 // Writes to assets/mascot/. Needs nothing but Node: the shapes are made
-// here, and a small built-in renderer draws the pictures from the very
-// same triangles that go into the GLB.
+// here from the same outlines as the 2D drawing (assets/mascot/juvo-face.svg),
+// and a small built-in renderer draws the pictures from the very triangles
+// that go into the GLB.
 //
-// The design follows the app icon (a light dot inside a violet-to-teal
-// ring): a round Soft White head with indigo eyes and a smile, inside
-// the ring, which leans back so it reads as a halo in 3D.
+// The character is a glossy sky-blue sprite with a white face patch, big
+// dark eyes, small fin ears and a curl on its head that ends in a glowing dot.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,12 +16,17 @@ import { crc32, deflateSync } from "node:zlib";
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "../../assets/mascot");
 
-// Brand palette (docs/SPEC.md §8.1), sRGB.
-const INDIGO = [0x1e, 0x1b, 0x4b];
-const VIOLET = [0x7c, 0x3a, 0xed];
-const TEAL = [0x2d, 0xd4, 0xbf];
-const WHITE = [0xf8, 0xfa, 0xfc];
-const BLUSH = [0xc4, 0xb5, 0xfd];
+// Colours of the glossy style, sRGB.
+const NIGHT = [0x0b, 0x12, 0x20];
+const SKY_LIGHT = [0x7a, 0xd8, 0xff];
+const SKY = [0x1f, 0x9c, 0xf0];
+const SKY_DEEP = [0x06, 0x60, 0xc2];
+const WHITE = [0xff, 0xff, 0xff];
+const PATCH_SHADE = [0xd8, 0xec, 0xfa];
+const CHEEK = [0x8f, 0xd6, 0xff];
+const TONGUE = [0x5c, 0xc4, 0xff];
+const EYE = [0x10, 0x1b, 0x31];
+const EYE_GLOW = [0x2a, 0x6f, 0xa8];
 
 const toLinear = (c) => {
   const v = c / 255;
@@ -32,6 +37,7 @@ const toSrgb = (v) => {
   return Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055));
 };
 const linear = (rgb) => rgb.map(toLinear);
+const mix = (a, b, k) => [0, 1, 2].map((c) => a[c] + (b[c] - a[c]) * k);
 
 // ---- small vector helpers ---------------------------------------------------
 
@@ -57,10 +63,58 @@ const rotY = (p, a) => {
   const [c, s] = [Math.cos(a), Math.sin(a)];
   return [p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c];
 };
+const rotZ = (p, a) => {
+  const [c, s] = [Math.cos(a), Math.sin(a)];
+  return [p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]];
+};
+
+// ---- from the 2D drawing to model space ---------------------------------------
+// The drawing is 400 units wide with the head centred on (200, 213) and 138
+// units across its half-width. In the model +Y is up and +Z faces the viewer.
+
+const UNIT = 138;
+const fromDrawing = ([x, y]) => [(x - 200) / UNIT, -(y - 213) / UNIT];
+
+/** Points along an SVG path made of M, C and Z commands. */
+function outline(path, perCurve = 24) {
+  const numbers = path.match(/-?\d+(\.\d+)?/g).map(Number);
+  const points = [];
+  let at = [numbers[0], numbers[1]];
+  for (let i = 2; i + 5 < numbers.length + 1; i += 6) {
+    const [c1, c2, end] = [
+      [numbers[i], numbers[i + 1]],
+      [numbers[i + 2], numbers[i + 3]],
+      [numbers[i + 4], numbers[i + 5]],
+    ];
+    for (let s = 0; s < perCurve; s++) {
+      const t = s / perCurve;
+      const u = 1 - t;
+      points.push(
+        [0, 1].map(
+          (k) =>
+            u * u * u * at[k] + 3 * u * u * t * c1[k] + 3 * u * t * t * c2[k] + t * t * t * end[k],
+        ),
+      );
+    }
+    at = end;
+  }
+  points.push(at);
+  return points.map(fromDrawing);
+}
+
+function inside([x, y], polygon) {
+  let hit = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [a, b] = [polygon[i], polygon[j]];
+    if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0])
+      hit = !hit;
+  }
+  return hit;
+}
 
 // ---- shapes -------------------------------------------------------------------
-// A part is { name, color (sRGB), positions, normals, colors?, indices }.
-// +Y is up and +Z points at the viewer, as in glTF.
+// A part is { name, color (sRGB), positions, normals, colors?, indices,
+// roughness?, glow? }.
 
 /** A ball stretched by `radii`, turned by `turn(p)` and moved to `center`. */
 function ellipsoid(name, color, radii, center, turn = (p) => p, segments = 48) {
@@ -91,38 +145,13 @@ function ellipsoid(name, color, radii, center, turn = (p) => p, segments = 48) {
   return { name, color, positions, normals, indices };
 }
 
-/** A ring. `colorAt(angle)` gives each slice its own colour. */
-function torus(name, major, tube, turn, colorAt, segments = 96, sides = 24) {
-  const [positions, normals, colors, indices] = [[], [], [], []];
-  for (let i = 0; i <= segments; i++) {
-    const u = (2 * Math.PI * i) / segments;
-    const out = [Math.cos(u), Math.sin(u), 0];
-    const color = colorAt(u);
-    for (let j = 0; j <= sides; j++) {
-      const v = (2 * Math.PI * j) / sides;
-      const n = add(mul(out, Math.cos(v)), [0, 0, Math.sin(v)]);
-      positions.push(turn(add(mul(out, major), mul(n, tube))));
-      normals.push(norm(turn(n)));
-      colors.push(color);
-    }
-  }
-  const row = sides + 1;
-  for (let i = 0; i < segments; i++) {
-    for (let j = 0; j < sides; j++) {
-      const a = i * row + j;
-      indices.push(a, a + row, a + 1, a + 1, a + row, a + row + 1);
-    }
-  }
-  return { name, color: WHITE, positions, normals, colors, indices };
-}
-
-/** A round tube along `points`, each with the surface normal it rests on. */
-function tube(name, color, points, surfaceNormals, radius, sides = 16) {
+/** A round tube along `points`, with rounded ends. */
+function tube(name, color, points, radius, sides = 20) {
   const [positions, normals, indices] = [[], [], []];
   const last = points.length - 1;
   points.forEach((p, i) => {
     const tangent = norm(sub(points[Math.min(i + 1, last)], points[Math.max(i - 1, 0)]));
-    const side = norm(cross(tangent, surfaceNormals[i]));
+    const side = norm(cross(tangent, [0, 0, 1]));
     const up = cross(side, tangent);
     for (let j = 0; j <= sides; j++) {
       const v = (2 * Math.PI * j) / sides;
@@ -139,9 +168,8 @@ function tube(name, color, points, surfaceNormals, radius, sides = 16) {
     }
   }
   const part = { name, color, positions, normals, indices };
-  // Round ends.
   for (const end of [points[0], points[last]]) {
-    merge(part, ellipsoid("", color, [radius, radius, radius], end, undefined, 16));
+    merge(part, ellipsoid("", color, [radius, radius, radius], end, undefined, 20));
   }
   return part;
 }
@@ -153,9 +181,7 @@ function merge(into, other) {
   for (const i of other.indices) into.indices.push(i + offset);
 }
 
-// ---- the face -----------------------------------------------------------------
-
-const HEAD = [1.0, 0.94, 0.92];
+const HEAD = [1.0, 0.978, 0.92];
 /** The point on the head's front for a given x and y, and its normal. */
 function onHead(x, y, lift = 0) {
   const z = HEAD[2] * Math.sqrt(Math.max(0, 1 - (x / HEAD[0]) ** 2 - (y / HEAD[1]) ** 2));
@@ -170,44 +196,130 @@ function restOn(n) {
   return (p) => rotY(rotX(p, pitch), yaw);
 }
 
+/**
+ * A thin skin on the head's front in the shape of a 2D outline, such as the
+ * face patch with its peak or the open mouth. It is built in rings from the
+ * outline towards its middle, so the edge is as smooth as the outline.
+ */
+function skin(name, color, polygon, lift, rings = 28) {
+  // Counter-clockwise seen from the front, so the surface faces the viewer.
+  let area = 0;
+  polygon.forEach((p, i) => {
+    const q = polygon[(i + 1) % polygon.length];
+    area += p[0] * q[1] - q[0] * p[1];
+  });
+  const edge = area < 0 ? [...polygon].reverse() : polygon;
+  const middle = [0, 1].map((k) => edge.reduce((sum, p) => sum + p[k], 0) / edge.length);
+  const [positions, normals, indices] = [[], [], []];
+  const put = (x, y) => {
+    const [p, n] = onHead(x, y, lift);
+    positions.push(p);
+    normals.push(n);
+  };
+  put(middle[0], middle[1]);
+  for (let r = 1; r <= rings; r++) {
+    for (const p of edge) {
+      put(
+        middle[0] + ((p[0] - middle[0]) * r) / rings,
+        middle[1] + ((p[1] - middle[1]) * r) / rings,
+      );
+    }
+  }
+  const count = edge.length;
+  for (let i = 0; i < count; i++) {
+    const next = (i + 1) % count;
+    indices.push(0, 1 + i, 1 + next);
+    for (let r = 1; r < rings; r++) {
+      const [a, b] = [1 + (r - 1) * count + i, 1 + (r - 1) * count + next];
+      indices.push(a, a + count, b + count, a, b + count, b);
+    }
+  }
+  return { name, color, positions, normals, indices };
+}
+
+// ---- the character ------------------------------------------------------------
+
 function buildParts() {
-  const parts = [ellipsoid("head", WHITE, HEAD, [0, 0, 0], undefined, 64)];
+  const head = ellipsoid("head", SKY, HEAD, [0, 0, 0], undefined, 72);
+  // Lighter at the top, deeper at the bottom, as in the drawing.
+  const [light, mid, deep] = [linear(SKY_LIGHT), linear(SKY), linear(SKY_DEEP)];
+  head.colors = head.positions.map((p) => {
+    const k = (1 - p[1] / HEAD[1]) / 2;
+    return k < 0.5 ? mix(light, mid, k * 2) : mix(mid, deep, k * 2 - 1);
+  });
+  const parts = [head];
+
+  const patch = skin(
+    "face_patch",
+    WHITE,
+    outline(
+      "M200 170C226 150 300 160 306 232C311 298 262 328 200 328C138 328 89 298 94 232C100 160 174 150 200 170Z",
+    ),
+    0.012,
+  );
+  const [white, shade] = [linear(WHITE), linear(PATCH_SHADE)];
+  patch.colors = patch.positions.map((p) =>
+    mix(white, shade, Math.min(1, Math.max(0, 0.35 - p[1] * 0.9))),
+  );
+  patch.roughness = 0.35;
+  parts.push(patch);
 
   for (const [side, sx] of [
     ["left", -1],
     ["right", 1],
   ]) {
-    const [eyeAt, eyeN] = onHead(sx * 0.34, 0.1, 0.005);
-    parts.push(ellipsoid(`eye_${side}`, INDIGO, [0.135, 0.205, 0.05], eyeAt, restOn(eyeN), 32));
-    // A highlight up and to the viewer's right in both eyes.
-    const [glintAt, glintN] = onHead(sx * 0.34 + 0.045, 0.185, 0.045);
-    parts.push(
-      ellipsoid(`eye_${side}_glint`, WHITE, [0.042, 0.05, 0.02], glintAt, restOn(glintN), 16),
+    const ear = ellipsoid(`ear_${side}`, SKY, [0.15, 0.225, 0.12], [sx * 1.03, -0.02, 0], (p) =>
+      rotZ(p, rad(sx * -12)),
     );
-    const [cheekAt, cheekN] = onHead(sx * 0.56, -0.2, 0.002);
+    parts.push(ear);
+
+    const [ex, ey] = fromDrawing([200 + sx * 44, 226]);
+    const [eyeAt, eyeN] = onHead(ex, ey, 0.02);
+    const eye = ellipsoid(`eye_${side}`, EYE, [0.174, 0.225, 0.05], eyeAt, restOn(eyeN), 40);
+    eye.roughness = 0.08;
+    parts.push(eye);
+    // The sky-blue reflection in the lower half of each eye.
+    const [glowAt, glowN] = onHead(ex, ey - 0.105, 0.062);
     parts.push(
-      ellipsoid(`cheek_${side}`, BLUSH, [0.12, 0.085, 0.012], cheekAt, restOn(cheekN), 24),
+      ellipsoid(
+        `eye_${side}_reflection`,
+        EYE_GLOW,
+        [0.105, 0.07, 0.012],
+        glowAt,
+        restOn(glowN),
+        24,
+      ),
     );
+    // Highlights sit up and to the viewer's left in both eyes.
+    const [bigAt, bigN] = onHead(ex - 0.058, ey + 0.087, 0.07);
+    const big = ellipsoid(`eye_${side}_glint`, WHITE, [0.06, 0.06, 0.02], bigAt, restOn(bigN), 20);
+    const [smallAt, smallN] = onHead(ex + 0.065, ey - 0.036, 0.07);
+    merge(big, ellipsoid("", WHITE, [0.026, 0.026, 0.012], smallAt, restOn(smallN), 12));
+    big.glow = true;
+    parts.push(big);
+
+    const [cx, cy] = fromDrawing([200 + sx * 84, 268]);
+    const [cheekAt, cheekN] = onHead(cx, cy, 0.016);
+    parts.push(ellipsoid(`cheek_${side}`, CHEEK, [0.15, 0.095, 0.01], cheekAt, restOn(cheekN), 28));
   }
 
-  const [smilePoints, smileNormals] = [[], []];
-  for (let i = 0; i <= 28; i++) {
-    const a = rad(205 + (130 * i) / 28);
-    const [p, n] = onHead(0.25 * Math.cos(a), -0.1 + 0.21 * Math.sin(a), 0.012);
-    smilePoints.push(p);
-    smileNormals.push(n);
-  }
-  parts.push(tube("smile", INDIGO, smilePoints, smileNormals, 0.032));
+  const mouth = skin("mouth", NIGHT, outline("M176 272C184 296 216 296 224 272Z"), 0.02, 10);
+  parts.push(mouth);
+  const [tx, ty] = fromDrawing([200, 287]);
+  const [tongueAt, tongueN] = onHead(tx, ty, 0.026);
+  parts.push(ellipsoid("tongue", TONGUE, [0.085, 0.036, 0.012], tongueAt, restOn(tongueN), 20));
 
-  // The ring from the app icon, leaning back like a halo. Violet at the
-  // upper left, teal at the lower right, as in the icon.
-  const lean = (p) => rotY(rotX(p, rad(-24)), rad(-8));
-  const [v, t] = [linear(VIOLET), linear(TEAL)];
-  const blend = (u) => {
-    const k = 0.5 - 0.5 * Math.cos(u - rad(135));
-    return [0, 1, 2].map((c) => v[c] + (t[c] - v[c]) * k);
-  };
-  parts.push(torus("halo", 1.36, 0.085, lean, blend));
+  // The curl stands on the crown; in 3D it leans a little towards the viewer.
+  const curlPoints = outline("M194 92C186 54 212 28 240 40C258 48 258 70 242 74", 16).map(
+    ([x, y], i, all) => [x, y, 0.12 * (i / (all.length - 1))],
+  );
+  parts.push(tube("curl", SKY_LIGHT, curlPoints, 12 / UNIT));
+
+  // The dot that lights up when Juvo listens.
+  const [ox, oy] = fromDrawing([288, 58]);
+  const orb = ellipsoid("orb", WHITE, [0.09, 0.09, 0.09], [ox, oy, 0.12], undefined, 32);
+  orb.glow = true;
+  parts.push(orb);
   return parts;
 }
 
@@ -259,14 +371,21 @@ function writeGlb(parts, file) {
       part.indices.length,
       "SCALAR",
     );
-    materials.push({
+    const material = {
       name: part.name,
       pbrMetallicRoughness: {
-        baseColorFactor: [...linear(part.color), 1],
+        // Vertex colours carry the gradient where a part has them.
+        baseColorFactor: part.colors ? [1, 1, 1, 1] : [...linear(part.color), 1],
         metallicFactor: 0,
-        roughnessFactor: part.name === "halo" ? 0.3 : 0.55,
+        roughnessFactor: part.roughness ?? 0.18,
       },
-    });
+      // The candy shine: a clear glossy coat over the colour.
+      extensions: {
+        KHR_materials_clearcoat: { clearcoatFactor: 1, clearcoatRoughnessFactor: 0.06 },
+      },
+    };
+    if (part.glow) material.emissiveFactor = linear(part.color);
+    materials.push(material);
     meshes.push({
       name: part.name,
       primitives: [{ attributes, indices, material: materials.length - 1 }],
@@ -274,9 +393,10 @@ function writeGlb(parts, file) {
     nodes.push({ name: part.name, mesh: meshes.length - 1 });
   }
 
-  const root = { name: "juvo_face", children: nodes.map((_, i) => i) };
+  const root = { name: "juvo", children: nodes.map((_, i) => i) };
   const gltf = {
     asset: { version: "2.0", generator: "Juvo tools/mascot/build.mjs", copyright: "Juvo, MIT" },
+    extensionsUsed: ["KHR_materials_clearcoat"],
     scene: 0,
     scenes: [{ name: "Juvo", nodes: [nodes.length] }],
     nodes: [...nodes, root],
@@ -318,24 +438,27 @@ const SS = 2; // each picture is drawn twice as large, then smoothed down
 const EXTENT = 1.62; // half the width of the view, in model units
 const LIGHT = norm([-0.45, 0.6, 0.66]);
 const HALF = norm(add(LIGHT, [0, 0, 1]));
+const BACKDROP = [0x14, 0x1e, 0x30];
 
 /** Draws the parts as seen after `view(p)`; returns linear RGB floats. */
 function render(parts, view) {
   const n = SIZE * SS;
   const image = new Float32Array(n * n * 3);
   const depth = new Float32Array(n * n).fill(-Infinity);
-  const background = linear(INDIGO);
+  const background = linear(BACKDROP);
   for (let i = 0; i < n * n; i++) image.set(background, i * 3);
   const scale = n / (2 * EXTENT);
+  const lift = 0.14; // the curl makes the figure taller than it is wide
 
   for (const part of parts) {
     const base = linear(part.color);
     const pos = part.positions.map((p) => {
       const q = view(p);
-      return [n / 2 + q[0] * scale, n / 2 - q[1] * scale, q[2]];
+      return [n / 2 + q[0] * scale, n / 2 - (q[1] - lift) * scale, q[2]];
     });
     const nor = part.normals.map((p) => view(p));
     const col = part.colors ?? null;
+    const gloss = 1 - (part.roughness ?? 0.18);
     for (let t = 0; t < part.indices.length; t += 3) {
       const [ia, ib, ic] = [part.indices[t], part.indices[t + 1], part.indices[t + 2]];
       const [a, b, c] = [pos[ia], pos[ib], pos[ic]];
@@ -356,23 +479,27 @@ function render(parts, view) {
           const at = y * n + x;
           if (z <= depth[at]) continue;
           depth[at] = z;
+          const tint = col
+            ? [0, 1, 2].map((k) => wa * col[ia][k] + wb * col[ib][k] + wc * col[ic][k])
+            : base;
+          if (part.glow) {
+            image.set(tint, at * 3);
+            continue;
+          }
           let normal = norm(
             [0, 1, 2].map((k) => wa * nor[ia][k] + wb * nor[ib][k] + wc * nor[ic][k]),
           );
           if (normal[2] < 0) normal = mul(normal, -1);
-          const tint = col
-            ? [0, 1, 2].map((k) => wa * col[ia][k] + wb * col[ib][k] + wc * col[ic][k])
-            : base;
-          const diffuse = 0.42 + 0.58 * Math.max(0, dot(normal, LIGHT));
-          const shine = 0.16 * Math.max(0, dot(normal, HALF)) ** 40;
-          // A soft darkening towards the edge gives the round, cartoon look.
-          const rim = 0.86 + 0.14 * normal[2];
-          for (let k = 0; k < 3; k++) image[at * 3 + k] = tint[k] * diffuse * rim + shine;
+          const diffuse = 0.45 + 0.55 * Math.max(0, dot(normal, LIGHT));
+          // A tight, bright highlight is what makes it read as glossy.
+          const shine = 0.75 * gloss * Math.max(0, dot(normal, HALF)) ** 90;
+          const sheen = 0.1 * gloss * Math.max(0, dot(normal, HALF)) ** 8;
+          const rim = 0.84 + 0.16 * normal[2];
+          for (let k = 0; k < 3; k++) image[at * 3 + k] = tint[k] * diffuse * rim + shine + sheen;
         }
       }
     }
   }
-  // Smooth down to the final size.
   const small = new Float32Array(SIZE * SIZE * 3);
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
@@ -441,22 +568,21 @@ const FONT = {
   " ": "00000 00000 00000 00000 00000 00000 00000",
 };
 
-function label(bytes, width, text, left, top, dot) {
-  const color = WHITE;
-  let x = left - (text.length * 6 * dot - dot) / 2;
+function label(bytes, width, text, left, top, dotSize) {
+  let x = left - (text.length * 6 * dotSize - dotSize) / 2;
   for (const ch of text) {
     FONT[ch].split(" ").forEach((row, r) => {
       [...row].forEach((bit, c) => {
         if (bit !== "1") return;
-        for (let dy = 0; dy < dot; dy++) {
-          for (let dx = 0; dx < dot; dx++) {
-            const at = ((top + r * dot + dy) * width + Math.round(x) + c * dot + dx) * 3;
-            bytes.set(color, at);
+        for (let dy = 0; dy < dotSize; dy++) {
+          for (let dx = 0; dx < dotSize; dx++) {
+            const at = ((top + r * dotSize + dy) * width + Math.round(x) + c * dotSize + dx) * 3;
+            bytes.set(WHITE, at);
           }
         }
       });
     });
-    x += 6 * dot;
+    x += 6 * dotSize;
   }
 }
 
@@ -476,7 +602,7 @@ function main() {
   const band = 72;
   const sheetWidth = SIZE * VIEWS.length;
   const sheet = new Uint8Array(sheetWidth * (SIZE + band) * 3);
-  for (let i = 0; i < sheet.length; i += 3) sheet.set(INDIGO, i);
+  for (let i = 0; i < sheet.length; i += 3) sheet.set(BACKDROP, i);
   VIEWS.forEach(([name, title, view], index) => {
     const bytes = toBytes(render(parts, view));
     writePng(join(OUT, `juvo-face-${name}.png`), SIZE, SIZE, bytes);
