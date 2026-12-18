@@ -174,6 +174,21 @@ Things that went wrong and are worth knowing:
 
 ## Next step
 
+**Where the hand test stopped (2026-12-19, night).** Claude tested the running app from this
+IDE (it has Screen Recording and Accessibility now) and fixed what it found; see the PLAN log
+for 2026-12-19. Start it with `JUVO_SHOW_IN_CAPTURE=1 pnpm tauri dev` so the bar and the
+Spark show in screenshots. Before typing anything, check that Juvo is in front and its own
+field has the keyboard: once a keystroke went to a macOS password dialog instead. Left to do:
+
+1. "close tab" with Calculator in front: no card now, and only Calculator's window closes.
+2. Esc twice to stop a running task; holding Ctrl+Space and speaking (needs the owner's
+   voice); the ChatGPT sign-in again (the owner clicks Allow; read the `Juvo, ChatGPT
+   sign-in:` lines in the dev output).
+3. Juvo in the menu bar only once Setup is done (no main window, no Dock icon at start).
+4. Every development rebuild makes macOS ask for the login keychain password again, which
+   the owner has to type each time. Offer a stable self-signed signing identity for
+   development builds so the keychain's "Always Allow" lasts.
+
 **Test the running app by hand, with computer use (2026-12-19).** The owner asked Claude to take
 control of the Mac and test the whole app. Either a session inside the Claude desktop app
 (Computer use on in its settings), or an IDE session once the owner has given the IDE
