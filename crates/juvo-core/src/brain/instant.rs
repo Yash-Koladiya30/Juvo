@@ -188,6 +188,7 @@ pub fn recognize(text: &str) -> Option<InstantIntent> {
     // Opening apps.
     for p in ["open ", "launch ", "start ", "switch to ", "go to "] {
         if let Some(app) = t.strip_prefix(p) {
+            let app = app_name(app);
             return (!app.is_empty() && app.split(' ').count() <= 4).then(|| {
                 InstantIntent::Actions(vec![Action::Open {
                     app: title_case(app),
@@ -309,6 +310,25 @@ pub fn recognize(text: &str) -> Option<InstantIntent> {
         }
     };
     Some(intent)
+}
+
+/// The app's own name in "open the calculator app": people say "the", "my"
+/// or "app", which no app is called by.
+fn app_name(said: &str) -> &str {
+    let mut name = said.trim();
+    for article in ["the ", "my ", "a ", "an "] {
+        if let Some(rest) = name.strip_prefix(article) {
+            name = rest.trim_start();
+            break;
+        }
+    }
+    for word in [" application", " app"] {
+        if let Some(rest) = name.strip_suffix(word) {
+            name = rest.trim_end();
+            break;
+        }
+    }
+    name
 }
 
 fn title_case(app: &str) -> String {

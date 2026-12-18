@@ -31,6 +31,30 @@ fn opens_apps_in_english_and_hindi() {
             why: None
         }]
     );
+    // People say "the", "my" and "app"; no app is called by them.
+    for said in [
+        "open the calculator",
+        "open my calculator",
+        "open the calculator app",
+        "launch calculator application",
+    ] {
+        assert_eq!(
+            actions(said),
+            vec![Action::Open {
+                app: "Calculator".into(),
+                why: None
+            }],
+            "{said}"
+        );
+    }
+    assert_eq!(
+        actions("open the app"),
+        vec![Action::Open {
+            app: "App".into(),
+            why: None
+        }],
+        "a name that is only filler is left as it is"
+    );
     assert_eq!(
         actions("क्रोम खोलो"),
         vec![Action::Open {
