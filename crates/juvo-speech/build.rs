@@ -2,7 +2,9 @@
 //! script downloads into `target/sherpa-onnx-prebuilt`. Build caches (CI's
 //! `rust-cache`, or deleting that folder by hand) can remove the files while
 //! Cargo still believes that script is up to date, and then nothing links.
-//! This puts them back when they are missing. It does nothing elsewhere.
+//! The same caches also remove the DLL copies that programs load at start,
+//! which ends every test run with STATUS_DLL_NOT_FOUND. This script puts
+//! both back when they are missing. It does nothing on other systems.
 
 use std::env;
 use std::ffi::OsStr;
@@ -32,12 +34,57 @@ fn main() {
         "cargo:rerun-if-changed={}",
         lib.join("sherpa-onnx-c-api.lib").display()
     );
-    if lib.join("sherpa-onnx-c-api.lib").is_file() && lib.join("sherpa-onnx-c-api.dll").is_file() {
-        return;
+    let complete =
+        lib.join("sherpa-onnx-c-api.lib").is_file() && lib.join("sherpa-onnx-c-api.dll").is_file();
+    if !complete {
+        if let Err(problem) = restore(&root, &stem) {
+            println!("cargo:warning=could not restore the speech library ({problem}); delete the `target` folder and build again");
+            return;
+        }
     }
-    if let Err(problem) = restore(&root, &stem) {
-        println!("cargo:warning=could not restore the speech library ({problem}); delete the `target` folder and build again");
+    // Programs find the DLLs next to themselves or in the profile folder
+    // (`target/debug`), which Cargo puts on the path for `cargo run` and
+    // `cargo test`. The library's script copies them there once; caches
+    // remove the copies, so they are put back here.
+    if let Some(profile) = profile_dir() {
+        println!(
+            "cargo:rerun-if-changed={}",
+            profile.join("sherpa-onnx-c-api.dll").display()
+        );
+        if let Err(problem) = copy_dlls(&lib, &profile) {
+            println!("cargo:warning=could not copy the speech library's DLLs ({problem})");
+        }
     }
+}
+
+/// `target/<profile>`: the parent of the `build` folder this script runs in.
+fn profile_dir() -> Option<PathBuf> {
+    let out = PathBuf::from(env::var_os("OUT_DIR")?);
+    let build = out
+        .ancestors()
+        .find(|p| p.file_name() == Some(OsStr::new("build")))?;
+    build.parent().map(Path::to_path_buf)
+}
+
+fn copy_dlls(from: &Path, to: &Path) -> Result<(), String> {
+    for entry in std::fs::read_dir(from).map_err(|e| e.to_string())? {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        if path.extension() != Some(OsStr::new("dll")) {
+            continue;
+        }
+        let Some(name) = path.file_name() else {
+            continue;
+        };
+        let dest = to.join(name);
+        let same = match (std::fs::metadata(&path), std::fs::metadata(&dest)) {
+            (Ok(a), Ok(b)) => a.len() == b.len(),
+            _ => false,
+        };
+        if !same {
+            std::fs::copy(&path, &dest).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
 }
 
 /// The same folder the library's build script uses.
