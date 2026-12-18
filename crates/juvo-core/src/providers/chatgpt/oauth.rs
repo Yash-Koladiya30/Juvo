@@ -105,7 +105,33 @@ pub(super) fn revoke(
 }
 
 fn tokens(body: Value) -> Result<Tokens, OAuthError> {
-    serde_json::from_value(body).map_err(|_| OAuthError::Rejected)
+    let fields: Vec<String> = body
+        .as_object()
+        .map(|o| o.keys().map(|k| safe(k)).collect())
+        .unwrap_or_default();
+    serde_json::from_value(body).map_err(|_| {
+        // Only the names of the fields, never their values.
+        note(&format!(
+            "OpenAI's token answer was not understood (fields: {})",
+            fields.join(", ")
+        ));
+        OAuthError::Rejected
+    })
+}
+
+/// A line for whoever is looking into a failed sign-in. It never holds a
+/// token, a code, an email address or text the server chose freely.
+pub(super) fn note(what: &str) {
+    eprintln!("Juvo, ChatGPT sign-in: {what}");
+}
+
+/// Keeps a short protocol word (an error code, a field name) and drops
+/// anything else a server might put there.
+pub(super) fn safe(word: &str) -> String {
+    word.chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
+        .take(48)
+        .collect()
 }
 
 fn post(agent: &Agent, url: &str, form: &[(&str, &str)]) -> Result<Value, OAuthError> {
@@ -117,7 +143,10 @@ fn post(agent: &Agent, url: &str, form: &[(&str, &str)]) -> Result<Value, OAuthE
         .header("content-type", "application/x-www-form-urlencoded")
         .header("accept", "application/json")
         .send(body)
-        .map_err(|_| OAuthError::Unreachable)?;
+        .map_err(|_| {
+            note("OpenAI's token address could not be reached");
+            OAuthError::Unreachable
+        })?;
     let status = resp.status().as_u16();
     let mut bytes = Vec::new();
     resp.into_body()
@@ -127,6 +156,14 @@ fn post(agent: &Agent, url: &str, form: &[(&str, &str)]) -> Result<Value, OAuthE
         .map_err(|_| OAuthError::Unreachable)?;
     // Revoking answers with an empty body.
     let body: Value = serde_json::from_slice(&bytes).unwrap_or_default();
+    if !(200..=299).contains(&status) {
+        let e = &body["error"];
+        let code = e.as_str().or_else(|| e["code"].as_str()).unwrap_or("none");
+        note(&format!(
+            "OpenAI's token address answered HTTP {status}, error {}",
+            safe(code)
+        ));
+    }
     match status {
         200..=299 => Ok(body),
         500..=599 | 408 | 429 => Err(OAuthError::Unreachable),

@@ -25,6 +25,8 @@ const ALL: &str = "openid profile email offline_access resource.invoke chatgpt.t
 struct OpenAi {
     subject: &'static str,
     scope: &'static str,
+    /// The token answer says what was allowed.
+    scope_in_token: bool,
     signing_key: &'static str,
     audience: Option<&'static str>,
     issuer: &'static str,
@@ -41,6 +43,7 @@ impl Default for OpenAi {
         Self {
             subject: "user-1",
             scope: ALL,
+            scope_in_token: true,
             signing_key: keys::SIGNING,
             audience: None,
             issuer: ISSUER,
@@ -98,14 +101,17 @@ fn rig() -> Rig {
                 let mut i = issued.lock().unwrap();
                 *i += 1;
                 let client = r.field("client_id").unwrap_or_default();
-                Answer::json(&json!({
+                let mut answer = json!({
                     "access_token": format!("access-{i}"),
                     "refresh_token": format!("refresh-{i}"),
                     "id_token": sign(&o, &client, &n.lock().unwrap()),
                     "token_type": "Bearer",
                     "expires_in": o.lifetime,
-                    "scope": o.scope,
-                }))
+                });
+                if o.scope_in_token {
+                    answer["scope"] = json!(o.scope);
+                }
+                Answer::json(&answer)
             }
             "/keys" => Answer::json(&json!({"keys": [{
                 "kty": "RSA", "kid": "k1", "use": "sig", "alg": "RS256",
@@ -340,6 +346,27 @@ fn strangers_at_the_door_do_not_end_the_wait() {
     });
     assert!(result.unwrap().signed_in);
     assert_eq!(r.token_requests().len(), 1);
+}
+
+#[test]
+fn the_page_can_say_what_was_allowed_when_the_token_answer_does_not() {
+    let with_scope = |p: &Params| {
+        format!(
+            "?code=c0de&state={}&client_id=oaiapp_1&scope={}",
+            p["state"],
+            ALL.replace(' ', "+")
+        )
+    };
+    let r = rig();
+    r.openai.lock().unwrap().scope_in_token = false;
+    assert!(r.sign_in_with(false, with_scope).1.unwrap().signed_in);
+    assert!(r.saved()["refresh_token"].is_string());
+
+    // With neither answer saying so, nothing was allowed.
+    let r = rig();
+    r.openai.lock().unwrap().scope_in_token = false;
+    assert_eq!(r.sign_in().1, Err(SignInError::Declined));
+    assert!(r.saved()["refresh_token"].is_null());
 }
 
 #[test]

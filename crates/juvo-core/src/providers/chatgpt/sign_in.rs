@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use base64::prelude::{Engine, BASE64_URL_SAFE_NO_PAD};
 use sha2::{Digest, Sha256};
 
-use super::oauth::{self, OAuthError, RESOURCE};
+use super::oauth::{self, note, safe, OAuthError, RESOURCE};
 use super::{id_token, new_host_id, random_text, Access, Account, ChatGpt, Record, PLAN_SCOPE};
 use crate::platform::PlatformError;
 use crate::stop::StopToken;
@@ -216,6 +216,7 @@ impl PendingSignIn<'_> {
                 "state" => state = Some(v.into_owned()),
                 "code" => c.code = v.into_owned(),
                 "client_id" => c.client_id = Some(v.into_owned()),
+                "scope" => c.scope = Some(v.into_owned()),
                 "error" => error = Some(v.into_owned()),
                 "iss" => issuer = Some(v.into_owned()),
                 _ => {}
@@ -228,8 +229,14 @@ impl PendingSignIn<'_> {
         }
         Some(match error.as_deref() {
             Some("access_denied") => Err(SignInError::Declined),
-            Some(_) => Err(SignInError::Rejected),
-            None if c.code.is_empty() => Err(SignInError::Rejected),
+            Some(other) => {
+                note(&format!("OpenAI's page answered error {}", safe(other)));
+                Err(SignInError::Rejected)
+            }
+            None if c.code.is_empty() => {
+                note("OpenAI's page answered without a code");
+                Err(SignInError::Rejected)
+            }
             None => Ok(c),
         })
     }
@@ -239,7 +246,16 @@ impl PendingSignIn<'_> {
             // Returning: the registration must be the one that was asked for.
             (Some(known), given) if given.as_ref().is_none_or(|g| g == known) => known.clone(),
             (None, Some(new)) if !new.is_empty() && new != NEW_CLIENT => new.clone(),
-            _ => return Err(SignInError::NotVerified),
+            (_, given) => {
+                note(match given.as_deref() {
+                    None => "OpenAI's page answered without the new registration (client_id)",
+                    Some(NEW_CLIENT) | Some("") => {
+                        "OpenAI's page answered with no real registration"
+                    }
+                    Some(_) => "OpenAI's page answered with a different registration",
+                });
+                return Err(SignInError::NotVerified);
+            }
         };
         let gpt = self.chatgpt;
         let tokens = oauth::exchange(
@@ -251,8 +267,12 @@ impl PendingSignIn<'_> {
             &self.redirect_uri,
         )?;
         let keys = id_token::fetch_keys(&gpt.agent, &gpt.endpoints)?;
+        let id_token = tokens.id_token.as_deref().ok_or_else(|| {
+            note("OpenAI's token answer has no ID token");
+            SignInError::NotVerified
+        })?;
         let who = id_token::verify(
-            tokens.id_token.as_deref().ok_or(SignInError::NotVerified)?,
+            id_token,
             &keys,
             &gpt.endpoints.issuer,
             &client_id,
@@ -261,7 +281,16 @@ impl PendingSignIn<'_> {
         if self.returning && self.record.subject.as_ref().is_some_and(|s| *s != who.sub) {
             return Err(SignInError::OtherAccount);
         }
-        let allowed = tokens.scope.is_some() && tokens.allows(PLAN_SCOPE);
+        // What the user allowed: the token answer says so, or else the page's
+        // answer does ("the callback may also include `scope`").
+        let granted = tokens.scope.as_ref().or(callback.scope.as_ref());
+        let allowed = granted.is_some_and(|s| s.split(' ').any(|x| x == PLAN_SCOPE));
+        if !allowed {
+            note(match granted {
+                None => "neither answer says what was allowed (no scope)",
+                Some(_) => "use of the ChatGPT plan was not allowed (scope)",
+            });
+        }
         let record = Record {
             host_id: self.record.host_id.clone(),
             client_id: Some(client_id),
@@ -270,7 +299,9 @@ impl PendingSignIn<'_> {
             refresh_token: tokens.refresh_token.clone().filter(|_| allowed),
             ask_again: !allowed,
         };
-        gpt.save(&record)?;
+        gpt.save(&record).inspect_err(|_| {
+            note("the sign-in could not be saved in the keychain");
+        })?;
         let mut s = gpt.state();
         let before = s.record.replace(record);
         self.end_other_account(before);
@@ -317,6 +348,8 @@ impl PendingSignIn<'_> {
 struct Callback {
     code: String,
     client_id: Option<String>,
+    /// Space-separated, as OpenAI's page granted it.
+    scope: Option<String>,
 }
 
 /// The path and query of a GET request.
