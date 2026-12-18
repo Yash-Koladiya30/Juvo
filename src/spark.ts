@@ -27,7 +27,7 @@ export interface Spark {
 export const hiddenSpark: Spark = { state: "hidden", at: null, level: 0, left: 1, seconds: 0 };
 
 /** How long "done" or a problem stays before the Spark goes. */
-export const SPARK_LINGER_MS = 1400;
+export const SPARK_LINGER_MS = 2500;
 
 export type SparkUpdate = TaskUpdate | ListeningUpdate | { state: "tick" } | { state: "gone" };
 

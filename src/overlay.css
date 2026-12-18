@@ -149,8 +149,11 @@ body {
   opacity: 0;
 }
 
+/* Drawn half as large again around its hot spot, so it is easy to see. */
 #spark svg {
   overflow: visible;
+  transform: scale(1.5);
+  transform-origin: 13px 13px;
 }
 
 .juvo-spark-curl {
