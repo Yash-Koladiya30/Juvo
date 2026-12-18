@@ -8,8 +8,16 @@ body {
   overflow: hidden;
 }
 
+/* The bar fills its window edge to edge, so the window's rounded glass
+   and the bar are one shape. */
+body {
+  display: block;
+}
+
 /* The system's frosted glass shows through; the window casts the shadow. */
 #bar.juvo-bar {
+  width: 100%;
+  box-sizing: border-box;
   background: rgb(255 255 255 / 72%);
   border-radius: 18px;
   box-shadow: none;

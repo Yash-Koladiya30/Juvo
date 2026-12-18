@@ -294,16 +294,16 @@ body {
 
 .juvo-bar-top {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px 14px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
 }
 
 /* The mascot. A soft sky glow shows that Juvo is busy. */
 .juvo-bar-mark {
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   transition: filter 200ms ease-out;
 }
@@ -368,13 +368,12 @@ body {
   color: var(--juvo-mist);
 }
 
+/* Mode, where requests go, and "Open Juvo": one row, never wrapped. */
 .juvo-bar-side {
   flex: none;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  align-items: center;
   gap: 6px;
-  max-width: 45%;
 }
 
 .juvo-bar-mode,
@@ -475,15 +474,18 @@ body {
 .juvo-bar-ask {
   display: flex;
   gap: 8px;
-  padding: 10px 14px;
-  border-top: 1px solid var(--juvo-line);
+  padding: 0 12px 10px;
+}
+
+.juvo-bar-ask .juvo-button {
+  padding: 4px 14px;
 }
 
 .juvo-bar-input {
   flex: 1;
   min-width: 0;
   font: 400 0.95rem var(--juvo-ui);
-  padding: 8px 10px;
+  padding: 6px 10px;
   border-radius: 8px;
   border: 1px solid var(--juvo-line);
   background: var(--juvo-field);
@@ -636,8 +638,9 @@ body {
 }
 
 .juvo-bar-more {
-  padding: 2px 10px;
-  font-size: 0.8rem;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  white-space: nowrap;
 }
 
 /* Try it */
@@ -983,14 +986,9 @@ body {
   padding: 4px 10px 0;
 }
 
-/* The bar is already a panel of its own. */
+/* The bar is the panel itself: the same glass, with its own spacing. */
 #app > section[aria-label="Juvo Bar"] {
   padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 
 @media (prefers-reduced-transparency: reduce) {
