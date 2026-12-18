@@ -8,6 +8,7 @@ mod listening;
 mod overlay;
 mod preferences;
 mod setup;
+mod tray;
 
 use juvo_core::settings::{Hotkey, Settings, SettingsStore};
 use juvo_core::AppInfo;
@@ -54,6 +55,8 @@ pub fn run() {
                 sensitivity: settings.general.wake_sensitivity,
             };
             app.manage(Listening::start(app.handle(), &hotkey, languages, wake));
+            // Without the icon Juvo still works from its window and the talk key.
+            let _ = tray::install(app.handle());
             if fixture {
                 // Test fixture window for end-to-end checks (`--fixture`).
                 tauri::WebviewWindowBuilder::new(
@@ -101,6 +104,15 @@ pub fn run() {
             brain::stop_task,
             brain::set_mode
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Juvo");
+        .build(tauri::generate_context!())
+        .expect("error while running Juvo")
+        .run(|app, event| {
+            // A click on the Dock icon brings the main window back.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                bar::bar_open_main(app.clone());
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
 }
