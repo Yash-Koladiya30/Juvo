@@ -71,8 +71,10 @@ exFAT has no symlinks. Git, ESLint and Vitest ignore those files. Two things nee
 
 ## Progress
 
-- M0 Foundation: done. CI green on macOS and Windows up to `c225d60`; later runs were still
-  going when this was written, so check the Actions page first.
+- M0 Foundation: done. CI green on macOS and Windows up to `674fe2f` (that includes the bar's
+  window, the menu-bar icon, the Spark, the sky scene and hearing through an account). The run
+  for `3454bbc` (the four items under "Next step") was still going when this was written, so
+  check the Actions page first.
 - M1 Eyes & Hands: done.
 - M2 Brain: done except the bench suite on T3 hardware.
 - M3 Voice: push-to-talk, speech-to-text (on the computer, or through an OpenAI key or
