@@ -372,6 +372,8 @@ fn unpack(dir: &Path, f: &ModelFile) -> Result<(), DownloadError> {
         fs::rename(&part, dir.join(wanted))?;
         found.push(wanted);
     }
+    // Close the archive before touching it: Windows cannot delete an open file.
+    drop(archive);
     if found.len() != f.unpack.len() {
         for name in found {
             let _ = fs::remove_file(dir.join(name));
