@@ -49,6 +49,7 @@ fn run(
         use_grammar: true,
         settle: Duration::from_millis(100),
         decider: None,
+        teach_wait: Duration::from_millis(600),
     };
     let mut ctx = GuardContext::new(Mode::Assist, limits);
     ctx.target_app = Some(AppId(fixture::APP.into()));

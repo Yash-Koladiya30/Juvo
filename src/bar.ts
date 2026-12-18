@@ -282,6 +282,14 @@ function build(root: HTMLElement, actions: BarActions): Parts {
   const top = el("div", "juvo-bar-top");
   top.append(mark, middle, side);
   const card = el("div", "juvo-bar-card");
+  card.addEventListener("keydown", (event) => {
+    if (card.dataset.kind !== "confirm" || event.target !== card) return;
+    if (event.key === "Enter") actions.answer(true);
+    else if (event.key === "Escape") actions.answer(false);
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  });
 
   const form = el("form", "juvo-bar-ask");
   const input = el("input", "juvo-bar-input");
@@ -336,8 +344,10 @@ function renderCard(card: HTMLElement, view: BarView, actions: BarActions): void
         cancel,
       );
       card.append(ring, el("p", "juvo-bar-question"), buttons);
-      // Cancel is the safe default, so it is where Enter lands.
-      cancel.focus();
+      // The card itself takes the keys: Enter says yes, Escape says no.
+      // Doing nothing cancels when the countdown ends.
+      card.tabIndex = -1;
+      card.focus();
     } else if (kind === "paused") {
       card.setAttribute("role", "group");
       card.setAttribute("aria-label", "Juvo is paused");

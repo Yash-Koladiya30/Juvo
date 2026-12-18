@@ -165,7 +165,7 @@ describe("renderBar", () => {
     expect(list?.lastElementChild?.textContent).toBe("step 7");
   });
 
-  it("confirm card: Cancel has focus, buttons answer, countdown shows", () => {
+  it("confirm card: buttons and keys answer, countdown shows", () => {
     const root = document.createElement("section");
     document.body.append(root);
     const act = actions();
@@ -175,17 +175,23 @@ describe("renderBar", () => {
       { state: "tick" },
     );
     renderBar(root, asking, act);
-    const card = root.querySelector("[role=alertdialog]");
-    expect(card?.textContent).toContain("Send it?");
-    expect(document.activeElement?.textContent).toBe("Cancel");
-    expect(card?.querySelector(".juvo-ring")?.textContent).toBe("9");
-    const [doIt, cancel] = [...(card?.querySelectorAll("button") ?? [])];
+    const card = root.querySelector<HTMLElement>("[role=alertdialog]");
+    if (!card) throw new Error("no confirm card");
+    expect(card.textContent).toContain("Send it?");
+    expect(document.activeElement).toBe(card);
+    expect(card.querySelector(".juvo-ring")?.textContent).toBe("9");
+    const [doIt, cancel] = [...card.querySelectorAll("button")];
     doIt?.click();
     cancel?.click();
-    expect(act.answer).toHaveBeenNthCalledWith(1, true);
-    expect(act.answer).toHaveBeenNthCalledWith(2, false);
+    card.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    card.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    card.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
+    expect(vi.mocked(act.answer).mock.calls).toEqual([[true], [false], [true], [false]]);
     renderBar(root, nextBar(asking, { state: "confirm_closed" }), act);
     expect(root.querySelector<HTMLElement>(".juvo-bar-card")?.hidden).toBe(true);
+    // With the card closed, keys on it do nothing.
+    card.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    expect(act.answer).toHaveBeenCalledTimes(4);
     root.remove();
   });
 

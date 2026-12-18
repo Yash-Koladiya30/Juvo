@@ -89,6 +89,8 @@ pub struct ConductorSettings {
     pub halo: Duration,
     /// How long a step's effect may take to show on screen.
     pub settle: Duration,
+    /// Teach mode: how long to wait for the user to do the step shown.
+    pub teach_wait: Duration,
 }
 
 impl Default for ConductorSettings {
@@ -99,6 +101,7 @@ impl Default for ConductorSettings {
             limits: Safety::default(),
             halo: Duration::from_millis(300),
             settle: Duration::from_millis(1_500),
+            teach_wait: Duration::from_secs(120),
         }
     }
 }
@@ -145,6 +148,77 @@ pub fn confirm_question(pending: &PendingConfirmation) -> String {
     }
 }
 
+/// A spoken answer to the confirm card: `Some(true)` for yes, `Some(false)`
+/// for no, `None` for anything else. English and Hindi; only short, clear
+/// answers count, so a sentence that merely contains "yes" does nothing.
+pub fn spoken_answer(text: &str) -> Option<bool> {
+    let lowered: String = text
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || ('\u{0900}'..='\u{097F}').contains(&c) {
+                c
+            } else {
+                ' '
+            }
+        })
+        .flat_map(char::to_lowercase)
+        .collect();
+    let words: Vec<&str> = lowered
+        .split_whitespace()
+        .filter(|w| !matches!(*w, "juvo" | "जुवो" | "please"))
+        .collect();
+    const YES: &[&[&str]] = &[
+        &["yes"],
+        &["yeah"],
+        &["yep"],
+        &["do", "it"],
+        &["go", "ahead"],
+        &["confirm"],
+        &["ok"],
+        &["okay"],
+        &["yes", "do", "it"],
+        &["yes", "go", "ahead"],
+        &["haan"],
+        &["han"],
+        &["ha"],
+        &["हाँ"],
+        &["हां"],
+        &["हा"],
+        &["haan", "karo"],
+        &["हाँ", "करो"],
+        &["हां", "करो"],
+        &["कर", "दो"],
+        &["kar", "do"],
+        &["theek", "hai"],
+        &["ठीक", "है"],
+    ];
+    const NO: &[&[&str]] = &[
+        &["no"],
+        &["nope"],
+        &["cancel"],
+        &["don", "t"],
+        &["dont"],
+        &["do", "not"],
+        &["no", "don", "t"],
+        &["never", "mind"],
+        &["nahi"],
+        &["nahin"],
+        &["नहीं"],
+        &["नही"],
+        &["mat", "karo"],
+        &["मत", "करो"],
+        &["रहने", "दो"],
+        &["rehne", "do"],
+    ];
+    if YES.contains(&words.as_slice()) {
+        Some(true)
+    } else if NO.contains(&words.as_slice()) {
+        Some(false)
+    } else {
+        None
+    }
+}
+
 /// The confirm card: waits for the user's answer, the countdown or Stop.
 struct Card {
     waiting: Mutex<Option<Sender<bool>>>,
@@ -153,6 +227,13 @@ struct Card {
 }
 
 impl Card {
+    fn is_open(&self) -> bool {
+        self.waiting
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_some()
+    }
+
     fn answer(&self, yes: bool) {
         if let Some(tx) = self
             .waiting
@@ -314,10 +395,16 @@ impl Conductor {
         })
     }
 
-    /// A new request. "Juvo, stop" stops at once instead of waiting its turn.
+    /// A new request. "Juvo, stop" stops at once instead of waiting its turn,
+    /// and while the confirm card is open, "yes" or "no" answers it.
     pub fn request(&self, text: &str) {
         if is_stop_phrase(text) {
             self.stop();
+        } else if self.shared.card.is_open() {
+            // Anything else said while Juvo is asking is not a new task.
+            if let Some(yes) = spoken_answer(text) {
+                self.answer(yes);
+            }
         } else if !text.trim().is_empty() {
             let _ = self.tx.send(Job::Request(text.trim().to_owned()));
         }
@@ -419,6 +506,7 @@ impl Shared {
             use_grammar: true,
             settle: settings.settle,
             decider: None,
+            teach_wait: settings.teach_wait,
         };
         let outcome = run_task(&session, request, &mut ctx, &mut |event| match event {
             SessionEvent::Step { why, target } => notify(TaskUpdate::Step { why, target }),

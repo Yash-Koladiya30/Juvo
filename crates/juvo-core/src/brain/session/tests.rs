@@ -52,6 +52,7 @@ fn session<'a>(
         use_grammar: true,
         settle: Duration::from_millis(150),
         decider: None,
+        teach_wait: Duration::from_millis(600),
     }
 }
 

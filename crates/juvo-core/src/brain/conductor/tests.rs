@@ -313,3 +313,125 @@ fn updates_print_their_kind_only_and_match_the_bar() {
         r#"{"state":"destination","cloud":null}"#
     );
 }
+
+#[test]
+fn spoken_answers() {
+    for yes in [
+        "Yes",
+        "yes.",
+        "Haan",
+        "हाँ",
+        "do it",
+        "Juvo, go ahead",
+        "ठीक है",
+        "OK",
+    ] {
+        assert_eq!(spoken_answer(yes), Some(true), "{yes}");
+    }
+    for no in [
+        "No",
+        "nahi",
+        "नहीं",
+        "Cancel",
+        "don't",
+        "मत करो",
+        "never mind",
+    ] {
+        assert_eq!(spoken_answer(no), Some(false), "{no}");
+    }
+    for neither in [
+        "yes send it to everyone",
+        "what does this do",
+        "",
+        "open notes",
+        "not yes",
+    ] {
+        assert_eq!(spoken_answer(neither), None, "{neither}");
+    }
+}
+
+#[test]
+fn the_confirm_card_can_be_answered_by_voice_and_ignores_other_talk() {
+    let p = fixture::platform();
+    let del = id(&p, "Delete account");
+    let plan = format!("{{\"act\":\"click\",\"target\":{{\"id\":{del}}}}}\n");
+    let done = "{\"act\":\"done\",\"summary\":\"ok\"}\n".to_string();
+    let (c, rx) = start(&p, vec![plan, done.clone(), done], settings());
+    c.request("delete my account");
+    while !matches!(next(&rx), TaskUpdate::Confirm { .. }) {}
+    // Not an answer and not a new task: nothing happens.
+    c.request("hmm what is this");
+    assert!(rx.recv_timeout(Duration::from_millis(200)).is_err());
+    assert_eq!(p.current_screen().as_deref(), Some("fixture"));
+    c.request("haan");
+    assert_eq!(next(&rx), TaskUpdate::ConfirmClosed);
+    until_end(&rx);
+    assert_eq!(p.current_screen().as_deref(), Some("fixture-delete-dialog"));
+}
+
+#[test]
+fn teach_mode_points_at_one_step_and_waits_for_the_user() {
+    use crate::platform::{ElementAction, ElementActions, OverlayItem};
+    let p = fixture::platform();
+    let save = id(&p, "Save");
+    let plan = format!("{{\"act\":\"click\",\"target\":{{\"id\":{save}}},\"why\":\"save the form\"}}\n{{\"act\":\"done\",\"summary\":\"x\"}}\n");
+    let mut s = settings();
+    s.mode = Mode::Teach;
+    s.teach_wait = Duration::from_secs(5);
+    let (tx, rx) = mpsc::channel();
+    let model: Arc<dyn Model> = Arc::new(ScriptedModel::new(vec![
+        plan,
+        "{\"act\":\"done\",\"summary\":\"You saved it.\"}\n".to_string(),
+    ]));
+    let c = Conductor::start(
+        Arc::new(p.clone()),
+        Box::new(move || Ok(model.clone())),
+        s,
+        None,
+        move |u| {
+            let _ = tx.send(u);
+        },
+    )
+    .unwrap();
+    c.request("show me how to save");
+    while !matches!(next(&rx), TaskUpdate::Step { .. }) {}
+    // Juvo marks the step and does not click.
+    let marked = (0..200).find_map(|_| {
+        std::thread::sleep(Duration::from_millis(10));
+        p.actions().into_iter().find_map(|a| match a {
+            RecordedAction::ShowOverlay(scene) => Some(scene),
+            _ => None,
+        })
+    });
+    let scene = marked.expect("teach marks");
+    assert!(matches!(scene.items[0], OverlayItem::Halo { .. }));
+    assert!(scene.items.contains(&OverlayItem::Badge {
+        at: scene_corner(&scene),
+        label: "1".into()
+    }));
+    assert!(scene
+        .items
+        .iter()
+        .any(|i| matches!(i, OverlayItem::Caption { text, .. } if text == "Click “Save”")));
+    assert_eq!(
+        p.current_screen().as_deref(),
+        Some("fixture"),
+        "Teach never acts"
+    );
+    // The user does it themselves; Juvo notices and finishes.
+    p.perform(fixture::SAVE, &ElementAction::Press).unwrap();
+    assert_eq!(
+        until_end(&rx).last(),
+        Some(&TaskUpdate::Finished {
+            summary: "You saved it.".into()
+        })
+    );
+    assert!(p.actions().contains(&RecordedAction::ClearOverlay));
+}
+
+fn scene_corner(scene: &crate::platform::OverlayScene) -> crate::platform::Point {
+    match &scene.items[0] {
+        crate::platform::OverlayItem::Halo { rect } => crate::platform::Point::new(rect.x, rect.y),
+        _ => panic!("no halo"),
+    }
+}

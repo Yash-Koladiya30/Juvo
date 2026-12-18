@@ -16,7 +16,8 @@ use crate::audit::{AuditEntry, AuditLog, AuditResult};
 use crate::eyes::{ElementList, ListOptions, NumberedElement};
 use crate::guard::{DenyReason, Guard, GuardContext, PendingConfirmation, RunState, Verdict};
 use crate::hands::{Hands, HandsError, Outcome, Via};
-use crate::platform::{Platform, PlatformError, Role, TreeScope};
+use crate::mode::Mode;
+use crate::platform::{OverlayItem, OverlayScene, Platform, PlatformError, Point, Role, TreeScope};
 use crate::stop::StopSwitch;
 
 /// Asks the user to approve a sensitive action (the confirm card).
@@ -83,6 +84,78 @@ pub struct Session<'a> {
     pub settle: Duration,
     /// Extra risk and done checks; can only add confirmations, never remove them.
     pub decider: Option<&'a dyn Decider>,
+    /// Teach mode: how long to wait for the user to do the step shown.
+    pub teach_wait: Duration,
+}
+
+/// What Teach mode tells the user to do for one step.
+pub fn teach_caption(action: &Action, target: Option<&NumberedElement>) -> String {
+    let named = target.map(|t| t.name.trim()).filter(|n| !n.is_empty());
+    let on = |verb: &str| match named {
+        Some(n) => format!("{verb} “{n}”"),
+        None => format!("{verb} here"),
+    };
+    match action {
+        Action::Click { .. } => on("Click"),
+        // What goes into a password field is the user's own business.
+        Action::Type { .. } if target.is_some_and(|t| t.states.secure) => {
+            on("Type your password into")
+        }
+        Action::Type { text, .. } => format!("{}: “{text}”", on("Type into")),
+        Action::Key { keys, .. } => format!("Press {}", keys.join(" + ")),
+        Action::Scroll { direction, .. } => {
+            let way = match direction {
+                crate::platform::ScrollDirection::Up => "up",
+                crate::platform::ScrollDirection::Down => "down",
+                crate::platform::ScrollDirection::Left => "left",
+                crate::platform::ScrollDirection::Right => "right",
+            };
+            format!("{} {way}", on("Scroll"))
+        }
+        Action::Open { app, .. } => format!("Open {app}"),
+        Action::Wait { .. } => "Wait a moment".into(),
+        Action::Say { text } => text.clone(),
+        Action::Done { summary } => summary.clone(),
+    }
+}
+
+/// The marks for one Teach step: a halo on the target with the step's
+/// number and what to do, or just the instruction when there is no target.
+fn teach_scene(
+    action: &Action,
+    target: Option<&NumberedElement>,
+    number: u32,
+    platform: &dyn Platform,
+) -> OverlayScene {
+    let caption = teach_caption(action, target);
+    let items = match target {
+        Some(t) => vec![
+            OverlayItem::Halo { rect: t.bounds },
+            OverlayItem::Badge {
+                at: Point::new(t.bounds.x, t.bounds.y),
+                label: number.to_string(),
+            },
+            OverlayItem::Caption {
+                at: Point::new(t.bounds.x, t.bounds.y + t.bounds.height + 12.0),
+                text: caption,
+            },
+        ],
+        None => {
+            // No element to point at: say it near the top of the main display.
+            let top = platform
+                .displays()
+                .ok()
+                .and_then(|d| d.into_iter().find(|d| d.primary))
+                .map_or(Point::new(80.0, 80.0), |d| {
+                    Point::new(d.bounds.x + d.bounds.width / 2.0 - 140.0, d.bounds.y + 80.0)
+                });
+            vec![OverlayItem::Caption {
+                at: top,
+                text: format!("{number}. {caption}"),
+            }]
+        }
+    };
+    OverlayScene { items }
 }
 
 fn verb(a: &Action) -> &'static str {
@@ -199,6 +272,24 @@ impl Session<'_> {
                 return None;
             }
             std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    /// Teach mode: waits until the screen differs from `before`, which means
+    /// the user did the step. `Ok(false)` when nothing happened in time.
+    fn wait_for_user(&self, before: &str) -> Result<bool, TurnResult> {
+        let end = Instant::now() + self.teach_wait;
+        loop {
+            if self.stop.run_state() == RunState::Stopped {
+                return Err(TurnResult::Stopped);
+            }
+            if self.snapshot().is_ok_and(|l| l.render() != before) {
+                return Ok(true);
+            }
+            if Instant::now() >= end {
+                return Ok(false);
+            }
+            std::thread::sleep(Duration::from_millis(100));
         }
     }
 
@@ -430,6 +521,32 @@ impl Session<'_> {
             let guard_ms = ms_since(guard_start);
             let approval = match verdict {
                 Verdict::Allow(a) => a,
+                Verdict::ShowOnly { target } if ctx.mode == Mode::Teach => {
+                    // Teach: point at this one step, then wait for the user
+                    // to do it before planning the next from the new screen.
+                    let scene =
+                        teach_scene(&action, target.as_ref(), ctx.steps_taken + 1, self.platform);
+                    let _ = self.platform.show_overlay(&scene);
+                    if let Some(t) = &target {
+                        events(SessionEvent::Highlighted {
+                            target: t.name.clone(),
+                        });
+                    }
+                    self.record(&action, &list, ctx, None, AuditResult::Done);
+                    let done = self.wait_for_user(&list.render());
+                    let _ = self.platform.clear_overlay();
+                    return ControlFlow::Break(match done {
+                        Err(stopped) => stopped,
+                        Ok(true) => {
+                            ctx.steps_taken += 1;
+                            ctx.recent.push(action);
+                            TurnResult::LookAgain
+                        }
+                        Ok(false) => TurnResult::Done(
+                            "I stopped showing the steps because nothing changed. Ask again to carry on.".into(),
+                        ),
+                    });
+                }
                 Verdict::ShowOnly { target } => {
                     if let Some(t) = target {
                         let _ = hands.show(&t);

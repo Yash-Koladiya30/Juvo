@@ -107,6 +107,7 @@ pub fn run_scenario(s: &Scenario, model: &dyn Model, echo: bool) -> TaskRecord {
         // Scripted screens change at once, so a short settle time is enough.
         settle: Duration::from_millis(50),
         decider: None,
+        teach_wait: Duration::from_secs(1),
     };
     let mut ctx = GuardContext::new(Mode::Assist, Safety::default());
     ctx.target_app = platform
