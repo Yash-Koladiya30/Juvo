@@ -18,6 +18,7 @@ import {
 import { choiceNeeded, renderChoice } from "./choice";
 import { renderShell, renderTabs, type AppInfo } from "./app";
 import { startBar } from "./bar-start";
+import { renderTryout } from "./tryout";
 import { renderSettings, type Issue, type Settings, type SettingsView } from "./settings";
 import {
   firstSetup,
@@ -269,6 +270,7 @@ async function startFirstRun(
   choice: HTMLElement,
   accounts: HTMLElement,
   needs: HTMLElement,
+  tryout: HTMLElement,
 ): Promise<{ needed: boolean; load: () => void }> {
   const setup = await startSetup(needs);
   let asking = false;
@@ -288,6 +290,7 @@ async function startFirstRun(
     choice.hidden = !asking;
     accounts.hidden = asking;
     needs.hidden = asking;
+    tryout.hidden = asking;
     again.hidden = asking || !connecting || using !== null;
     // An account in use needs no planner download; neither does one being connected.
     setup.skipPlanner(using !== null || connecting);
@@ -339,8 +342,9 @@ async function boot(): Promise<void> {
   const choice = document.createElement("div");
   const accounts = document.createElement("div");
   const needs = document.createElement("div");
-  setup.append(choice, accounts, needs);
-  const needed = await startFirstRun(choice, accounts, needs).catch(() => ({
+  const tryout = document.createElement("div");
+  setup.append(choice, accounts, needs, tryout);
+  const needed = await startFirstRun(choice, accounts, needs, tryout).catch(() => ({
     needed: false,
     load: () => undefined,
   }));
@@ -358,7 +362,17 @@ async function boot(): Promise<void> {
   };
   // A new install starts on Setup; after that, on the bar.
   select(needed.needed ? "Setup" : "Juvo");
-  await startBar(bar);
+  // Setup's "Try it" follows the same updates as the bar.
+  await startBar(bar, (view) => {
+    renderTryout(tryout, view, {
+      setMode: (mode) => {
+        ask("set_mode", { mode });
+      },
+      ask: (text) => {
+        ask("ask", { text });
+      },
+    });
+  });
 }
 
 void boot();
