@@ -54,8 +54,17 @@ fn prebuilt_root() -> Option<PathBuf> {
     Some(target.join("sherpa-onnx-prebuilt"))
 }
 
+/// Windows' own copy of a tool. Git for Windows puts a different `tar` first
+/// on the path of many machines, and that one reads `C:\…` as a remote host.
+fn system_tool(name: &str) -> PathBuf {
+    let root = env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
+    PathBuf::from(root)
+        .join("System32")
+        .join(format!("{name}.exe"))
+}
+
 fn run(program: &str, args: &[&OsStr]) -> Result<Vec<u8>, String> {
-    let out = Command::new(program)
+    let out = Command::new(system_tool(program))
         .args(args)
         .output()
         .map_err(|e| format!("{program}: {e}"))?;
