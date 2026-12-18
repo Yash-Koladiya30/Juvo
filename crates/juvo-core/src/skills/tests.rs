@@ -291,3 +291,30 @@ fn skills_are_kept_as_files_listed_by_name_and_deleted() {
     store.delete("../settings").unwrap();
     assert_eq!(store.list().len(), 2);
 }
+
+#[test]
+fn a_step_says_in_words_what_it_does() {
+    let list = screen();
+    let steps = save_steps(&list);
+    assert!(steps[0].describe().starts_with("Type “Priya” into "));
+    assert!(steps[0].describe().contains("“Name”"));
+    assert!(steps[1].describe().starts_with("Click button “Save”"));
+    let key = SkillStep::record(
+        &Action::Key {
+            keys: vec!["ctrl".into(), "s".into()],
+            why: None,
+        },
+        None,
+    )
+    .unwrap();
+    assert_eq!(key.describe(), "Press ctrl + s");
+    let open = SkillStep::record(
+        &Action::Open {
+            app: "Notes".into(),
+            why: None,
+        },
+        None,
+    )
+    .unwrap();
+    assert_eq!(open.describe(), "Open Notes");
+}

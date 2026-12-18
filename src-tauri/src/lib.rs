@@ -10,6 +10,7 @@ mod overlay;
 mod preferences;
 mod privacy;
 mod setup;
+mod skills;
 mod tray;
 mod updates;
 
@@ -55,6 +56,7 @@ pub fn run() {
             app.manage(brain::Spoken::new(settings.voice.tts_enabled));
             app.manage(Brain::start(app.handle(), &settings));
             notes::refresh(app.handle());
+            skills::refresh(app.handle());
             let languages = settings.general.speech_languages.clone();
             let wake = listening::WakeSettings {
                 enabled: settings.general.wake_word_enabled,
@@ -114,6 +116,15 @@ pub fn run() {
             updates::update_check,
             updates::update_set_daily,
             updates::update_open,
+            skills::skills_list,
+            skills::skill_save,
+            skills::skill_rename,
+            skills::skill_set_phrases,
+            skills::skill_delete,
+            skills::skill_run,
+            skills::skill_export,
+            skills::skill_import_preview,
+            skills::skill_import_save,
             notes::recent_list,
             notes::recent_set,
             notes::recent_clear,

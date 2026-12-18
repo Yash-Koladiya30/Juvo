@@ -1076,3 +1076,44 @@ body {
   margin: 0.4rem 0;
   color: var(--juvo-fog);
 }
+
+/* Skills */
+
+.juvo-skill {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--juvo-line);
+}
+
+.juvo-skill-name {
+  font: 600 1rem var(--juvo-display);
+}
+
+.juvo-skill-phrases,
+.juvo-skill-paste {
+  width: 100%;
+  box-sizing: border-box;
+  font: 0.9rem/1.5 var(--juvo-mono);
+  resize: vertical;
+}
+
+.juvo-skill-steps {
+  margin: 0.4rem 0 0;
+  padding-left: 1.4rem;
+  font: 0.85rem/1.7 var(--juvo-mono);
+  color: var(--juvo-mist);
+}
+
+.juvo-skill-details summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--juvo-fog);
+}
+
+.juvo-bar-save {
+  align-self: flex-start;
+  padding: 3px 12px;
+  font-size: 0.82rem;
+}

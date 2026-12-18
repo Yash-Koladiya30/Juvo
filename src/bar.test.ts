@@ -250,4 +250,41 @@ describe("renderBar", () => {
     own.querySelector<HTMLButtonElement>(".juvo-bar-more")?.click();
     expect(openMain).toHaveBeenCalledOnce();
   });
+
+  it("offers to save a finished task as a skill, named after the request", () => {
+    const root = document.createElement("section");
+    const saveSkill = vi.fn<(name: string) => void>();
+    const actions = {
+      answer: vi.fn(),
+      resume: vi.fn(),
+      stop: vi.fn(),
+      setMode: vi.fn(),
+      ask: vi.fn(),
+      saveSkill,
+    };
+    let view = nextBar(firstBar({ hotkey: "Ctrl+Space", problem: null }), {
+      state: "thinking",
+      request: "do my weekly report",
+    });
+    view = nextBar(view, { state: "finished", summary: "Report done." });
+    renderBar(root, view, actions);
+    const save = root.querySelector<HTMLButtonElement>(".juvo-bar-save");
+    expect(save?.hidden).toBe(true);
+    view = nextBar(view, { state: "skill_offer", steps: 4 });
+    renderBar(root, view, actions);
+    expect(save?.hidden).toBe(false);
+    save?.click();
+    expect(saveSkill).toHaveBeenCalledWith("do my weekly report");
+    // Saved: the offer goes and the bar says so.
+    view = nextBar(view, { state: "skill_saved", ok: true });
+    renderBar(root, view, actions);
+    expect(save?.hidden).toBe(true);
+    expect(root.textContent).toContain("Saved as a skill.");
+    // A new request also takes an old offer away.
+    const again = nextBar(nextBar(view, { state: "skill_offer", steps: 2 }), {
+      state: "thinking",
+      request: "x",
+    });
+    expect(again.offer).toBeNull();
+  });
 });

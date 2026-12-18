@@ -29,6 +29,7 @@ import { setSky } from "./sky";
 import { startBar } from "./bar-start";
 import { renderNotes, type Note, type RecentStatus } from "./notes";
 import { renderSharing, type Sharing } from "./sharing";
+import { emptySkills, renderSkills, type SkillRow, type SkillsView } from "./skills";
 import { renderTryout } from "./tryout";
 import { renderUpdates, type UpdateFound, type UpdateStatus, type UpdateView } from "./updates";
 import { renderSettings, type Issue, type Settings, type SettingsView } from "./settings";
@@ -242,6 +243,65 @@ async function startAccounts(
     }
   });
   return view.status;
+}
+
+/** The Skills tab: read again each time it opens. */
+function startSkills(root: HTMLElement): () => void {
+  let view: SkillsView = emptySkills;
+  const show = (next: SkillsView): void => {
+    view = next;
+    renderSkills(root, view, actions);
+  };
+  const listed = (skills: SkillRow[]): void => {
+    show({ ...view, skills, notice: null });
+  };
+  const fail = (problem: unknown): void => {
+    show({ ...view, notice: String(problem) });
+  };
+  const actions = {
+    run: (id: string): void => {
+      invoke("skill_run", { id }).catch(fail);
+    },
+    rename: (id: string, name: string): void => {
+      invoke<SkillRow[]>("skill_rename", { id, name }).then(listed).catch(fail);
+    },
+    setPhrases: (id: string, phrases: string[]): void => {
+      invoke<SkillRow[]>("skill_set_phrases", { id, phrases }).then(listed).catch(fail);
+    },
+    remove: (id: string): void => {
+      invoke<SkillRow[]>("skill_delete", { id }).then(listed).catch(fail);
+    },
+    exportSkill: (id: string): void => {
+      invoke<string>("skill_export", { id })
+        .then((path) => {
+          show({ ...view, notice: `Saved to ${path}` });
+        })
+        .catch(fail);
+    },
+    review: (text: string): void => {
+      invoke<SkillRow>("skill_import_preview", { text })
+        .then((preview) => {
+          show({ ...view, preview, pasted: text, notice: null });
+        })
+        .catch((problem: unknown) => {
+          show({ ...view, pasted: text, notice: String(problem) });
+        });
+    },
+    keep: (): void => {
+      invoke<SkillRow[]>("skill_import_save", { text: view.pasted })
+        .then((skills) => {
+          show({ skills, preview: null, pasted: "", notice: "The skill was added." });
+        })
+        .catch(fail);
+    },
+    discard: (): void => {
+      show({ ...view, preview: null, pasted: "", notice: null });
+    },
+  };
+  show(view);
+  return () => {
+    void invoke<SkillRow[]>("skills_list").then(listed);
+  };
 }
 
 /** The update check on the Settings screen. */
@@ -471,7 +531,7 @@ async function startFirstRun(
   return { needed: asking || setupNeeded(setup.status()), load: setup.load };
 }
 
-const TABS = ["Juvo", "Activity", "Settings", "Setup"] as const;
+const TABS = ["Juvo", "Skills", "Activity", "Settings", "Setup"] as const;
 
 async function boot(): Promise<void> {
   const root = document.getElementById("app");
@@ -501,7 +561,11 @@ async function boot(): Promise<void> {
   const setup = document.createElement("section");
   setup.setAttribute("aria-label", "Setup");
   setup.hidden = true;
-  root.append(tabs, bar, activity, settings, setup);
+  const skills = document.createElement("section");
+  skills.setAttribute("aria-label", "Skills");
+  skills.hidden = true;
+  root.append(tabs, bar, skills, activity, settings, setup);
+  const loadSkills = startSkills(skills);
   const choice = document.createElement("div");
   const accounts = document.createElement("div");
   const needs = document.createElement("div");
@@ -532,6 +596,8 @@ async function boot(): Promise<void> {
     settings.hidden = tab !== "Settings";
     if (tab === "Activity") loadActivity();
     setup.hidden = tab !== "Setup";
+    skills.hidden = tab !== "Skills";
+    if (tab === "Skills") loadSkills();
     if (tab === "Settings") loadSettings();
     if (tab === "Setup") needed.load();
   };

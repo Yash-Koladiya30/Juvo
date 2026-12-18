@@ -43,6 +43,15 @@ export async function startBar(
     ask: (text) => {
       ask("ask", { text });
     },
+    saveSkill: (name) => {
+      invoke("skill_save", { name })
+        .then(() => {
+          apply({ state: "skill_saved", ok: true });
+        })
+        .catch(() => {
+          apply({ state: "skill_saved", ok: false });
+        });
+    },
     ...(ownWindow
       ? {
           openMain: () => {

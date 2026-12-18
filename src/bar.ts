@@ -30,14 +30,22 @@ export type TaskUpdate =
   | { state: "stopped" }
   | { state: "mode"; mode: Mode }
   /** `null` means everything stays on this device. */
-  | { state: "destination"; cloud: string | null };
+  | { state: "destination"; cloud: string | null }
+  /** The task just finished can be saved as a skill of this many steps. */
+  | { state: "skill_offer"; steps: number };
 
 /** A second passed while the confirm card is open. */
 export interface Tick {
   state: "tick";
 }
 
-export type BarUpdate = ListeningUpdate | TaskUpdate | Tick;
+/** The offered task was saved as a skill (or could not be). */
+export interface SkillSaved {
+  state: "skill_saved";
+  ok: boolean;
+}
+
+export type BarUpdate = ListeningUpdate | TaskUpdate | Tick | SkillSaved;
 
 export type Phase =
   "idle" | "listening" | "thinking" | "working" | "paused" | "confirm" | "summary";
@@ -61,6 +69,8 @@ export interface BarView {
   summary: { text: string; ok: boolean } | null;
   /** Something Juvo said along the way. */
   note: string | null;
+  /** Steps of the finished task that can be saved as a skill, if it can. */
+  offer: number | null;
 }
 
 /** Older steps are dropped from view; the count stays right. */
@@ -78,6 +88,7 @@ export function firstBar(status: ListeningStatus, mode: Mode = "assist"): BarVie
     confirm: null,
     summary: null,
     note: null,
+    offer: null,
   };
 }
 
@@ -130,6 +141,7 @@ export function nextBar(view: BarView, update: BarUpdate): BarView {
         confirm: null,
         summary: null,
         note: null,
+        offer: null,
       };
     case "step":
       return {
@@ -167,6 +179,16 @@ export function nextBar(view: BarView, update: BarUpdate): BarView {
       return { ...view, mode: update.mode };
     case "destination":
       return { ...view, cloud: update.cloud };
+    case "skill_offer":
+      return { ...view, offer: update.steps };
+    case "skill_saved":
+      return {
+        ...view,
+        offer: null,
+        note: update.ok
+          ? "Saved as a skill. Ask for it the same way and Juvo will do it again."
+          : "That could not be saved as a skill.",
+      };
   }
 }
 
@@ -213,6 +235,8 @@ export interface BarActions {
   setMode: (mode: Mode) => void;
   /** A request typed into the bar. */
   ask: (text: string) => void;
+  /** Saves the task just finished as a skill with this name. */
+  saveSkill?: (name: string) => void;
   /** Only in the bar's own window: opens Juvo's main window. */
   openMain?: () => void;
 }
@@ -243,6 +267,7 @@ interface Parts {
   mode: HTMLSelectElement;
   where: HTMLElement;
   card: HTMLElement;
+  save: HTMLButtonElement;
 }
 
 const built = new WeakMap<HTMLElement, Parts>();
@@ -266,7 +291,11 @@ function build(root: HTMLElement, actions: BarActions): Parts {
   const plan = el("ol", "juvo-bar-plan");
   plan.setAttribute("aria-label", "Steps");
   const note = el("p", "juvo-bar-note");
-  middle.append(line, meter, plan, note);
+  const save = el("button", "juvo-button juvo-bar-save", "Save as Skill");
+  save.type = "button";
+  save.title = "Do this again later just by asking";
+  save.hidden = true;
+  middle.append(line, meter, plan, note, save);
 
   const side = el("div", "juvo-bar-side");
   const mode = el("select", "juvo-bar-mode");
@@ -329,7 +358,7 @@ function build(root: HTMLElement, actions: BarActions): Parts {
   });
   root.append(top, card, form);
 
-  const parts = { line, meter, plan, note, mode, where, card };
+  const parts = { line, meter, plan, note, mode, where, card, save };
   built.set(root, parts);
   return parts;
 }
@@ -412,6 +441,14 @@ export function renderBar(root: HTMLElement, view: BarView, actions: BarActions)
     else item.removeAttribute("aria-current");
   });
 
+  // "Save as Skill" shows with the result of a task that can be saved.
+  const saveSkill = actions.saveSkill;
+  parts.save.hidden = view.offer === null || !saveSkill || phase !== "summary";
+  parts.save.onclick = saveSkill
+    ? () => {
+        saveSkill(view.request ?? "My skill");
+      }
+    : null;
   parts.note.hidden = view.note === null;
   setText(parts.note, view.note ?? "");
   if (parts.mode.value !== view.mode) parts.mode.value = view.mode;

@@ -227,6 +227,18 @@ impl Brain {
         }
     }
 
+    /// The user's saved skills, for the conductor to replay.
+    pub fn set_skills(&self, skills: Vec<juvo_core::skills::Skill>) {
+        if let Some(c) = &self.0 {
+            c.set_skills(skills);
+        }
+    }
+
+    /// The task just finished, as a skill with this name.
+    pub fn skill_from_offer(&self, name: &str) -> Option<juvo_core::skills::Skill> {
+        self.0.as_ref()?.skill_from_offer(name).ok()
+    }
+
     /// What the user asked, spoken or typed.
     pub fn request(&self, text: &str) {
         if let Some(c) = &self.0 {

@@ -162,8 +162,11 @@ one commit each. Tick them off here as they land:
 **The owner then asked for everything still missing to be built, and tested by Claude first**
 (2026-12-18, evening). Order to work in, one commit each:
 
-1. [ ] Skills (PLAN M5): save a finished task, match it, replay it, manage, import/export.
-2. [ ] The sky-and-beach look on the inner screens, and the mascot's expressions.
+1. [x] Skills (PLAN M5): save a finished task, match it, replay it, manage, import/export.
+       Built and tested on the fake platform. Left: offering to update a skill after a
+       fallback, parameters, and trying it in the real app.
+2. [ ] The mascot's expressions. (The look is done: a light app over a full-window living sea
+       and sky, at the owner's direction; no dark mode.)
 3. [ ] OpenAI's rules for the ChatGPT button ("Manage usage" link, first-time notice).
 4. [ ] Hearing through a Gemini key (their sound guide moved to a new API: read it first).
 5. [ ] MCP server; the phone remote (SPEC §1.2 must change first).

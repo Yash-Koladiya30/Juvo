@@ -141,6 +141,40 @@ impl SkillStep {
         }
     }
 
+    /// The step in words, for the list of a skill's steps: what will be
+    /// done, to what, and any text or keys, so nothing in a skill is hidden
+    /// from the person about to run it.
+    pub fn describe(&self) -> String {
+        let on = self.target.as_ref().map(|t| {
+            let role = format!("{:?}", t.role).to_lowercase();
+            match &t.context {
+                Some(c) => format!("{role} “{}” in “{c}”", t.name),
+                None => format!("{role} “{}”", t.name),
+            }
+        });
+        match (&self.action, on) {
+            (Action::Click { .. }, Some(on)) => format!("Click {on}"),
+            (Action::Type { text, .. }, Some(on)) => format!("Type “{text}” into {on}"),
+            (Action::Type { text, .. }, None) => format!("Type “{text}”"),
+            (Action::Key { keys, .. }, _) => format!("Press {}", keys.join(" + ")),
+            (
+                Action::Scroll {
+                    direction, amount, ..
+                },
+                on,
+            ) => {
+                let way = format!("{direction:?}").to_lowercase();
+                match on {
+                    Some(on) => format!("Scroll {way} {amount} in {on}"),
+                    None => format!("Scroll {way} {amount}"),
+                }
+            }
+            (Action::Open { app, .. }, _) => format!("Open {app}"),
+            (Action::Wait { .. }, _) => "Wait".into(),
+            _ => "Step".into(),
+        }
+    }
+
     /// Whether the step needs to see the screen.
     pub fn is_targeted(&self) -> bool {
         self.target.is_some()
