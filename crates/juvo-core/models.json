@@ -283,7 +283,9 @@
       "name": "Whisper small",
       "role": "speech_to_text",
       "license": "MIT",
-      "default_for": [],
+      "default_for": [
+        "t2"
+      ],
       "tiers": [
         "t1",
         "t2",

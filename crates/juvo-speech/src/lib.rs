@@ -5,6 +5,8 @@
 //! the parts with speech (so silence is never "recognised" as words), then
 //! each part is recognised. Audio and transcripts are never logged.
 
+mod wake;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -17,6 +19,8 @@ use sherpa_onnx::{
     OfflineRecognizer, OfflineRecognizerConfig, SileroVadModelConfig, VadModelConfig,
     VoiceActivityDetector,
 };
+
+pub use wake::{threshold_for, LocalWake, WakeModelFiles};
 
 /// Whisper reads at most 30 s at a time; parts are kept safely below that.
 const MAX_PART_SECONDS: f32 = 25.0;

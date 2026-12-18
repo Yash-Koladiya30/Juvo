@@ -335,14 +335,17 @@ pub struct SpeechChoice {
     pub decode_ms_p50: f64,
 }
 
-/// The default speech model for every tier measured on its own hardware:
-/// the best accuracy wins, and among models within 5 points the fastest.
+/// The default speech model for every tier measured on its own hardware.
+/// A model must recognise speech faster than it is spoken, or every
+/// request would wait on it. Among those the best accuracy wins, and among
+/// models within 5 points the fastest.
 pub fn pick(manifest: &Manifest, reports: &[SpeechReport]) -> Vec<SpeechChoice> {
     let mut choices = Vec::new();
     for tier in [HardwareTier::T1, HardwareTier::T2, HardwareTier::T3] {
         let eligible: Vec<&SpeechReport> = reports
             .iter()
             .filter(|r| r.suite == SPEECH_SUITE && r.machine.tier == tier && r.accuracy > 0.0)
+            .filter(|r| r.realtime_factor < 1.0)
             .filter(|r| {
                 manifest
                     .get(&r.model)
@@ -488,12 +491,14 @@ mod tests {
             .filter(|m| m.role == ModelRole::SpeechToText)
             .map(|m| m.id.clone())
             .collect();
-        assert!(ids.len() >= 3, "speech candidates in the manifest");
+        assert!(ids.len() >= 4, "speech candidates in the manifest");
         let reports = vec![
             report(&ids[0], HardwareTier::T2, 4, 6, 100.0), // 50 %: fast but poor
             report(&ids[1], HardwareTier::T2, 1, 1, 300.0), // 90 %
             report(&ids[2], HardwareTier::T2, 0, 1, 900.0), // 95 %: equal within 5 points, slower
             report("not-in-manifest", HardwareTier::T2, 0, 0, 1.0),
+            // Perfect, but slower than speech (2 s of audio in 2.5 s): never chosen.
+            report(&ids[3], HardwareTier::T2, 0, 0, 2500.0),
         ];
         let choices = pick(&manifest, &reports);
         assert_eq!(choices.len(), 1, "only the measured tier");

@@ -71,22 +71,31 @@ exFAT has no symlinks. Git, ESLint and Vitest ignore those files. Two things nee
 - M0 Foundation: done. CI is green on macOS and Windows.
 - M1 Eyes & Hands: done. Real app opening (`OsApps`) is new and has only been smoke-tested read-only on macOS.
 - M2 Brain: done except measuring the **bench suite** on T2 and T3 hardware.
-- M3 Voice: push-to-talk done; speech-to-text built, default model not chosen yet; wake word and TTS not started.
+- M3 Voice: push-to-talk and speech-to-text done (T2 default: Whisper small); wake word half built; TTS not started.
 - M4, M5: not started. M6: connections to other models done in `providers/`, rest not started.
-- 29 unchecked tasks remain in `docs/PLAN.md` (including the bench suite).
+- 28 unchecked tasks remain in `docs/PLAN.md` (including the bench suite).
 
 ## Next step
 
-**Finish M3 speech-to-text, then the T2 benchmarks.** This Mac (16 GB M1) is a T2 machine.
+**Finish the wake word (M3), then the T2 planner benchmarks.** This Mac (16 GB M1) is a T2
+machine.
 
-1. `juvo-bench download whisper-turbo-int8`, then `juvo-bench speech whisper-turbo-int8` and
-   `juvo-bench pick` to write the T2 speech default. Tick the STT task once a default exists.
-   Small Whisper models hear English well but Hindi badly (see the PLAN log); if turbo is also
-   weak in Hindi, look for a Hindi-capable model that sherpa-onnx supports.
+1. Wake word: the pieces exist (`juvo_core::wake`, `juvo_speech::LocalWake`; see the PLAN
+   log). Still to do:
+   - Teach `models::Downloader` to unpack a verified `tar.bz2` (the wake model is only
+     published as
+     `https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2`,
+     sha256 `f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a`; only the
+     `*.int8.onnx` files and `tokens.txt` are needed, about 5 MB). Use pure-Rust crates so the
+     Windows cross-check keeps working. Add the manifest entry (role `wake_word`).
+   - In `src-tauri/src/listening.rs`, start a `WakeListener` when
+     `settings.general.wake_word_enabled`, feed its events to the same `Dictation`, strip the
+     wake phrase from the transcript, and ignore wake events while push-to-talk is held.
+   - Measure idle CPU (target under 2 %) and write it in the log.
 2. T2 planner runs: `juvo-bench download` and `run` for `qwen3.5-4b-q4`, `qwen3.5-9b-q4`,
    `qwen3-vl-4b-q4`, `qwen3.5-2b-q4`, then `pick`. Close other apps and do not compile while a
-   run is measuring.
-3. Then the wake word ("Hey Juvo") with sherpa-onnx keyword spotting, and TTS.
+   run is measuring. The network on this Mac is slow (about 300 KB/s), so downloads take hours.
+3. Then optional TTS (sherpa-onnx has it), then M4.
 
 What the user says is recognised and shown in the window, but not yet handed to the brain:
 that connection comes with the Juvo Bar (M4).
@@ -114,7 +123,7 @@ When planner, prompt or loop code changes, run `juvo-bench run qwen3.5-4b-q4` be
 Other crates:
 
 - `crates/juvo-llm`: llama.cpp `LocalModel`, chat templates, kept instruction prefixes.
-- `crates/juvo-speech`: sherpa-onnx `LocalStt` (Whisper + Silero voice detector).
+- `crates/juvo-speech`: sherpa-onnx `LocalStt` (Whisper + Silero voice detector) and `LocalWake`.
 - `bench`: `juvo-bench`, the task suite, results and per-tier model choice.
 - `src-tauri`: the app shell; `--fixture` opens the test page.
 - TypeScript UI in `src/`; `fixture.html` is the test page.

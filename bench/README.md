@@ -67,8 +67,9 @@ allowed, as in the app's default settings.
   Content → System voice → Manage Voices).
 - Synthetic voices are easier than real ones, and the Hindi phrases are very short. Use the
   numbers to compare models with each other, not as real-world accuracy.
-- Results go to `bench/results/speech/`. `pick` chooses the model with the best average of
-  English and Hindi; models within 5 points count as equal and the fastest of them wins.
+- Results go to `bench/results/speech/`. `pick` only considers models that recognise speech
+  faster than it is spoken, then chooses the best average of English and Hindi; models within
+  5 points count as equal and the fastest of them wins.
 
 ## Adding a task
 

@@ -2,7 +2,7 @@
   "suite": "speech-1",
   "model": "whisper-small-int8",
   "juvo_version": "0.1.0",
-  "recorded_unix": 1797571177,
+  "recorded_unix": 1797571896,
   "machine": {
     "os": "macos",
     "arch": "aarch64",
@@ -15,10 +15,10 @@
   "hindi_accuracy": 0.5842696629213483,
   "accuracy": 0.7896159397730167,
   "language_accuracy": 0.875,
-  "decode_ms_p50": 862.088708,
-  "realtime_factor": 0.49351663811368085,
-  "load_ms": 902.5862500000001,
-  "peak_memory_mb": 1930.0,
+  "decode_ms_p50": 924.381542,
+  "realtime_factor": 0.4947899704971655,
+  "load_ms": 922.623875,
+  "peak_memory_mb": 1928.0,
   "phrases": [
     {
       "id": "en-open-app",
@@ -27,7 +27,7 @@
       "errors": 0,
       "language_right": true,
       "audio_ms": 1293.625,
-      "decode_ms": 550.959792
+      "decode_ms": 544.839959
     },
     {
       "id": "en-scroll",
@@ -36,7 +36,7 @@
       "errors": 0,
       "language_right": true,
       "audio_ms": 1184.8125,
-      "decode_ms": 672.343459
+      "decode_ms": 559.2144169999999
     },
     {
       "id": "en-settings",
@@ -45,7 +45,7 @@
       "errors": 0,
       "language_right": true,
       "audio_ms": 2300.25,
-      "decode_ms": 715.7480830000001
+      "decode_ms": 738.9422500000001
     },
     {
       "id": "en-reply",
@@ -54,7 +54,7 @@
       "errors": 0,
       "language_right": true,
       "audio_ms": 3652.875,
-      "decode_ms": 1041.948542
+      "decode_ms": 1047.110958
     },
     {
       "id": "en-rename",
@@ -63,7 +63,7 @@
       "errors": 0,
       "language_right": true,
       "audio_ms": 3021.4375,
-      "decode_ms": 926.4378340000001
+      "decode_ms": 928.179292
     },
     {
       "id": "en-teach",
@@ -72,7 +72,7 @@
       "errors": 0,
       "language_right": true,
       "audio_ms": 3176.625,
-      "decode_ms": 889.420208
+      "decode_ms": 983.0577499999999
     },
     {
       "id": "en-copy",
@@ -81,7 +81,7 @@
       "errors": 0,
       "language_right": true,
       "audio_ms": 2914.0,
-      "decode_ms": 862.088708
+      "decode_ms": 934.393417
     },
     {
       "id": "en-stop",
@@ -90,7 +90,7 @@
       "errors": 2,
       "language_right": true,
       "audio_ms": 1175.875,
-      "decode_ms": 499.579792
+      "decode_ms": 500.813042
     },
     {
       "id": "en-volume",
@@ -99,7 +99,7 @@
       "errors": 0,
       "language_right": true,
       "audio_ms": 2488.75,
-      "decode_ms": 741.147917
+      "decode_ms": 779.449959
     },
     {
       "id": "en-search",
@@ -108,7 +108,7 @@
       "errors": 0,
       "language_right": true,
       "audio_ms": 3056.3125,
-      "decode_ms": 818.8919169999999
+      "decode_ms": 838.5380409999999
     },
     {
       "id": "hi-screenshot",
@@ -117,7 +117,7 @@
       "errors": 13,
       "language_right": false,
       "audio_ms": 925.625,
-      "decode_ms": 458.729292
+      "decode_ms": 455.51883399999997
     },
     {
       "id": "hi-open-app",
@@ -126,7 +126,7 @@
       "errors": 27,
       "language_right": true,
       "audio_ms": 1158.0,
-      "decode_ms": 2176.758875
+      "decode_ms": 2196.843084
     },
     {
       "id": "hi-scroll",
@@ -135,7 +135,7 @@
       "errors": 1,
       "language_right": true,
       "audio_ms": 1106.75,
-      "decode_ms": 923.1635
+      "decode_ms": 924.381542
     },
     {
       "id": "hi-volume",
@@ -144,7 +144,7 @@
       "errors": 2,
       "language_right": true,
       "audio_ms": 1012.5,
-      "decode_ms": 753.683541
+      "decode_ms": 772.6977499999999
     },
     {
       "id": "hi-message",
@@ -153,7 +153,7 @@
       "errors": 3,
       "language_right": true,
       "audio_ms": 2292.9375,
-      "decode_ms": 1709.789583
+      "decode_ms": 1609.0685
     },
     {
       "id": "hi-stop",
@@ -162,7 +162,7 @@
       "errors": 5,
       "language_right": false,
       "audio_ms": 384.9375,
-      "decode_ms": 1630.038875
+      "decode_ms": 1597.339458
     }
   ]
 }

@@ -2,7 +2,7 @@
   "suite": "speech-1",
   "model": "whisper-tiny-int8",
   "juvo_version": "0.1.0",
-  "recorded_unix": 1797571132,
+  "recorded_unix": 1797571850,
   "machine": {
     "os": "macos",
     "arch": "aarch64",
@@ -11,14 +11,14 @@
     "logical_cpus": 8,
     "tier": "t2"
   },
-  "english_accuracy": 0.929471032745592,
+  "english_accuracy": 0.9496221662468514,
   "hindi_accuracy": 0.022471910112359605,
-  "accuracy": 0.4759714714289758,
+  "accuracy": 0.4860470381796055,
   "language_accuracy": 0.75,
-  "decode_ms_p50": 157.511167,
-  "realtime_factor": 0.09605881973410928,
-  "load_ms": 250.67149999999998,
-  "peak_memory_mb": 828.0,
+  "decode_ms_p50": 194.957875,
+  "realtime_factor": 0.1135588568584759,
+  "load_ms": 307.95879199999996,
+  "peak_memory_mb": 826.0,
   "phrases": [
     {
       "id": "en-open-app",
@@ -27,16 +27,16 @@
       "errors": 0,
       "language_right": true,
       "audio_ms": 1293.625,
-      "decode_ms": 95.313084
+      "decode_ms": 121.228667
     },
     {
       "id": "en-scroll",
       "language": "english",
       "letters": 20,
-      "errors": 180,
+      "errors": 12,
       "language_right": true,
       "audio_ms": 1184.8125,
-      "decode_ms": 352.40954200000004
+      "decode_ms": 460.064875
     },
     {
       "id": "en-settings",
@@ -45,7 +45,7 @@
       "errors": 4,
       "language_right": true,
       "audio_ms": 2300.25,
-      "decode_ms": 131.475708
+      "decode_ms": 158.366167
     },
     {
       "id": "en-reply",
@@ -54,7 +54,7 @@
       "errors": 3,
       "language_right": true,
       "audio_ms": 3652.875,
-      "decode_ms": 179.224875
+      "decode_ms": 234.573792
     },
     {
       "id": "en-rename",
@@ -63,7 +63,7 @@
       "errors": 0,
       "language_right": true,
       "audio_ms": 3021.4375,
-      "decode_ms": 226.131584
+      "decode_ms": 219.1335
     },
     {
       "id": "en-teach",
@@ -72,7 +72,7 @@
       "errors": 0,
       "language_right": true,
       "audio_ms": 3176.625,
-      "decode_ms": 157.511167
+      "decode_ms": 192.96887500000003
     },
     {
       "id": "en-copy",
@@ -81,7 +81,7 @@
       "errors": 0,
       "language_right": true,
       "audio_ms": 2914.0,
-      "decode_ms": 152.487667
+      "decode_ms": 194.957875
     },
     {
       "id": "en-stop",
@@ -90,7 +90,7 @@
       "errors": 1,
       "language_right": true,
       "audio_ms": 1175.875,
-      "decode_ms": 112.864833
+      "decode_ms": 139.78650000000002
     },
     {
       "id": "en-volume",
@@ -99,7 +99,7 @@
       "errors": 0,
       "language_right": true,
       "audio_ms": 2488.75,
-      "decode_ms": 134.71845800000003
+      "decode_ms": 164.95933300000002
     },
     {
       "id": "en-search",
@@ -108,7 +108,7 @@
       "errors": 0,
       "language_right": true,
       "audio_ms": 3056.3125,
-      "decode_ms": 143.770125
+      "decode_ms": 221.55675
     },
     {
       "id": "hi-screenshot",
@@ -117,7 +117,7 @@
       "errors": 13,
       "language_right": false,
       "audio_ms": 925.625,
-      "decode_ms": 336.312583
+      "decode_ms": 372.571208
     },
     {
       "id": "hi-open-app",
@@ -126,7 +126,7 @@
       "errors": 19,
       "language_right": false,
       "audio_ms": 1158.0,
-      "decode_ms": 189.633292
+      "decode_ms": 179.88762499999999
     },
     {
       "id": "hi-scroll",
@@ -135,7 +135,7 @@
       "errors": 16,
       "language_right": false,
       "audio_ms": 1106.75,
-      "decode_ms": 211.56070799999998
+      "decode_ms": 221.113917
     },
     {
       "id": "hi-volume",
@@ -144,7 +144,7 @@
       "errors": 13,
       "language_right": true,
       "audio_ms": 1012.5,
-      "decode_ms": 359.8155
+      "decode_ms": 429.75508299999996
     },
     {
       "id": "hi-message",
@@ -153,7 +153,7 @@
       "errors": 29,
       "language_right": true,
       "audio_ms": 2292.9375,
-      "decode_ms": 134.123
+      "decode_ms": 133.835958
     },
     {
       "id": "hi-stop",
@@ -162,7 +162,7 @@
       "errors": 7,
       "language_right": false,
       "audio_ms": 384.9375,
-      "decode_ms": 74.429833
+      "decode_ms": 92.065959
     }
   ]
 }

@@ -276,7 +276,7 @@ fn pick() -> Res<()> {
     }
     for c in &speech_choices {
         out(&format!(
-            "speech {:?}: {} ({:.0} % of words right, typical request {:.0} ms)\n",
+            "speech {:?}: {} ({:.0} % heard right, typical request {:.0} ms)\n",
             c.tier,
             c.model,
             c.accuracy * 100.0,

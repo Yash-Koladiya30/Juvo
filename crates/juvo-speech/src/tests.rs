@@ -1,4 +1,5 @@
 use super::*;
+use juvo_core::wake::WakeWord;
 use SpeechLanguage::{English, Hindi};
 
 #[test]
@@ -125,4 +126,73 @@ fn say(text: &str, voice: Option<&str>) -> Option<Utterance> {
         .map(|b| f32::from(i16::from_le_bytes([b[0], b[1]])) / 32768.0)
         .collect();
     Some(Utterance::new(samples))
+}
+
+#[test]
+fn sensitivity_maps_to_a_sane_threshold() {
+    assert!((threshold_for(0.0) - 0.35).abs() < 1e-6);
+    assert!((threshold_for(0.5) - 0.20).abs() < 1e-6);
+    assert!((threshold_for(1.0) - 0.05).abs() < 1e-6);
+    assert!(
+        threshold_for(0.2) > threshold_for(0.8),
+        "more sensitive means a lower bar"
+    );
+    assert_eq!(threshold_for(f32::NAN), threshold_for(0.5));
+    assert_eq!(threshold_for(7.0), threshold_for(1.0));
+}
+
+/// Feeds speech in microphone-sized pieces, with quiet before and after.
+fn wakes(wake: &mut LocalWake, speech: &Utterance) -> usize {
+    wake.reset();
+    let mut audio = vec![0.0; 8_000];
+    audio.extend_from_slice(speech.samples());
+    audio.extend(vec![0.0; 24_000]);
+    audio.chunks(1_600).filter(|c| wake.heard(c)).count()
+}
+
+/// Manual: `JUVO_TEST_WAKE_MODEL=/folder cargo test -p juvo-speech wake_smoke -- --ignored --nocapture`
+#[test]
+#[ignore = "needs the wake word model folder; run manually"]
+fn wake_smoke() {
+    let dir = std::env::var("JUVO_TEST_WAKE_MODEL").expect("set JUVO_TEST_WAKE_MODEL");
+    let files = WakeModelFiles::in_dir(Path::new(&dir)).unwrap();
+    assert!(files.encoder.to_string_lossy().contains("int8"));
+    let mut wake = LocalWake::load(&files, 0.5).unwrap();
+    assert_eq!(
+        wakes(&mut wake, &Utterance::new(vec![0.0; 48_000])),
+        0,
+        "silence"
+    );
+    if say("test", None).is_none() {
+        eprintln!("no `say` command here; skipped the spoken part");
+        return;
+    }
+    let mut report = String::new();
+    let (mut hits, mut tries, mut false_wakes) = (0, 0, 0);
+    for voice in ["Samantha", "Daniel", "Rishi", "Aman", "Tara"] {
+        for phrase in ["Hey Juvo", "Hey Juvo, open the calculator."] {
+            let Some(a) = say(phrase, Some(voice)) else {
+                continue;
+            };
+            let n = wakes(&mut wake, &a);
+            tries += 1;
+            hits += usize::from(n >= 1);
+            report.push_str(&format!("{voice}/{}:{n} ", phrase.len()));
+        }
+        for other in [
+            "Hey, could you open the door for me?",
+            "Hello, how are you doing today?",
+            "They do move slowly.",
+            "Hey Judy, hello!",
+        ] {
+            let Some(a) = say(other, Some(voice)) else {
+                continue;
+            };
+            false_wakes += wakes(&mut wake, &a);
+        }
+    }
+    eprintln!("wake smoke: {hits} of {tries} heard, {false_wakes} false wakes   {report}");
+    // Two of the five system voices are known to be missed (docs/PLAN.md log).
+    assert!(hits * 10 >= tries * 6, "wake phrase missed too often");
+    assert!(false_wakes <= 1, "too many false wakes");
 }
