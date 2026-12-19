@@ -83,9 +83,9 @@ body {
 
 /* ---- Tabs ------------------------------------------------------------ */
 
-/* The tabs are one row of pills on the glass; the chosen one is a white
-   pill with a thin Sky edge. Its name stays Night: Azure on white is just
-   under the contrast small text needs. */
+/* The tabs are one row of pills on the glass; the chosen one is a Sky pill
+   with a thin white edge, a sheen and a soft glow, so it stands out on the
+   blue glass. Its name is Night, which reads well on Sky. */
 .juvo-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -123,12 +123,13 @@ body {
 }
 
 .juvo-tab[aria-selected="true"] {
-  background: rgb(255 255 255 / 92%);
+  background: var(--juvo-sky);
   color: var(--juvo-ink);
   font-weight: 600;
   box-shadow:
-    0 0 0 1px rgb(62 182 255 / 55%),
-    0 3px 12px rgb(20 50 90 / 18%);
+    inset 0 1px 0 rgb(255 255 255 / 60%),
+    0 0 0 1px rgb(255 255 255 / 70%),
+    0 6px 16px rgb(11 127 209 / 40%);
 }
 
 .juvo-tab:focus-visible {
