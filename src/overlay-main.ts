@@ -23,10 +23,13 @@ async function start(): Promise<void> {
   if (!marks || !bar || !pointer) return;
 
   let spark = hiddenSpark;
+  // Where the user's pointer is on this page; null when the Spark does not
+  // ride along with it.
+  let mouse: { x: number; y: number } | null = null;
   let leave: number | undefined;
   const feed = (update: SparkUpdate): void => {
     spark = nextSpark(spark, update);
-    renderSpark(pointer, spark);
+    renderSpark(pointer, spark, mouse);
     window.clearTimeout(leave);
     if (spark.state === "done" || spark.state === "problem") {
       leave = window.setTimeout(() => {
@@ -34,12 +37,16 @@ async function start(): Promise<void> {
       }, SPARK_LINGER_MS);
     }
   };
-  renderSpark(pointer, spark);
+  renderSpark(pointer, spark, mouse);
 
+  await listen<{ at: { x: number; y: number } | null }>("pointer", (event) => {
+    mouse = event.payload.at;
+    renderSpark(pointer, spark, mouse);
+  });
   await listen<OverlayScene>("overlay", (event) => {
     renderScene(marks, event.payload);
     spark = moveSpark(spark, event.payload);
-    renderSpark(pointer, spark);
+    renderSpark(pointer, spark, mouse);
   });
   await listen<ListeningUpdate>("listening", (event) => {
     feed(event.payload);

@@ -34,6 +34,7 @@ mod os_hotkey;
 mod os_microphone;
 mod overlay;
 mod permissions;
+mod pointer;
 mod secrets;
 mod system;
 mod tree;
@@ -85,6 +86,7 @@ pub use os_hotkey::OsHotkey;
 pub use os_microphone::OsMicrophone;
 pub use overlay::{Overlay, OverlayItem, OverlayScene};
 pub use permissions::{Permission, PermissionStatus, Permissions};
+pub use pointer::pointer_location;
 pub use secrets::{Secret, SecretStore};
 pub use system::{SystemCommand, SystemControl};
 pub use tree::{

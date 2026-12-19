@@ -175,3 +175,10 @@ WebSocket.
 - Practice dry run in onboarding that needs no permissions.
 - Per-app notes and explicit "remember …" preferences, kept local.
 - Optional MCP server so other agents can ask Juvo to act, always through `guard/`.
+
+## Its pointer companion (studied 2026-12-20 at commit `67d3757`)
+
+- Freefall does not replace the system pointer. It draws its own companion in a click-through overlay panel per screen (screen-saver level, all Spaces, kept out of capture) and moves it on a 60 Hz timer.
+- While nothing is running it follows the user's pointer, resting a little below and to the right of it with a springy catch-up; it stops following while working or waiting for an answer. Acting, it flies to the target along an arc with a short trail, then the click happens on landing, and it returns to the pointer afterwards. It breathes when idle, shakes on an error, and has a "Follow my cursor when idle" switch (on by default) and a pointer speed setting.
+- It reads the pointer's place every frame (no permission needed for that).
+- Juvo's take (own design, 2026-12-20): the Spark rides beside the pointer while Juvo runs, set in Settings → Display, on by default. The pointer's place is read about 60 times a second by a Rust thread and sent to the overlay only when it moved, so a still mouse costs nothing; the page eases the Spark after it (CSS), and the slower flight to a target is the one Juvo already had.

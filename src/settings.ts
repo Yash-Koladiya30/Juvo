@@ -29,7 +29,11 @@ export interface Settings {
     telemetry: boolean;
     crash_reports: boolean;
   };
-  ui: { motion: "system" | "reduce" | "full"; bar_position: [number, number] | null };
+  ui: {
+    motion: "system" | "reduce" | "full";
+    bar_position: [number, number] | null;
+    spark_follows_pointer: boolean;
+  };
   [other: string]: unknown;
 }
 
@@ -292,6 +296,15 @@ export function renderSettings(
         },
       ),
       null,
+      issues,
+    ),
+    row(
+      "ui.spark_follows_pointer",
+      "Juvo's Spark rides beside my pointer",
+      checkbox(s.ui.spark_follows_pointer, (on) => {
+        change({ ...s, ui: { ...s.ui, spark_follows_pointer: on } });
+      }),
+      "The small sky-blue dot stays next to your mouse and flies to whatever Juvo is about to use. Where your pointer is, is never kept.",
       issues,
     ),
   ]);

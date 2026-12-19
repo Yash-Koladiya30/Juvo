@@ -285,10 +285,23 @@ pub enum MotionPreference {
     Full,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Ui {
     pub motion: MotionPreference,
     /// Last Juvo Bar position (logical x, y), if the user dragged it.
     pub bar_position: Option<(i32, i32)>,
+    /// Juvo's Spark rides beside the mouse pointer while Juvo runs. On by
+    /// default (the owner's choice); the pointer's place is never kept.
+    pub spark_follows_pointer: bool,
+}
+
+impl Default for Ui {
+    fn default() -> Self {
+        Self {
+            motion: MotionPreference::default(),
+            bar_position: None,
+            spark_follows_pointer: true,
+        }
+    }
 }

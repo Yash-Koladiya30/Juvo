@@ -51,6 +51,7 @@ pub fn run() {
             app.manage(panel::Panel::default());
             // Juvo works without the overlay; it only loses its drawings.
             let _ = overlay::open(app.handle());
+            overlay::follow_pointer(app.handle(), settings.ui.spark_follows_pointer);
             // Without its own window the bar is still in the main window.
             let _ = bar::open(app.handle(), settings.ui.bar_position);
             app.manage(accounts::Accounts::default());

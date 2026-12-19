@@ -25,7 +25,7 @@ function settings(): Settings {
       telemetry: false,
       crash_reports: false,
     },
-    ui: { motion: "system", bar_position: null },
+    ui: { motion: "system", bar_position: null, spark_follows_pointer: true },
     cloud: { enabled: false, providers: [] },
   };
 }
@@ -58,6 +58,7 @@ describe("settings screen", () => {
     // Confirmations wait for an answer: there is no countdown to set.
     expect(root.querySelector("#safety-confirm_countdown_secs")).toBeNull();
     expect(input("privacy-crash_reports").checked).toBe(false);
+    expect(input("ui-spark_follows_pointer").checked).toBe(true);
     for (const control of root.querySelectorAll("input, select")) {
       expect(root.querySelector(`label[for="${control.id}"]`), control.id).not.toBeNull();
     }

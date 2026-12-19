@@ -5,6 +5,8 @@ import {
   moveSpark,
   nextSpark,
   renderSpark,
+  SPARK_BESIDE,
+  sparkPlace,
   sparkTarget,
   type Spark,
   type SparkUpdate,
@@ -98,6 +100,39 @@ describe("the Spark", () => {
     expect(node.style.left).toBe("300px");
     expect(node.style.top).toBe("200px");
     renderSpark(node, hiddenSpark);
+    expect(node.style.left).toBe("");
+  });
+
+  it("rests beside the pointer, rides with it, and flies off to a target", () => {
+    const mouse = { x: 500, y: 300 };
+    const beside = { x: 500 + SPARK_BESIDE.x, y: 300 + SPARK_BESIDE.y };
+    // Nothing going on: resting next to the pointer, not on it.
+    expect(sparkPlace(hiddenSpark, mouse)).toEqual({ at: beside, state: "resting", riding: true });
+    // Listening and thinking stay with the pointer.
+    expect(sparkPlace(after({ state: "listening" }), mouse)).toMatchObject({
+      at: beside,
+      state: "listening",
+      riding: true,
+    });
+    // Acting: it leaves the pointer for the target.
+    const out = moveSpark(after({ state: "thinking", request: "r" }), scene(300, 200));
+    expect(sparkPlace(out, mouse)).toEqual({
+      at: { x: 300, y: 200 },
+      state: "thinking",
+      riding: false,
+    });
+    // When it is over, it comes back to the pointer.
+    expect(sparkPlace(nextSpark(out, { state: "gone" }), mouse).at).toEqual(beside);
+    // Riding switched off, or the pointer elsewhere: the old ways.
+    expect(sparkPlace(hiddenSpark, null)).toEqual({ at: null, state: "hidden", riding: false });
+
+    const node = document.createElement("div");
+    renderSpark(node, hiddenSpark, mouse);
+    expect(node.dataset.state).toBe("resting");
+    expect(node.dataset.riding).toBe("true");
+    expect(node.style.left).toBe(`${String(beside.x)}px`);
+    renderSpark(node, hiddenSpark, null);
+    expect(node.dataset.state).toBe("hidden");
     expect(node.style.left).toBe("");
   });
 });

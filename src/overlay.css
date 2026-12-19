@@ -151,6 +151,25 @@ body {
   opacity: 0;
 }
 
+/* Riding beside the user's pointer: it keeps up quickly, like a shadow,
+ * instead of the slower flight to a target. */
+#spark[data-riding="true"] {
+  transition:
+    left 110ms ease-out,
+    top 110ms ease-out,
+    opacity 220ms ease-out;
+}
+
+/* Resting: nothing is going on. Smaller and calm, so it keeps the pointer
+ * company without getting in the way. */
+#spark[data-state="resting"] {
+  opacity: 0.92;
+}
+
+#spark[data-state="resting"] svg {
+  transform: scale(1.1);
+}
+
 /* Drawn half as large again around its hot spot, so it is easy to see. */
 #spark svg {
   overflow: visible;
@@ -282,6 +301,11 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   /* The Spark jumps instead of flying, and nothing spins or shakes. */
+  #spark,
+  #spark[data-riding="true"] {
+    transition: none;
+  }
+
   #spark,
   .juvo-spark-dot,
   #spark[data-state="thinking"] .juvo-spark-curl,

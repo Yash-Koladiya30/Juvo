@@ -41,6 +41,9 @@ pub fn settings_set(app: AppHandle, settings: Settings) -> Result<Settings, Vec<
     store
         .save(&settings)
         .map_err(|_| problem("The settings could not be saved."))?;
+    if let Some(follow) = app.try_state::<crate::overlay::SparkFollow>() {
+        follow.set(settings.ui.spark_follows_pointer);
+    }
     Ok(settings)
 }
 
@@ -58,6 +61,7 @@ fn with_screen_edits(mut saved: Settings, screen: Settings) -> Settings {
     saved.privacy.audit_retention_days = screen.privacy.audit_retention_days;
     saved.privacy.crash_reports = screen.privacy.crash_reports;
     saved.ui.motion = screen.ui.motion;
+    saved.ui.spark_follows_pointer = screen.ui.spark_follows_pointer;
     saved
 }
 

@@ -1,9 +1,12 @@
 /**
  * The Spark: Juvo's own pointer. It is the glowing dot on the mascot's
- * curl, come loose. It never follows the user's mouse (Juvo does not track
- * it): it appears below the bar when Juvo listens or thinks, flies to each
- * thing Juvo is about to act on, and shows by its shape what Juvo is doing.
- * The bar always says the same in words.
+ * curl, come loose. While Juvo runs it rides just below and to the right of
+ * the user's mouse pointer (a setting, on by default; macOS gives no app a
+ * way to replace the system pointer itself, so Juvo keeps it company). It
+ * flies to each thing Juvo is about to act on, comes back when the task is
+ * over, and shows by its shape what Juvo is doing. With riding switched
+ * off it only appears, below the bar, while Juvo listens or works. The bar
+ * always says the same in words.
  */
 import type { TaskUpdate } from "./bar";
 import type { ListeningUpdate } from "./listening";
@@ -105,14 +108,42 @@ const SHAPE = `
   <path class="juvo-spark-bars" d="M11 10 v6 M15 10 v6"/>
 </svg>`;
 
-/** Draws the Spark into its element, updating in place. */
-export function renderSpark(node: HTMLElement, spark: Spark): void {
+/** Where the Spark's dot rests from the tip of the user's pointer: below
+ * and to the right, clear of the arrow and of what the user points at. */
+export const SPARK_BESIDE = { x: 18, y: 30 } as const;
+
+/** Where the Spark goes, and how it shows, for the pointer's place now. */
+export function sparkPlace(
+  spark: Spark,
+  pointer: { x: number; y: number } | null,
+): { at: { x: number; y: number } | null; state: SparkState | "resting"; riding: boolean } {
+  if (spark.at) return { at: spark.at, state: spark.state, riding: false };
+  if (pointer) {
+    const at = { x: pointer.x + SPARK_BESIDE.x, y: pointer.y + SPARK_BESIDE.y };
+    // Nothing going on: it rests quietly beside the pointer.
+    return { at, state: spark.state === "hidden" ? "resting" : spark.state, riding: true };
+  }
+  return { at: null, state: spark.state, riding: false };
+}
+
+/**
+ * Draws the Spark into its element, updating in place. `pointer` is where
+ * the user's pointer is on this page, or null when the Spark does not ride
+ * along (switched off, or the pointer is on another display).
+ */
+export function renderSpark(
+  node: HTMLElement,
+  spark: Spark,
+  pointer: { x: number; y: number } | null = null,
+): void {
   if (!node.firstElementChild) node.innerHTML = SHAPE;
-  node.dataset.state = spark.state;
-  node.dataset.home = String(spark.at === null);
-  if (spark.at) {
-    node.style.left = `${spark.at.x.toFixed(1)}px`;
-    node.style.top = `${spark.at.y.toFixed(1)}px`;
+  const place = sparkPlace(spark, pointer);
+  node.dataset.state = place.state;
+  node.dataset.home = String(place.at === null);
+  node.dataset.riding = String(place.riding);
+  if (place.at) {
+    node.style.left = `${place.at.x.toFixed(1)}px`;
+    node.style.top = `${place.at.y.toFixed(1)}px`;
   } else {
     node.style.removeProperty("left");
     node.style.removeProperty("top");

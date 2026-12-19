@@ -328,6 +328,7 @@ Typography (the owner's choice): **Great Vibes**, a flowing script, only for the
 ### 8.2 Signature elements
 
 - **Juvo Bar** — a frosted-glass bar that slides down from the top center of the screen. States: listening (live waveform + transcript), thinking, plan (steps with current step highlighted), progress, paused, confirm, summary. Shows mode and where-data-goes at all times. Draggable; remembers position.
+- **Spark** — Juvo's own pointer: the glowing dot of the mascot's curl. While Juvo runs it rests just below and to the right of the user's mouse pointer and rides along with it (Settings → Display, on by default). macOS gives no app a public way to replace the system pointer in other apps, so Juvo keeps it company instead. It flies to whatever Juvo is about to use, comes back when the task is over, and shows by its shape whether Juvo is listening, thinking, working, asking, paused, done or stuck. The pointer's place is read only to draw it: never kept, sent or logged. It is left out of Juvo's own screen captures.
 - **Focus Halo** — a 2 px Sky glowing outline around the target element that **breathes once** (≈300 ms) right before each action.
 - **Progress Ribbon** — a 3 px Sky line along the top edge of the screen, filling as steps complete.
 - **Teach overlays** — arrows, numbered badges and short captions in brand colors, drawn on a click-through overlay.
