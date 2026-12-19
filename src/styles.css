@@ -83,30 +83,63 @@ body {
 
 /* ---- Tabs ------------------------------------------------------------ */
 
+/* The tabs are one row of pills on the glass; the chosen one is a white
+   pill with a thin Sky edge. Its name stays Night: Azure on white is just
+   under the contrast small text needs. */
 .juvo-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
-  border-bottom: 1px solid var(--juvo-line);
 }
 
 .juvo-tab {
+  /* The bold name is laid out invisibly too, so choosing a tab never
+     changes its width. */
+  display: inline-grid;
   font: 500 0.9rem var(--juvo-ui);
-  padding: 8px 14px;
+  padding: 8px 16px;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-radius: 12px;
   background: transparent;
   color: var(--juvo-fog);
   cursor: pointer;
+  transition:
+    background-color 160ms ease-out,
+    color 160ms ease-out,
+    box-shadow 160ms ease-out;
+}
+
+.juvo-tab::after {
+  content: attr(data-label);
+  font-weight: 600;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.juvo-tab:hover {
+  background: rgb(255 255 255 / 35%);
+  color: var(--juvo-ink);
 }
 
 .juvo-tab[aria-selected="true"] {
+  background: rgb(255 255 255 / 92%);
   color: var(--juvo-ink);
-  border-bottom-color: var(--juvo-sky);
+  font-weight: 600;
+  box-shadow:
+    0 0 0 1px rgb(62 182 255 / 55%),
+    0 3px 12px rgb(20 50 90 / 18%);
 }
 
 .juvo-tab:focus-visible {
-  outline: 2px solid var(--juvo-sky);
-  outline-offset: -2px;
+  outline: 2px solid var(--juvo-azure);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .juvo-tab {
+    transition: none;
+  }
 }
 
 /* ---- Activity log ------------------------------------------------------ */
@@ -1004,7 +1037,7 @@ body {
 }
 
 #app > nav {
-  padding: 4px 10px 0;
+  padding: 6px;
 }
 
 /* The bar is the panel itself: the same glass, with its own spacing. */

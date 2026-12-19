@@ -41,6 +41,8 @@ export function renderTabs(
       button.type = "button";
       button.className = "juvo-tab";
       button.textContent = tab;
+      // For the CSS that keeps the width the same when the tab is chosen.
+      button.dataset.label = tab;
       button.setAttribute("role", "tab");
       button.setAttribute("aria-selected", String(tab === selected));
       button.addEventListener("click", () => {
