@@ -19,6 +19,8 @@ export interface ModelRow {
 export interface PermissionRow {
   permission: Permission;
   status: PermissionStatus;
+  /** "Allow" can still show the system's question or put Juvo in its list. */
+  can_ask: boolean;
 }
 
 /** Mirrors `SetupStatus` in the app. */
@@ -211,15 +213,16 @@ function permissionsSection(view: SetupView, actions: SetupActions): HTMLElement
   const section = el("section", "juvo-setup-section");
   section.append(el("h2", "juvo-setup-heading", "Permissions"));
   const list = el("ul", "juvo-setup-list");
-  for (const { permission, status } of view.status.permissions) {
+  for (const entry of view.status.permissions) {
+    const { permission, status } = entry;
     const text = PERMISSION_TEXT[permission];
     const granted = status === "Granted";
     const item = row(text.title, text.why, granted ? "Allowed" : "Not allowed yet", granted);
     if (!granted) {
       const buttons = el("div", "juvo-setup-buttons");
-      // The system only shows its own question once; after a no, the user
-      // has to change it in the system's settings.
-      if (status === "NotDetermined") {
+      // The system only shows its own question once; after a plain no, the
+      // user has to change it in the system's settings.
+      if (entry.can_ask) {
         buttons.append(
           button(`Allow ${text.title}`, () => {
             actions.allow(permission);
@@ -238,9 +241,19 @@ function permissionsSection(view: SetupView, actions: SetupActions): HTMLElement
   section.append(list);
   const buttons = el("div", "juvo-setup-buttons");
   buttons.append(button("Check again", actions.refresh));
+  // macOS uses Screen Recording and Input Monitoring only from the next
+  // start, and "Later" on its "Quit & Reopen" question leaves Juvo without.
+  const waiting = view.status.permissions.some(
+    (p) => p.status === "Denied" || p.status === "NotDetermined",
+  );
+  if (waiting) buttons.append(button("Restart Juvo", actions.restart));
   section.append(
     buttons,
-    el("p", "juvo-setup-note", "Some permissions only take effect after Juvo is restarted."),
+    el(
+      "p",
+      "juvo-setup-note",
+      "Some permissions only take effect after Juvo is restarted. Allowed one but it still says not allowed? Restart Juvo.",
+    ),
   );
   return section;
 }

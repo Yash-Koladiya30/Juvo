@@ -30,6 +30,25 @@ pub struct ModelRow {
 pub struct PermissionRow {
     permission: Permission,
     status: PermissionStatus,
+    /// Whether "Allow" can still do something: show the system's question,
+    /// or at least put Juvo in the system's list for this permission.
+    can_ask: bool,
+}
+
+/// macOS answers only yes or no for Screen Recording, Accessibility and
+/// Input Monitoring, so "no" may mean "never asked" and Juvo is then not in
+/// the list in System Settings at all. Asking again is harmless: the system
+/// shows its question once, and adds Juvo to that list. Microphone and
+/// Speech Recognition say "refused" plainly, and then only Settings helps.
+fn can_ask(permission: Permission, status: PermissionStatus) -> bool {
+    match status {
+        PermissionStatus::NotDetermined => true,
+        PermissionStatus::Denied => matches!(
+            permission,
+            Permission::ScreenRecording | Permission::Accessibility | Permission::InputMonitoring
+        ),
+        PermissionStatus::Granted | PermissionStatus::NotRequired => false,
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -122,12 +141,16 @@ fn permissions(system_speech: bool) -> Vec<PermissionRow> {
     ]
     .into_iter()
     .filter(|p| system_speech || *p != Permission::SpeechRecognition)
-    .map(|permission| PermissionRow {
-        permission,
+    .map(|permission| {
         // A status that cannot be read is shown as not yet allowed.
-        status: os
+        let status = os
             .permission_status(permission)
-            .unwrap_or(PermissionStatus::NotDetermined),
+            .unwrap_or(PermissionStatus::NotDetermined);
+        PermissionRow {
+            permission,
+            status,
+            can_ask: can_ask(permission, status),
+        }
     })
     .filter(|row| row.status != PermissionStatus::NotRequired)
     .collect()
@@ -348,11 +371,32 @@ mod tests {
         let row = PermissionRow {
             permission: Permission::Microphone,
             status: PermissionStatus::Denied,
+            can_ask: false,
         };
         assert_eq!(
             serde_json::to_string(&row).unwrap(),
-            r#"{"permission":"Microphone","status":"Denied"}"#
+            r#"{"permission":"Microphone","status":"Denied","can_ask":false}"#
         );
+    }
+
+    #[test]
+    fn a_yes_or_no_permission_can_always_be_asked_again() {
+        use PermissionStatus::*;
+        // Never asked looks like "no" here, and Juvo is not in the list yet.
+        for p in [
+            Permission::ScreenRecording,
+            Permission::Accessibility,
+            Permission::InputMonitoring,
+        ] {
+            assert!(can_ask(p, Denied), "{p:?}");
+            assert!(can_ask(p, NotDetermined), "{p:?}");
+            assert!(!can_ask(p, Granted), "{p:?}");
+        }
+        // A plain refusal can only be changed in System Settings.
+        for p in [Permission::Microphone, Permission::SpeechRecognition] {
+            assert!(!can_ask(p, Denied), "{p:?}");
+            assert!(can_ask(p, NotDetermined), "{p:?}");
+        }
     }
 
     #[test]
