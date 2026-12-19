@@ -86,6 +86,8 @@ pub struct Status {
     hotkey: String,
     problem: Option<Problem>,
     talk_keys: TalkKeyNames,
+    /// Live is on now.
+    live: bool,
 }
 
 /// The keys that talk besides the talk key, by the names on the keyboard;
@@ -143,6 +145,8 @@ fn hotkey_problem(e: &PlatformError) -> Problem {
 pub struct WakeSettings {
     pub enabled: bool,
     pub sensitivity: f32,
+    /// Live was on when Juvo last ran: start with it on again.
+    pub live: bool,
 }
 
 /// What push-to-talk, the wake word and the UI's commands share.
@@ -538,7 +542,11 @@ fn load_speech(
                 .wake_settings
                 .lock()
                 .unwrap_or_else(|e| e.into_inner()) = Some(wake);
-            // The wake word is only useful once requests can be understood.
+            // Live, or the wake word, is only useful once requests can be
+            // understood. Live that cannot start falls back to the wake word.
+            if wake.live && set_live(&app, &speech, true).is_ok() {
+                return;
+            }
             if wake.enabled {
                 let _ = start_wake(&app, &speech, wake.sensitivity);
             }
@@ -597,6 +605,7 @@ impl Listening {
             hotkey: hotkey.to_string(),
             problem: None,
             talk_keys: TalkKeyNames::default(),
+            live: false,
         };
         let handle = app.clone();
         let Ok(talk) = PushToTalk::start(
@@ -631,16 +640,27 @@ pub fn live_status(listening: State<'_, Listening>) -> bool {
     listening.hearing.live.load(Ordering::SeqCst)
 }
 
-/// Switches Live on or off. It is off again after a restart.
+/// Switches Live on or off, and keeps the choice for the next start.
 #[tauri::command]
 pub fn live_set(app: AppHandle, listening: State<'_, Listening>, on: bool) -> Result<bool, String> {
-    set_live(&app, &listening.hearing, on).map_err(str::to_owned)
+    let live = set_live(&app, &listening.hearing, on).map_err(str::to_owned)?;
+    let dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|_| "Live is on, but the settings folder was not found.")?;
+    let mut settings = crate::accounts::load_settings(&app);
+    settings.voice.live = live;
+    juvo_core::settings::SettingsStore::new(dir)
+        .save(&settings)
+        .map_err(|_| "Live changed, but it could not be kept for the next start.")?;
+    Ok(live)
 }
 
 #[tauri::command]
 pub fn listening_status(listening: State<'_, Listening>) -> Status {
     Status {
         talk_keys: talk_key_names(listening.hearing.keys_watching.load(Ordering::SeqCst)),
+        live: listening.hearing.live.load(Ordering::SeqCst),
         ..listening.status.clone()
     }
 }

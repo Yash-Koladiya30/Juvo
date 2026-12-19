@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { AccountRow, AccountsStatus } from "./accounts";
 import { firstBar, nextBar, type BarUpdate } from "./bar";
 import {
+  LIVE_OFF,
+  LIVE_ON,
   PANEL_TABS,
   WELCOME,
   createPanel,
@@ -26,6 +28,7 @@ function actions(): PanelActions {
     answer: vi.fn(),
     open: vi.fn(),
     quit: vi.fn(),
+    setLive: vi.fn(),
   };
 }
 
@@ -204,5 +207,24 @@ describe("what the user can do in it", () => {
     expect(vi.mocked(did.open).mock.calls.map((c) => c[0])).toEqual([...PANEL_TABS]);
     named(root, "Quit Juvo").click();
     expect(did.quit).toHaveBeenCalledOnce();
+  });
+
+  it("switches Live with one press and says what it does", () => {
+    const { root, did, panel } = made();
+    const live = root.querySelector<HTMLButtonElement>('[role="switch"]');
+    if (!live) throw new Error("no Live switch");
+    expect(live.getAttribute("aria-checked")).toBe("false");
+    expect(root.textContent).toContain(LIVE_OFF);
+    live.click();
+    expect(did.setLive).toHaveBeenCalledWith(true);
+
+    panel.update(after({ state: "live_ready" }), { welcome: false });
+    expect(live.getAttribute("aria-checked")).toBe("true");
+    expect(root.textContent).toContain(LIVE_ON);
+    live.click();
+    expect(did.setLive).toHaveBeenLastCalledWith(false);
+
+    panel.update(start, { welcome: false, liveProblem: "Juvo cannot hear yet." });
+    expect(root.querySelector('[role="alert"]')?.textContent).toBe("Juvo cannot hear yet.");
   });
 });

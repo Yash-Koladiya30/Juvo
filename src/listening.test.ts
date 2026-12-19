@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstView, invite, nextView, type ListeningUpdate } from "./listening";
+import { LIVE_INVITE, firstView, invite, nextView, type ListeningUpdate } from "./listening";
 
 const start = firstView({ hotkey: "Ctrl+Space", problem: null });
 
@@ -10,6 +10,12 @@ function after(...updates: ListeningUpdate[]) {
 describe("listening view", () => {
   it("says how to start", () => {
     expect(start.message).toBe("Hold Ctrl+Space to talk, or tap it to type.");
+  });
+
+  it("starts in Live when Live was kept on", () => {
+    const live = firstView({ hotkey: "Ctrl+Space", problem: null, live: true });
+    expect(live.live).toBe(true);
+    expect(live.message).toBe(LIVE_INVITE);
   });
 
   it("explains a hotkey that another app holds", () => {

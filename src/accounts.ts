@@ -405,7 +405,7 @@ function voiceSection(view: AccountsView, actions: AccountsActions): HTMLElement
       el(
         "p",
         "juvo-setup-note",
-        "Live is on: anything Juvo hears is taken as a request, also other people and videos. It still asks before anything risky, and “Juvo, stop” still stops it. Live switches off when Juvo restarts.",
+        "Live is on: anything Juvo hears is taken as a request, also other people and videos. It still asks before anything risky, and “Juvo, stop” still stops it. Live stays on, also after a restart, until you switch it off here or in Juvo's menu-bar panel.",
       ),
     );
   }

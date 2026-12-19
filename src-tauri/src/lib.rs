@@ -63,6 +63,7 @@ pub fn run() {
             let wake = listening::WakeSettings {
                 enabled: settings.general.wake_word_enabled,
                 sensitivity: settings.general.wake_sensitivity,
+                live: settings.voice.live,
             };
             app.manage(Listening::start(app.handle(), &hotkey, languages, wake));
             // Without the panel a click on the icon opens the main window.

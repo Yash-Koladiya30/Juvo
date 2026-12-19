@@ -91,6 +91,8 @@ export function firstBar(status: ListeningStatus, mode: Mode = "assist"): BarVie
 function isListeningUpdate(update: BarUpdate): update is ListeningUpdate {
   return [
     "wake_ready",
+    "live_ready",
+    "live_off",
     "listening",
     "level",
     "partial",

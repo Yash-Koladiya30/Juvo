@@ -21,6 +21,7 @@ async function boot(): Promise<void> {
   if (!root) return;
   let view = firstBar(await invoke<ListeningStatus>("listening_status"));
   let welcome = false;
+  let liveProblem: string | null = null;
   const panel = createPanel(root, {
     ask: (text) => {
       tell("ask", { text });
@@ -45,9 +46,20 @@ async function boot(): Promise<void> {
     quit: () => {
       tell("panel_quit");
     },
+    setLive: (on) => {
+      invoke<boolean>("live_set", { on })
+        .then((live) => {
+          liveProblem = null;
+          apply({ state: live ? "live_ready" : "live_off" });
+        })
+        .catch((problem: unknown) => {
+          liveProblem = typeof problem === "string" ? problem : "Live could not be switched on.";
+          show();
+        });
+    },
   });
   const show = (): void => {
-    panel.update(view, { welcome });
+    panel.update(view, { welcome, liveProblem });
   };
   const apply = (update: BarUpdate): void => {
     view = nextBar(view, update);

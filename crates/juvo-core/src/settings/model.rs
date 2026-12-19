@@ -270,6 +270,9 @@ pub struct Cloud {
 pub struct Voice {
     /// Optional local text-to-speech. Off by default.
     pub tts_enabled: bool,
+    /// Live: Juvo keeps listening and takes anything said as a request, with
+    /// no key and no "Hey Juvo". Off by default; kept until switched off.
+    pub live: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]

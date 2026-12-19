@@ -21,12 +21,19 @@ export interface PanelActions {
   answer: (yes: boolean) => void;
   open: (tab: PanelTab) => void;
   quit: () => void;
+  /** Live on or off: keep listening, no key and no "Hey Juvo". */
+  setLive: (on: boolean) => void;
 }
 
 export interface PanelState {
   /** Setup has just been finished: say that Juvo lives here now. */
   welcome: boolean;
+  /** Why Live could not be switched on, if it could not. */
+  liveProblem?: string | null;
 }
+
+export const LIVE_ON = "On: just speak. Juvo takes everything it hears as a request.";
+export const LIVE_OFF = "Keep listening, with no key and no “Hey Juvo”.";
 
 export const WELCOME =
   "Juvo lives here now. Click this icon whenever you need it, or just hold the talk key.";
@@ -151,6 +158,22 @@ export function createPanel(root: HTMLElement, actions: PanelActions): Panel {
   });
   const hint = el("p", "panel-hint");
 
+  // Live: one switch, and Juvo keeps listening until it is switched off.
+  const live = el("div", "panel-live");
+  const liveSwitch = el("button", "panel-live-switch");
+  liveSwitch.type = "button";
+  liveSwitch.setAttribute("role", "switch");
+  liveSwitch.setAttribute("aria-checked", "false");
+  liveSwitch.append(el("span", "panel-live-knob"), el("span", "panel-live-name", "Live"));
+  const liveText = el("span", "panel-live-text", LIVE_OFF);
+  live.append(liveSwitch, liveText);
+  liveSwitch.addEventListener("click", () => {
+    actions.setLive(liveSwitch.getAttribute("aria-checked") !== "true");
+  });
+  const liveProblem = el("p", "panel-live-problem");
+  liveProblem.setAttribute("role", "alert");
+  liveProblem.hidden = true;
+
   const modes = el("div", "panel-modes");
   modes.setAttribute("role", "group");
   modes.setAttribute("aria-label", "Mode");
@@ -181,7 +204,7 @@ export function createPanel(root: HTMLElement, actions: PanelActions): Panel {
     button("Quit Juvo", "panel-quit", actions.quit),
   );
 
-  root.append(head, welcome, now, form, hint, modes, modeHint, links, foot);
+  root.append(head, welcome, now, form, hint, live, liveProblem, modes, modeHint, links, foot);
 
   // The buttons under the detail change with the phase; they are only
   // rebuilt when that changes, so a focused button stays focused.
@@ -227,6 +250,11 @@ export function createPanel(root: HTMLElement, actions: PanelActions): Panel {
       setButtons(phase);
       hint.textContent = view.hearing.message;
       hint.hidden = phase !== "idle";
+      const on = view.hearing.live;
+      liveSwitch.setAttribute("aria-checked", String(on));
+      liveText.textContent = on ? LIVE_ON : LIVE_OFF;
+      liveProblem.textContent = state.liveProblem ?? "";
+      liveProblem.hidden = !state.liveProblem;
       for (const b of modeButtons) {
         b.setAttribute("aria-pressed", String(b.dataset.mode === view.mode));
       }

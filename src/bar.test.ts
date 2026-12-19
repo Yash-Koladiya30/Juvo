@@ -28,6 +28,14 @@ describe("bar states", () => {
     expect(destinationLabel(start.cloud)).toBe("On this device");
   });
 
+  it("says Live is on, and goes back when it is off", () => {
+    const live = after({ state: "live_ready" });
+    expect(live.hearing.live).toBe(true);
+    expect(headline(live)).toContain("Live: just speak");
+    expect(phaseOf(live)).toBe("idle");
+    expect(headline(nextBar(live, { state: "live_off" }))).toBe(headline(start));
+  });
+
   it("listens, then thinks, then works through steps", () => {
     const listening = after({ state: "listening" }, { state: "partial", text: "open the" });
     expect(phaseOf(listening)).toBe("listening");

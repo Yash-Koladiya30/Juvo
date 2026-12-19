@@ -79,6 +79,7 @@ Juvo must never act on elevated/admin windows without telling the user it cannot
 - **Push-to-talk / hotkey:** `Ctrl+Space` by default, configurable. Tap to open the Juvo Bar for typing; hold to talk.
 - **Fn and Right Option:** on a Mac, holding Fn talks like holding the talk key (a short press does nothing: macOS has its own use for it, and Fn with another key is a shortcut, not a request). Pressing Right Option (Right Alt on Windows) twice quickly listens for one request hands-free and stops when the user stops speaking, as after "Hey Juvo". Windows never sees Fn. On macOS both need Input Monitoring. Juvo is told only that these keys went down or up and that some other key was pressed, never which one; nothing is held back from the app in front.
 - "Hey Juvo" is optional: with any of the keys above the user just says the request.
+- **Live:** one switch in the menu-bar panel (and in Setup). Juvo then keeps listening and takes anything said as a request, with no key and no "Hey Juvo", also other people and videos. Off by default; once on it stays on, also after a restart, until it is switched off. Risky steps still ask, and "Juvo, stop" still stops.
 - **Typed input:** the Juvo Bar accepts text at any time.
 - **Menu-bar / notification-area icon:** a click opens Juvo's own panel (in Juvo's light glass, not the system's menu): what Juvo is doing, a field to type a request, the mode, Stop, and the way to Setup, Skills, Activity and Settings. After Setup Juvo lives there: at start there is no window and no Dock icon unless Setup still needs something.
 

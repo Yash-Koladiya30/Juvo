@@ -212,6 +212,63 @@ body {
   font-size: 12px;
 }
 
+/* Live: a switch that turns Sky while Juvo keeps listening. */
+.panel-live {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.panel-live-switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  border-radius: 999px;
+  padding: 3px 12px 3px 3px;
+  background: rgb(11 18 32 / 9%);
+  color: var(--juvo-night);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.panel-live-knob {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--juvo-white);
+  box-shadow: 0 1px 2px rgb(11 18 32 / 25%);
+}
+
+.panel-live-switch[aria-checked="true"] {
+  background: var(--juvo-sky);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 70%),
+    0 4px 12px rgb(11 127 209 / 35%);
+}
+
+.panel-live-switch[aria-checked="true"] .panel-live-knob {
+  background: var(--juvo-night);
+}
+
+.panel-live-switch:focus-visible {
+  outline: 2px solid var(--juvo-azure);
+  outline-offset: 2px;
+}
+
+.panel-live-text {
+  color: var(--juvo-fog);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.panel-live-problem {
+  margin: -6px 2px 0;
+  color: var(--juvo-night);
+  font-size: 12px;
+}
+
 /* The four modes, side by side; the one in use is Sky. */
 .panel-modes {
   display: grid;

@@ -37,6 +37,8 @@ export interface ListeningStatus {
   hotkey: string;
   problem: Problem | null;
   talk_keys?: TalkKeyNames;
+  /** Live is on now (it is kept from the last time Juvo ran). */
+  live?: boolean;
 }
 
 export interface ListeningView {
@@ -83,16 +85,19 @@ export const LIVE_INVITE = "Live: just speak. Juvo takes what it hears as a requ
 
 export function firstView(status: ListeningStatus): ListeningView {
   const keys = status.talk_keys ?? NO_TALK_KEYS;
+  const live = status.live ?? false;
   return {
     hotkey: status.hotkey,
     keys,
     wake: false,
-    live: false,
+    live,
     listening: false,
     level: 0,
     message: status.problem
       ? explain(status.problem, status.hotkey)
-      : invite(status.hotkey, false, keys),
+      : live
+        ? LIVE_INVITE
+        : invite(status.hotkey, false, keys),
   };
 }
 
