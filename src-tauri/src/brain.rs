@@ -156,7 +156,7 @@ fn planner_source(app: AppHandle, root: Option<PathBuf>) -> ModelSource {
                     Destination::LocalServer(name) => Some(format!("{name} on this device")),
                     Destination::Network(host) => Some(format!("{host} on your network")),
                 };
-                (Arc::new(c.model), label)
+                (Arc::from(c.model), label)
             }
             None => (load_planner(root.clone())?, None),
         };

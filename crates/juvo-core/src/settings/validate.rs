@@ -105,6 +105,9 @@ impl Settings {
                 Some(_) if p.kind == CloudProviderKind::ChatGpt => {
                     issue(&mut out, &field, "cannot be changed for ChatGPT")
                 }
+                Some(_) if p.kind == CloudProviderKind::Codex => {
+                    issue(&mut out, &field, "Codex has no address")
+                }
                 Some(u) => {
                     if let Err(e) = BaseUrl::parse(u) {
                         issue(&mut out, &field, e);

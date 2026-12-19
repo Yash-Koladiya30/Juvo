@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use super::*;
-use crate::brain::model::{GenRequest, Model};
+use crate::brain::model::GenRequest;
 use crate::platform::fake::FakePlatform;
 use crate::providers::test_server::{Answer, Request, TestServer};
 use crate::providers::{connect_chatgpt, list_chatgpt_models, ConnectError};

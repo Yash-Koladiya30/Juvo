@@ -14,6 +14,7 @@
 mod anthropic;
 mod base_url;
 pub mod chatgpt;
+pub mod codex;
 mod connect;
 pub mod discover;
 mod gemini;
@@ -32,8 +33,8 @@ pub mod updates;
 
 pub use base_url::BaseUrl;
 pub use connect::{
-    can_transcribe, connect, connect_chatgpt, connect_planner, connect_speech, list_chatgpt_models,
-    list_models, ConnectError, Connection,
+    can_transcribe, connect, connect_chatgpt, connect_codex, connect_planner, connect_speech,
+    list_chatgpt_models, list_codex_models, list_models, ConnectError, Connection,
 };
 pub use remote::RemoteModel;
 pub use transcribe::RemoteStt;

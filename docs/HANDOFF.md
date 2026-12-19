@@ -185,6 +185,9 @@ field has the keyboard: once a keystroke went to a macOS password dialog instead
    voice); the ChatGPT sign-in again (the owner clicks Allow; read the `Juvo, ChatGPT
 sign-in:` lines in the dev output).
 3. Juvo in the menu bar only once Setup is done (no main window, no Dock icon at start).
+   3a. "ChatGPT through Codex" (`providers::codex`) has only met a stand-in: install Codex
+   (`brew install codex` or `npm i -g @openai/codex`), sign in from Setup, use a model, and
+   check that the plan streams and that Codex never runs anything.
 4. Every development rebuild makes macOS ask for the login keychain password again, which
    the owner has to type each time. Offer a stable self-signed signing identity for
    development builds so the keychain's "Always Allow" lasts.

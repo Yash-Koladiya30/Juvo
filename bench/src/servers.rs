@@ -111,7 +111,7 @@ pub fn connect_to(
         connect(&settings, key.as_ref(), true)?
     };
     eprintln!("{model} {}", connection.destination);
-    Ok(Box::new(connection.model))
+    Ok(connection.model)
 }
 
 pub fn render(found: &[Found]) -> String {

@@ -91,6 +91,7 @@ pub fn run() {
             accounts::accounts_status,
             accounts::accounts_find,
             accounts::accounts_sign_in,
+            accounts::accounts_get_codex,
             accounts::accounts_sign_out,
             accounts::accounts_set_key,
             accounts::accounts_models,

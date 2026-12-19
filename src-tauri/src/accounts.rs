@@ -10,10 +10,10 @@ use std::time::Duration;
 use juvo_core::platform::keychain::KeychainSecretStore;
 use juvo_core::platform::{Secret, SecretStore};
 use juvo_core::providers::chatgpt::ChatGpt;
-use juvo_core::providers::chatgpt::SignInError;
+use juvo_core::providers::codex::{self, Codex, CodexAccount};
 use juvo_core::providers::discover::{find_local_servers, Found};
 use juvo_core::providers::openrouter;
-use juvo_core::providers::{can_transcribe, list_chatgpt_models, list_models};
+use juvo_core::providers::{can_transcribe, list_chatgpt_models, list_codex_models, list_models};
 use juvo_core::settings::secrets::{provider_key, set_provider_key};
 use juvo_core::settings::{CloudProvider, CloudProviderKind as Kind, Settings, SettingsStore};
 use juvo_core::stop::StopToken;
@@ -25,10 +25,16 @@ const OPENROUTER: &str = "OpenRouter";
 
 /// The services Juvo knows by name, each at its own fixed address.
 fn services() -> Vec<CloudProvider> {
-    let mut all: Vec<CloudProvider> = [Kind::ChatGpt, Kind::Anthropic, Kind::OpenAi, Kind::Gemini]
-        .into_iter()
-        .map(usual)
-        .collect();
+    let mut all: Vec<CloudProvider> = [
+        Kind::ChatGpt,
+        Kind::Codex,
+        Kind::Anthropic,
+        Kind::OpenAi,
+        Kind::Gemini,
+    ]
+    .into_iter()
+    .map(usual)
+    .collect();
     all.push(openrouter::provider());
     all.push(deepseek());
     all
@@ -63,6 +69,9 @@ pub struct Accounts {
     signing_in: Mutex<Option<StopToken>>,
     /// AI programs found on this computer by the last search.
     found: Mutex<Vec<Found>>,
+    /// A Codex kept running to say whether it is signed in, so Setup does
+    /// not start a new one each time it looks.
+    codex: Mutex<Option<Codex>>,
 }
 
 impl Default for Accounts {
@@ -73,6 +82,7 @@ impl Default for Accounts {
             secrets,
             signing_in: Mutex::new(None),
             found: Mutex::new(Vec::new()),
+            codex: Mutex::new(None),
         }
     }
 }
@@ -95,6 +105,8 @@ pub struct AccountRow {
     sign_in: bool,
     /// It can also turn speech into text.
     speech: bool,
+    /// The program it needs (Codex) is not on this computer.
+    missing: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -191,6 +203,22 @@ fn choose(settings: &mut Settings, mut chosen: CloudProvider, model: String, own
     settings.models.planner = Some(id);
 }
 
+/// Who Codex is signed in as, asked of the Codex kept running for this. A
+/// Codex that stopped is started again next time.
+fn codex_account(accounts: &Accounts, path: &std::path::Path) -> CodexAccount {
+    let mut slot = accounts.codex.lock().unwrap_or_else(|e| e.into_inner());
+    if slot.is_none() {
+        *slot = Codex::start(path).ok();
+    }
+    match slot.as_ref().map(Codex::account) {
+        Some(Ok(account)) => account,
+        _ => {
+            *slot = None;
+            CodexAccount::SignedOut
+        }
+    }
+}
+
 fn rows(settings: &Settings, accounts: &Accounts) -> Vec<AccountRow> {
     let saved = |p: &CloudProvider| {
         settings
@@ -201,6 +229,8 @@ fn rows(settings: &Settings, accounts: &Accounts) -> Vec<AccountRow> {
             .cloned()
     };
     let chatgpt = accounts.chatgpt.account().ok().flatten();
+    // Codex is asked only when it is on this computer.
+    let codex_account = codex::find_codex().map(|path| codex_account(accounts, &path));
     let mut out: Vec<AccountRow> = services()
         .into_iter()
         .map(|service| {
@@ -208,6 +238,12 @@ fn rows(settings: &Settings, accounts: &Accounts) -> Vec<AccountRow> {
             let (connected, email) = if p.kind == Kind::ChatGpt {
                 let account = chatgpt.as_ref().filter(|a| a.signed_in);
                 (account.is_some(), account.and_then(|a| a.email.clone()))
+            } else if p.kind == Kind::Codex {
+                match &codex_account {
+                    Some(CodexAccount::ChatGpt { email, .. }) => (true, email.clone()),
+                    Some(CodexAccount::ApiKey) => (true, None),
+                    _ => (false, None),
+                }
             } else {
                 let key = provider_key(accounts.secrets.as_ref(), &p).ok().flatten();
                 (key.is_some(), None)
@@ -218,8 +254,9 @@ fn rows(settings: &Settings, accounts: &Accounts) -> Vec<AccountRow> {
                 name: service_name(&p).map(str::to_owned),
                 connected,
                 email,
-                sign_in: p.kind == Kind::ChatGpt || is_openrouter(&p),
+                sign_in: p.kind == Kind::ChatGpt || p.kind == Kind::Codex || is_openrouter(&p),
                 speech: connected && can_transcribe(&p),
+                missing: p.kind == Kind::Codex && codex_account.is_none(),
                 model: p.model,
                 send_screenshots: p.send_screenshots,
                 cloud: true,
@@ -240,6 +277,7 @@ fn rows(settings: &Settings, accounts: &Accounts) -> Vec<AccountRow> {
             cloud: false,
             sign_in: false,
             speech: false,
+            missing: false,
         });
     }
     // A program chosen earlier that is not running now is still listed.
@@ -256,6 +294,7 @@ fn rows(settings: &Settings, accounts: &Accounts) -> Vec<AccountRow> {
                 cloud: false,
                 sign_in: false,
                 speech: false,
+                missing: false,
             });
         }
     }
@@ -321,7 +360,8 @@ pub fn accounts_sign_in(
     id: String,
 ) -> Result<(), String> {
     let to_openrouter = id == openrouter::provider().id();
-    if !to_openrouter && id != usual(Kind::ChatGpt).id() {
+    let to_codex = id == usual(Kind::Codex).id();
+    if !to_openrouter && !to_codex && id != usual(Kind::ChatGpt).id() {
         return Err("This one has no sign-in; it needs an API key.".into());
     }
     let mut running = accounts
@@ -339,19 +379,33 @@ pub fn accounts_sign_in(
     std::thread::Builder::new()
         .name("juvo-sign-in".into())
         .spawn(move || {
-            let result: Result<(), SignInError> = if to_openrouter {
-                openrouter::begin_sign_in().and_then(|pending| {
-                    open_in_browser(pending.url());
-                    let key = pending.finish(&stop, wait)?;
-                    set_provider_key(secrets.as_ref(), &openrouter::provider(), &key)?;
-                    Ok(())
-                })
+            let result: Result<(), String> = if to_codex {
+                // Codex runs its own sign-in and keeps the tokens; Juvo only
+                // opens the page it gives.
+                codex_sign_in(&stop, wait).map_err(|e| e.to_string())
+            } else if to_openrouter {
+                openrouter::begin_sign_in()
+                    .and_then(|pending| {
+                        open_in_browser(pending.url());
+                        let key = pending.finish(&stop, wait)?;
+                        set_provider_key(secrets.as_ref(), &openrouter::provider(), &key)?;
+                        Ok(())
+                    })
+                    .map_err(|e| e.to_string())
             } else {
-                chatgpt.begin_sign_in(false).and_then(|pending| {
-                    open_in_browser(pending.url());
-                    pending.finish(&stop, wait).map(|_| ())
-                })
+                chatgpt
+                    .begin_sign_in(false)
+                    .and_then(|pending| {
+                        open_in_browser(pending.url());
+                        pending.finish(&stop, wait).map(|_| ())
+                    })
+                    .map_err(|e| e.to_string())
             };
+            if to_codex {
+                // Ask a fresh Codex next time: the kept one may not know yet.
+                let accounts = app.state::<Accounts>();
+                *accounts.codex.lock().unwrap_or_else(|e| e.into_inner()) = None;
+            }
             let update = match result {
                 Ok(()) => Update::SignedIn,
                 Err(e) => Update::SignInFailed {
@@ -362,6 +416,20 @@ pub fn accounts_sign_in(
         })
         .map_err(|_| "The sign-in could not start.".to_owned())?;
     Ok(())
+}
+
+fn codex_sign_in(stop: &StopToken, wait: Duration) -> Result<(), codex::CodexError> {
+    let path = codex::find_codex().ok_or(codex::CodexError::NotInstalled)?;
+    let running = Codex::start(&path)?;
+    let sign_in = running.begin_sign_in()?;
+    open_in_browser(&sign_in.url);
+    running.finish_sign_in(&sign_in, stop, wait)
+}
+
+/// Opens OpenAI's page about Codex, for someone who does not have it yet.
+#[tauri::command]
+pub fn accounts_get_codex() {
+    open_in_browser(codex::GET_CODEX_URL);
 }
 
 /// Signs out of ChatGPT here and at OpenAI, and goes back to Juvo's own
@@ -407,8 +475,8 @@ pub async fn accounts_set_key(
         .unwrap_or_else(|e| e.into_inner())
         .clone();
     let p = provider(&settings, &found, &id).ok_or("No such provider.")?;
-    if p.kind == Kind::ChatGpt {
-        return Err("ChatGPT uses sign-in, not a key.".into());
+    if p.kind == Kind::ChatGpt || p.kind == Kind::Codex {
+        return Err("This one uses sign-in, not a key.".into());
     }
     let key = Secret::new(key.trim().to_owned());
     if key.expose().is_empty() {
@@ -450,6 +518,8 @@ pub async fn accounts_models(app: AppHandle, id: String) -> Result<Vec<String>, 
     let p = provider(&settings, &found, &id).ok_or("No such provider.")?;
     let models = if p.kind == Kind::ChatGpt {
         list_chatgpt_models(&p, &accounts.chatgpt, true)
+    } else if p.kind == Kind::Codex {
+        list_codex_models(true)
     } else {
         let key = provider_key(accounts.secrets.as_ref(), &p).map_err(|e| e.to_string())?;
         list_models(&p, key.as_ref(), true)

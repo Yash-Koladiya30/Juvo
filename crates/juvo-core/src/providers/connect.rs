@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use super::anthropic::{self, Anthropic};
 use super::base_url::{BaseUrl, Place};
 use super::chatgpt::ChatGpt;
+use super::codex::{self, Codex, CodexAccount, CodexError, CodexModel};
 use super::gemini::{self, Gemini};
 use super::http::{Failure, Http};
 use super::ollama::{self, Ollama};
@@ -15,7 +16,7 @@ use super::remote::{Api, RemoteModel};
 use super::responses::Responses;
 use super::transcribe::RemoteStt;
 use super::{Destination, ModelInfo};
-use crate::brain::model::ModelError;
+use crate::brain::model::{Model, ModelError};
 use crate::platform::{PlatformError, Secret, SecretStore};
 use crate::settings::secrets::provider_key;
 use crate::settings::{CloudProvider, CloudProviderKind as Kind, Settings};
@@ -25,7 +26,7 @@ const OLLAMA_CLOUD: &str = "Ollama Cloud";
 const CHATGPT: &str = "your ChatGPT plan";
 
 pub struct Connection {
-    pub model: RemoteModel,
+    pub model: Box<dyn Model>,
     pub destination: Destination,
 }
 
@@ -42,6 +43,10 @@ pub enum ConnectError {
     NoKey,
     #[error("sign in with ChatGPT first")]
     NotSignedIn,
+    #[error("this one is reached through the Codex app, not an address")]
+    ThroughCodex,
+    #[error(transparent)]
+    Codex(#[from] CodexError),
     #[error("this account cannot turn speech into text")]
     NoSpeech,
     #[error("the server address {0}")]
@@ -77,6 +82,9 @@ pub fn connect_planner(
         .ok_or(ConnectError::Off)?;
     if provider.kind == Kind::ChatGpt {
         return connect_chatgpt(provider, chatgpt, settings.cloud.enabled).map(Some);
+    }
+    if provider.kind == Kind::Codex {
+        return connect_codex(provider, settings.cloud.enabled).map(Some);
     }
     let key = provider_key(secrets, provider).map_err(ConnectError::Keychain)?;
     connect(provider, key.as_ref(), settings.cloud.enabled).map(Some)
@@ -127,6 +135,7 @@ pub fn connect(
         }
         // `Server::new` has already sent this one to `connect_chatgpt`.
         Kind::ChatGpt => return Err(ConnectError::NotSignedIn),
+        Kind::Codex => return Err(ConnectError::ThroughCodex),
         Kind::Ollama => {
             let tags = http.get("/api/tags")?;
             let tag = find_tag(&tags, model).ok_or(ModelError::UnknownModel)?;
@@ -171,12 +180,12 @@ pub fn connect(
         }
     };
     Ok(Connection {
-        model: RemoteModel::new(
+        model: Box::new(RemoteModel::new(
             model.to_owned(),
             vision && provider.send_screenshots,
             http,
             api,
-        ),
+        )),
         destination,
     })
 }
@@ -238,16 +247,64 @@ pub fn connect_chatgpt(
         return Err(ModelError::UnknownModel.into());
     }
     Ok(Connection {
-        model: RemoteModel::new(
+        model: Box::new(RemoteModel::new(
             model.to_owned(),
             provider.send_screenshots,
             server.http,
             Box::new(Responses {
                 model: model.into(),
             }),
-        ),
+        )),
         destination: server.destination,
     })
+}
+
+/// Plans through the Codex app on this computer, signed in with the user's
+/// ChatGPT plan. Codex is started here to check the sign-in and the model,
+/// and that same Codex then plans.
+pub fn connect_codex(
+    provider: &CloudProvider,
+    allow_cloud: bool,
+) -> Result<Connection, ConnectError> {
+    let destination = Destination::Cloud(codex::LABEL.into());
+    allowed(&destination, allow_cloud)?;
+    let model = chosen_model(provider)?;
+    let path = codex::find_codex().ok_or(CodexError::NotInstalled)?;
+    let running = Codex::start(&path)?;
+    if running.account()? == CodexAccount::SignedOut {
+        return Err(ModelError::SignedOut.into());
+    }
+    let offered = running.models()?;
+    let info = offered
+        .iter()
+        .find(|m| m.id == model)
+        .ok_or(ModelError::UnknownModel)?;
+    let vision = info.vision && provider.send_screenshots;
+    Ok(Connection {
+        model: Box::new(CodexModel::running(running, path, model.to_owned(), vision)),
+        destination,
+    })
+}
+
+/// The models Codex offers to the account it is signed in with.
+pub fn list_codex_models(allow_cloud: bool) -> Result<Vec<ModelInfo>, ConnectError> {
+    let destination = Destination::Cloud(codex::LABEL.into());
+    allowed(&destination, allow_cloud)?;
+    let path = codex::find_codex().ok_or(CodexError::NotInstalled)?;
+    let running = Codex::start(&path)?;
+    if running.account()? == CodexAccount::SignedOut {
+        return Err(ModelError::SignedOut.into());
+    }
+    Ok(running
+        .models()?
+        .into_iter()
+        .map(|m| ModelInfo {
+            id: m.id,
+            name: m.name,
+            vision: Some(m.vision),
+            destination: destination.clone(),
+        })
+        .collect())
 }
 
 /// The models the signed-in plan includes, best first as OpenAI orders them.
@@ -314,6 +371,7 @@ impl Server {
     ) -> Result<Self, ConnectError> {
         let (default, name, needs_key) = match provider.kind {
             Kind::ChatGpt => return Err(ConnectError::NotSignedIn),
+            Kind::Codex => return Err(ConnectError::ThroughCodex),
             Kind::Anthropic => (Some(anthropic::URL), "Anthropic", true),
             Kind::OpenAi => (Some(openai::URL), "OpenAI", true),
             Kind::Gemini => (Some(gemini::URL), "Google Gemini", true),
@@ -415,6 +473,8 @@ pub(super) fn server_models(
                 )
             })
             .collect(),
+        // Codex lists its models itself (`list_codex_models`); it has no address.
+        Kind::Codex => Vec::new(),
         Kind::ChatGpt => array(&http.get("/models")?["models"])
             .iter()
             .filter(|m| m["visibility"] == "list")

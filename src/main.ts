@@ -232,6 +232,9 @@ async function startAccounts(
     openKey: (id) => {
       show({ ...view, keyOpen: id, problem: null });
     },
+    getCodex: () => {
+      void invoke("accounts_get_codex").catch(() => undefined);
+    },
   };
   settle(view.status);
   void invoke<boolean>("live_status").then((live) => {

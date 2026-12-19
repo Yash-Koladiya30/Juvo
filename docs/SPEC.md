@@ -237,6 +237,7 @@ After each action (or batch of quick actions), Juvo captures a fresh frame + tre
 - Per-provider policy: "never send screenshots" (element list only) option.
 - Plain `http` is accepted only for this computer and the local network. Redirects are not followed.
 - **The user's ChatGPT plan**, through OpenAI's official "Sign in with ChatGPT": the user approves Juvo on OpenAI's page in their own browser, and can limit or disconnect it in ChatGPT's settings. No API key. The renewable token lives in the keychain, the one-hour token only in memory.
+- **The user's ChatGPT plan through the Codex app**, for people who already use OpenAI's Codex on their computer: Juvo starts the user's own Codex (`codex app-server`) and asks it to plan. Codex runs its own sign-in in the user's browser and keeps and renews its tokens itself; Juvo never reads them. Every turn is read-only, Codex is never given approvals, and any command or file change it proposes is declined. OpenAI tolerates this for local, open-source apps but recommends "Sign in with ChatGPT", so Setup offers that first and says so.
 - **Not used:** the sign-ins of other apps and command-line tools (Claude, ChatGPT, Gemini). Juvo never reads their tokens or cookies. Claude and Gemini need an API key, because their terms do not let other apps use a plan.
 
 ### 5.9 Voice

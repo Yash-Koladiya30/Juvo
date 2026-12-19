@@ -54,6 +54,7 @@ function draw(view: AccountsView) {
     sample: vi.fn(),
     setLive: vi.fn(),
     openKey: vi.fn(),
+    getCodex: vi.fn(),
   };
   renderAccounts(root, view, actions);
   const labels = (): string[] => [...root.querySelectorAll("button")].map((b) => b.textContent);
@@ -232,6 +233,24 @@ describe("accounts", () => {
     expect(actions.setVoice).toHaveBeenCalledWith(null);
     press("Restart Juvo to use this");
     expect(actions.restart).toHaveBeenCalledOnce();
+  });
+
+  it("offers Codex: to get it, to sign in to it, and never a key or a sign-out", () => {
+    const codex = account({ id: "codex", kind: "codex", cloud: true, sign_in: true });
+    const missing = draw(firstAccounts(status({ accounts: [{ ...codex, missing: true }] })));
+    expect(missing.root.textContent).toContain("Not installed");
+    missing.press("Get Codex");
+    expect(missing.actions.getCodex).toHaveBeenCalledOnce();
+
+    const here = draw(firstAccounts(status({ accounts: [codex] })));
+    here.press("Sign in to Codex");
+    expect(here.actions.signIn).toHaveBeenCalledWith("codex");
+    expect(here.root.textContent).toContain("The ChatGPT plan above is the better way.");
+
+    const signedIn = draw(
+      firstAccounts(status({ accounts: [{ ...codex, connected: true, email: "a@b.c" }] })),
+    );
+    expect(signedIn.labels().some((l) => l.includes("Sign out") || l.includes("key"))).toBe(false);
   });
 
   it("names a key-only service by its own name", () => {

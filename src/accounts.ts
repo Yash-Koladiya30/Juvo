@@ -5,7 +5,14 @@
  */
 
 export type AccountKind =
-  "chat_gpt" | "anthropic" | "open_ai" | "gemini" | "ollama" | "lm_studio" | "open_ai_compatible";
+  | "chat_gpt"
+  | "codex"
+  | "anthropic"
+  | "open_ai"
+  | "gemini"
+  | "ollama"
+  | "lm_studio"
+  | "open_ai_compatible";
 
 /** Mirrors `AccountRow` in the app. */
 export interface AccountRow {
@@ -17,6 +24,8 @@ export interface AccountRow {
   model: string | null;
   send_screenshots: boolean;
   cloud: boolean;
+  /** The program it needs (Codex) is not on this computer. */
+  missing?: boolean;
   /** Connected on the service's own page, not by typing a key. */
   sign_in: boolean;
   /** It can also turn speech into text. */
@@ -73,6 +82,8 @@ export interface AccountsActions {
   setLive: (on: boolean) => void;
   /** Opens one service's API key field, or with null closes it. */
   openKey: (id: string | null) => void;
+  /** Opens OpenAI's page about Codex. */
+  getCodex: () => void;
 }
 
 export function firstAccounts(status: AccountsStatus): AccountsView {
@@ -90,6 +101,10 @@ export function firstAccounts(status: AccountsStatus): AccountsView {
 
 const KIND_TEXT: Record<AccountKind, { title: string; why: string }> = {
   chat_gpt: { title: "ChatGPT plan", why: "Sign in on OpenAI's page. Your plan pays." },
+  codex: {
+    title: "ChatGPT through Codex",
+    why: "Your ChatGPT plan through the Codex app on this computer, which keeps its own sign-in. The ChatGPT plan above is the better way.",
+  },
   anthropic: { title: "Claude", why: "With an Anthropic API key." },
   open_ai: { title: "OpenAI", why: "With an OpenAI API key." },
   gemini: { title: "Gemini", why: "With a Google Gemini API key." },
@@ -201,6 +216,8 @@ function connected(view: AccountsView, account: AccountRow, actions: AccountsAct
   }
   if (account.kind === "chat_gpt") {
     controls.append(button("Sign out of ChatGPT", actions.signOut));
+  } else if (account.kind === "codex") {
+    // Codex keeps its own sign-in: signing out is done in Codex.
   } else if (account.cloud) {
     controls.append(
       button(`Remove key for ${title}`, () => {
@@ -229,18 +246,26 @@ function accountRow(
   const busy = view.busy === account.id;
   const state = inUse
     ? `In use: ${account.model ?? ""}`.trim()
-    : account.connected
-      ? (account.email ?? "Connected")
-      : "Not connected";
+    : account.missing
+      ? "Not installed"
+      : account.connected
+        ? (account.email ?? "Connected")
+        : "Not connected";
   const item = row(accountTitle(account), accountWhy(account), state, inUse);
-  if (account.connected) {
+  if (account.missing) {
+    const buttons = el("div", "juvo-setup-buttons");
+    buttons.append(button("Get Codex", actions.getCodex));
+    item.append(buttons);
+  } else if (account.connected) {
     item.append(connected(view, account, actions));
   } else if (account.sign_in) {
     const buttons = el("div", "juvo-setup-buttons");
     const label =
       account.kind === "chat_gpt"
         ? "Continue with ChatGPT"
-        : `Sign in with ${accountTitle(account)}`;
+        : account.kind === "codex"
+          ? "Sign in to Codex"
+          : `Sign in with ${accountTitle(account)}`;
     const signIn = button(busy ? "Waiting for your browser…" : label, () => {
       actions.signIn(account.id);
     });

@@ -1,5 +1,4 @@
 use super::*;
-use crate::brain::model::Model;
 use crate::platform::fake::FakePlatform;
 use crate::providers::test_server::{Answer, TestServer};
 use crate::settings::secrets::set_provider_key;
