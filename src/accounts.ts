@@ -48,6 +48,8 @@ export interface AccountsView {
   voiceChanged: boolean;
   /** Live: Juvo takes anything said as a request, with no wake word. */
   live: boolean;
+  /** The one service whose API key field is open; the others show a button. */
+  keyOpen: string | null;
 }
 
 export interface AccountsActions {
@@ -69,6 +71,8 @@ export interface AccountsActions {
   sample: () => void;
   /** Live on or off. */
   setLive: (on: boolean) => void;
+  /** Opens one service's API key field, or with null closes it. */
+  openKey: (id: string | null) => void;
 }
 
 export function firstAccounts(status: AccountsStatus): AccountsView {
@@ -80,6 +84,7 @@ export function firstAccounts(status: AccountsStatus): AccountsView {
     problem: null,
     voiceChanged: false,
     live: false,
+    keyOpen: null,
   };
 }
 
@@ -243,7 +248,18 @@ function accountRow(
     buttons.append(signIn);
     item.append(buttons);
   } else if (account.cloud) {
-    item.append(keyForm(account, busy, actions));
+    // One key field at a time keeps the list short.
+    if (view.keyOpen === account.id || busy) {
+      item.append(keyForm(account, busy, actions));
+    } else {
+      const buttons = el("div", "juvo-setup-buttons");
+      buttons.append(
+        button(`Add a key for ${accountTitle(account)}`, () => {
+          actions.openKey(account.id);
+        }),
+      );
+      item.append(buttons);
+    }
   }
   return item;
 }
@@ -350,10 +366,15 @@ function voiceSection(view: AccountsView, actions: AccountsActions): HTMLElement
   return section;
 }
 
+/**
+ * Draws who does the thinking into `root`, and who hears the user into
+ * `voiceRoot`, or into `root` as well when there is no separate place.
+ */
 export function renderAccounts(
   root: HTMLElement,
   view: AccountsView,
   actions: AccountsActions,
+  voiceRoot?: HTMLElement,
 ): void {
   const section = el("section", "juvo-setup-section");
   section.append(el("h2", "juvo-setup-heading", "Who does the thinking"));
@@ -395,5 +416,10 @@ export function renderAccounts(
         : "Nothing leaves this computer. Claude and Gemini plans cannot be used by other apps: use an API key, or OpenRouter.",
     ),
   );
-  root.replaceChildren(section, voiceSection(view, actions));
+  if (voiceRoot) {
+    root.replaceChildren(section);
+    voiceRoot.replaceChildren(voiceSection(view, actions));
+  } else {
+    root.replaceChildren(section, voiceSection(view, actions));
+  }
 }

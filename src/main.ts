@@ -29,6 +29,7 @@ import { startBar } from "./bar-start";
 import { renderNotes, type Note, type RecentStatus } from "./notes";
 import { renderSharing, type Sharing } from "./sharing";
 import { emptySkills, renderSkills, type SkillRow, type SkillsView } from "./skills";
+import { clampStep, renderStepper, type Step } from "./stepper";
 import { renderTryout } from "./tryout";
 import { renderUpdates, type UpdateFound, type UpdateStatus, type UpdateView } from "./updates";
 import { renderSettings, type Issue, type Settings, type SettingsView } from "./settings";
@@ -128,12 +129,13 @@ function startSettings(root: HTMLElement, about: AppInfo): () => void {
 /** Who does the thinking: this computer, or an account the user has. */
 async function startAccounts(
   root: HTMLElement,
+  voiceRoot: HTMLElement,
   changed: (status: AccountsStatus) => void,
 ): Promise<AccountsStatus> {
   let view: AccountsView = firstAccounts(await invoke<AccountsStatus>("accounts_status"));
   const show = (next: AccountsView): void => {
     view = next;
-    renderAccounts(root, view, actions);
+    renderAccounts(root, view, actions, voiceRoot);
   };
   const fail = (problem: unknown): void => {
     show({ ...view, busy: null, problem: String(problem) });
@@ -147,7 +149,7 @@ async function startAccounts(
   };
   /** Shows the new state and asks connected accounts for their models. */
   const settle = (status: AccountsStatus): void => {
-    show({ ...view, status, busy: null, problem: null });
+    show({ ...view, status, busy: null, problem: null, keyOpen: null });
     for (const account of status.accounts) {
       if (account.connected && !view.models[account.id]) loadModels(account.id);
     }
@@ -226,6 +228,9 @@ async function startAccounts(
           show({ ...view, live, problem: null });
         })
         .catch(fail);
+    },
+    openKey: (id) => {
+      show({ ...view, keyOpen: id, problem: null });
     },
   };
   settle(view.status);
@@ -481,37 +486,58 @@ async function startSetup(root: HTMLElement): Promise<SetupHandle> {
  */
 async function startFirstRun(
   choice: HTMLElement,
-  accounts: HTMLElement,
-  needs: HTMLElement,
-  tryout: HTMLElement,
-  sharing: HTMLElement,
+  wizard: HTMLElement,
+  parts: {
+    accounts: HTMLElement;
+    voice: HTMLElement;
+    needs: HTMLElement;
+    sharing: HTMLElement;
+    tryout: HTMLElement;
+  },
+  done: () => void,
 ): Promise<{ needed: boolean; load: () => void }> {
+  const { accounts, voice, needs, sharing, tryout } = parts;
   const setup = await startSetup(needs);
   let asking = false;
   // The user said "my account" and has not connected one yet.
   let connecting = false;
   let using: string | null = null;
-  const again = document.createElement("button");
-  again.type = "button";
-  again.className = "juvo-button";
-  again.textContent = "Back to the choice";
-  again.addEventListener("click", () => {
-    asking = true;
-    arrange();
-  });
-  accounts.before(again);
+  // One step at a time, not everything in one long page.
+  const steps: Step[] = [
+    { id: "thinking", title: "Thinking", body: accounts },
+    { id: "voice", title: "Voice", body: voice },
+    { id: "downloads", title: "Downloads & permissions", body: needs },
+    { id: "privacy", title: "Privacy", body: sharing },
+    { id: "try", title: "Try it", body: tryout },
+  ];
+  let current = 0;
   const arrange = (): void => {
     choice.hidden = !asking;
-    accounts.hidden = asking;
-    needs.hidden = asking;
-    tryout.hidden = asking;
-    sharing.hidden = asking;
-    again.hidden = asking || !connecting || using !== null;
+    wizard.hidden = asking;
+    if (!asking) {
+      renderStepper(wizard, steps, current, {
+        go: (i) => {
+          current = clampStep(i, steps.length);
+          arrange();
+          wizard.scrollIntoView({ block: "start" });
+        },
+        // Back to the choice, while no account is in use yet.
+        ...(using === null
+          ? {
+              back: () => {
+                asking = true;
+                arrange();
+              },
+            }
+          : {}),
+        finish: done,
+      });
+    }
     // An account in use needs no planner download; neither does one being connected.
     setup.skipPlanner(using !== null || connecting);
   };
   const showSharing = await startSharing(sharing).catch(() => () => undefined);
-  const first = await startAccounts(accounts, (status) => {
+  const first = await startAccounts(accounts, voice, (status) => {
     showSharing(status);
     using = status.using;
     arrange();
@@ -523,6 +549,8 @@ async function startFirstRun(
   renderChoice(choice, (path) => {
     asking = false;
     connecting = path === "account";
+    // "Use this computer" starts with what it downloads.
+    current = path === "local" ? 2 : 0;
     arrange();
     if (path === "local") setup.download();
   });
@@ -562,12 +590,20 @@ async function boot(): Promise<void> {
   root.append(tabs, bar, skills, activity, settings, setup);
   const loadSkills = startSkills(skills);
   const choice = document.createElement("div");
-  const accounts = document.createElement("div");
-  const needs = document.createElement("div");
-  const tryout = document.createElement("div");
-  const sharing = document.createElement("div");
-  setup.append(choice, accounts, sharing, needs, tryout);
-  const needed = await startFirstRun(choice, accounts, needs, tryout, sharing).catch(() => ({
+  const wizard = document.createElement("div");
+  const parts = {
+    accounts: document.createElement("div"),
+    voice: document.createElement("div"),
+    needs: document.createElement("div"),
+    tryout: document.createElement("div"),
+    sharing: document.createElement("div"),
+  };
+  setup.append(choice, wizard);
+  // Set once the tabs exist: "Done" on the last step goes to the bar.
+  let setupDone = (): void => undefined;
+  const needed = await startFirstRun(choice, wizard, parts, () => {
+    setupDone();
+  }).catch(() => ({
     needed: false,
     load: () => undefined,
   }));
@@ -596,11 +632,14 @@ async function boot(): Promise<void> {
     if (tab === "Settings") loadSettings();
     if (tab === "Setup") needed.load();
   };
+  setupDone = () => {
+    select("Juvo");
+  };
   // A new install starts on Setup; after that, on the bar.
   select(needed.needed ? "Setup" : "Juvo");
   // Setup's "Try it" follows the same updates as the bar.
   await startBar(bar, (view) => {
-    renderTryout(tryout, view, {
+    renderTryout(parts.tryout, view, {
       setMode: (mode) => {
         ask("set_mode", { mode });
       },

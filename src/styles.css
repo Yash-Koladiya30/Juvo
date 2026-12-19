@@ -581,6 +581,16 @@ body {
   margin-top: 0.6rem;
 }
 
+/* A row with a single button keeps it on its own line, on the right. */
+.juvo-setup-row:has(> .juvo-setup-buttons > button:only-child) {
+  grid-template-columns: 1fr auto auto;
+}
+
+.juvo-setup-row:has(> .juvo-setup-buttons > button:only-child) > .juvo-setup-buttons {
+  grid-column: auto;
+  margin-top: 0;
+}
+
 .juvo-setup-problem {
   margin: 0.6rem 0 0;
   font-size: 0.9rem;
@@ -1095,4 +1105,54 @@ body {
   align-self: flex-start;
   padding: 3px 12px;
   font-size: 0.82rem;
+}
+
+/* ---- Setup, one step at a time ----------------------------------------- */
+
+.juvo-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.juvo-step {
+  font: 500 0.8rem var(--juvo-ui);
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--juvo-glass-edge);
+  background: rgb(255 255 255 / 25%);
+  color: var(--juvo-fog);
+  cursor: pointer;
+}
+
+.juvo-steps li[data-state="done"] .juvo-step {
+  color: var(--juvo-ink);
+}
+
+.juvo-steps li[data-state="current"] .juvo-step {
+  background: var(--juvo-sky);
+  border-color: var(--juvo-sky);
+  color: var(--juvo-ink);
+  font-weight: 600;
+}
+
+.juvo-step:focus-visible {
+  outline: 2px solid var(--juvo-sky);
+  outline-offset: 2px;
+}
+
+.juvo-step-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.juvo-step-count {
+  margin-left: auto;
+  font: 400 0.8rem var(--juvo-mono);
+  color: var(--juvo-fog);
 }

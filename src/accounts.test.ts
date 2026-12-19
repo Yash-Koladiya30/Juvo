@@ -53,6 +53,7 @@ function draw(view: AccountsView) {
     setSpeaks: vi.fn(),
     sample: vi.fn(),
     setLive: vi.fn(),
+    openKey: vi.fn(),
   };
   renderAccounts(root, view, actions);
   const labels = (): string[] => [...root.querySelectorAll("button")].map((b) => b.textContent);
@@ -78,8 +79,16 @@ describe("accounts", () => {
     expect(actions.find).toHaveBeenCalledOnce();
   });
 
+  it("opens one key field at a time, on request", () => {
+    const closed = draw(firstAccounts(status()));
+    expect(closed.root.querySelector('input[type="password"]')).toBeNull();
+    closed.press("Add a key for Claude");
+    expect(closed.actions.openKey).toHaveBeenCalledWith("anthropic");
+  });
+
   it("takes an API key in a hidden field and never shows a stored one", () => {
-    const { root, actions } = draw(firstAccounts(status()));
+    const { root, actions } = draw({ ...firstAccounts(status()), keyOpen: "anthropic" });
+    expect(root.querySelectorAll('input[type="password"]')).toHaveLength(1);
     const input = root.querySelector<HTMLInputElement>('input[aria-label="API key for Claude"]');
     expect(input?.type).toBe("password");
     expect(input?.value).toBe("");
@@ -233,7 +242,7 @@ describe("accounts", () => {
     });
     const { root } = draw(firstAccounts(status({ accounts: [deepseek] })));
     expect(root.textContent).toContain("With a DeepSeek API key.");
-    expect(root.querySelector('input[aria-label="API key for DeepSeek"]')).not.toBeNull();
+    expect(root.textContent).toContain("Add a key for DeepSeek");
   });
 
   it("keeps spoken replies off until asked, with a sample to hear first", () => {
