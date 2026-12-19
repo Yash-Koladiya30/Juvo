@@ -3,7 +3,7 @@
 Read this first when resuming on any machine. If the owner just says "continue", follow
 "How to resume" below and then the work loop in `CLAUDE.md`.
 
-Last updated: 2026-12-18 (evening).
+Last updated: 2026-12-20 (night).
 
 ## Owner: start here on the next computer (Hinglish)
 
@@ -180,6 +180,22 @@ Things that went wrong and are worth knowing:
   read in the owner's Chrome.
 
 ## Next step
+
+**Built 2026-12-19/20, not yet tried by the owner with real keys, voice or apps** (see the PLAN
+log for those days). Ask the owner to try, then fix what shows up:
+
+1. Hold Fn and speak; press Right Option twice and speak (needs Input Monitoring for
+   `juvo-app`). The first spoken request with the Mac's own recogniser asks for Speech
+   Recognition.
+2. Setup → Permissions: "Allow Screen Recording" puts Juvo in the system list; "Restart Juvo"
+   after allowing it.
+3. "close Chrome", "quit Calculator", "Chrome बंद करो" close the app; "close window" goes to
+   the planner.
+4. The Live switch in the menu-bar panel: stays on after a restart.
+5. The Spark resting beside the mouse pointer and following it; Settings → Display switches it
+   off. Check how it feels while the mouse moves, and CPU in a release build
+   (`tools/release/build-mac.sh`): the development build spends about 8 % on the always-open
+   microphone (unoptimised resampling), the pointer thread about 1 %.
 
 **Where the hand test stopped (2026-12-19, night).** Claude tested the running app from this
 IDE (it has Screen Recording and Accessibility now) and fixed what it found; see the PLAN log
