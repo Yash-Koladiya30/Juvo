@@ -85,7 +85,7 @@ Hold <kbd>Ctrl</kbd>+<kbd>Space</kbd> and speak, or type. Start in **Preview** m
 
 On macOS, Juvo asks for Microphone, Accessibility, Input Monitoring and Screen Recording. The Setup tab shows which are still missing.
 
-To build the app bundle: `pnpm tauri build --bundles app`. It is not notarized, so macOS asks you to allow it under Privacy & Security.
+To build the app and a `.dmg` on a Mac: `tools/release/build-mac.sh` (signing is explained in [docs/TESTING.md](docs/TESTING.md)). It is not notarized, so macOS asks you to allow it under Privacy & Security.
 
 ## Where it stands
 

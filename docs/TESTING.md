@@ -114,8 +114,23 @@ needed, once per Mac):
 starts it; other programs, and Macs without the certificate, run as before. The first signing
 asks once for the login keychain password ("codesign wants to access key"): choose "Always
 Allow". The first keychain read by the newly signed app asks once more; "Always Allow" there
-lasts across rebuilds. This is for development only: release builds are still ad-hoc signed
-until there is a Developer ID.
+lasts across rebuilds.
+
+### Test builds for other people
+
+`tools/release/build-mac.sh` builds `Juvo.app` and `Juvo-<version>-<arch>.dmg` (under
+`release/bundle/` in the build folder). On a Mac that has "Juvo Development" it signs the app
+with it, with the hardened runtime and the microphone entitlement in
+`src-tauri/Entitlements.plist`, so a tester who installs a new version keeps the permissions
+they gave and their keychain "Always Allow". Without the certificate it signs ad hoc and says
+so. Neither is notarized: on the tester's Mac each newly downloaded version needs System
+Settings → Privacy & Security → Open Anyway at its first start. Only a Developer ID removes that.
+
+Sign every release with this same certificate: a new one is a different app to macOS, and
+testers grant everything again. Its private key exists only in this Mac's login keychain, so
+back it up once (Keychain Access → My Certificates → "Juvo Development" → Export, a
+password-protected `.p12` kept somewhere safe, never in the repo) and import that on any other
+Mac that builds releases.
 
 ## Windows compile check without CI
 

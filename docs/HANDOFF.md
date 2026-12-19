@@ -13,8 +13,12 @@ Last updated: 2026-12-18 (evening).
 3. Is din kya-kya hua, woh neeche "What happened on 2026-12-18" mein hai. Pehle woh padh lijiye.
 4. Yeh cheezein sirf aap kar sakte hain:
    - **App ko pehli baar chalana.** Ab tak app ek baar bhi asli screen par nahi chali. Mac par:
-     `pnpm tauri build --bundles app`, phir `target/release/bundle/macos/Juvo.app` kholiye
+     `tools/release/build-mac.sh`, phir `target/release/bundle/macos/Juvo.app` kholiye
      (ya `pnpm tauri dev`). Setup screen aayegi. Jo galat dikhe woh Claude ko bataiye.
+   - **"Juvo Development" certificate ka backup:** Keychain Access → My Certificates →
+     "Juvo Development" → Export. Password wali `.p12` file kisi safe jagah rakhiye (repo
+     mein kabhi nahi). Iske bina yeh Mac kharab hua to testers ko har permission dobara
+     deni padegi. Doosra Mac release banaye to wahan yahi file import kijiye.
    - **Sign in try karna:** Setup mein "Continue with ChatGPT" ya "Sign in with OpenRouter".
    - **Windows PC ho to:** Juvo wahan asli screen par kabhi nahi chala. `docs/TESTING.md` ke
      Windows wale tests chala kar result batayein.
@@ -191,6 +195,9 @@ sign-in:` lines in the dev output).
 4. Done (2026-12-19): development builds are signed with a free, self-signed "Juvo
    Development" certificate on this Mac, so the keychain's "Always Allow" lasts across
    rebuilds. On another Mac, set it up once as `docs/TESTING.md` says (`tools/dev-sign/`).
+   Test builds for other people come from `tools/release/build-mac.sh`, signed with the same
+   certificate, so testers keep their permissions when they update. Every release must be
+   signed with this one certificate; the owner still has to back up its key.
 
 **Test the running app by hand, with computer use (2026-12-19).** The owner asked Claude to take
 control of the Mac and test the whole app. Either a session inside the Claude desktop app
