@@ -1,7 +1,7 @@
 // Builds the pictures in the README (assets/readme/*.svg).
 //
 // GitHub shows no web fonts, so every word is drawn as outlines from the
-// brand fonts (Sora, IBM Plex Sans, IBM Plex Mono). Each picture comes in a
+// brand fonts (Great Vibes for the name, Josefin Sans, Jost, IBM Plex Mono). Each picture comes in a
 // dark and a light version; the README picks by the reader's theme.
 //
 //   node tools/readme/build.mjs
@@ -23,10 +23,11 @@ function font(pkg, file) {
 }
 
 const FONTS = {
-  display: font("sora", "sora-latin-800-normal.woff"),
-  heading: font("sora", "sora-latin-600-normal.woff"),
-  ui: font("ibm-plex-sans", "ibm-plex-sans-latin-400-normal.woff"),
-  strong: font("ibm-plex-sans", "ibm-plex-sans-latin-600-normal.woff"),
+  // A joined script: never track it, or the letters come apart.
+  name: font("great-vibes", "great-vibes-latin-400-normal.woff"),
+  heading: font("josefin-sans", "josefin-sans-latin-600-normal.woff"),
+  ui: font("jost", "jost-latin-400-normal.woff"),
+  strong: font("jost", "jost-latin-600-normal.woff"),
   mono: font("ibm-plex-mono", "ibm-plex-mono-latin-500-normal.woff"),
 };
 
@@ -109,8 +110,8 @@ function hero(t) {
 
   // The Juvo Bar, hearing a request.
   const bx = 84;
-  const by = 400;
-  const said = "“Hey Juvo, turn on dark mode”";
+  const by = 408;
+  const said = "“Turn on dark mode”";
   const saidW = width(said, 19, "mono");
   const where = "On this device";
   const whereW = width(where, 14, "mono", 0.02) + 26;
@@ -132,9 +133,9 @@ function hero(t) {
     ribbon +
     mascot(cx - 190, cy - 200, 380) +
     text("LOCAL-FIRST VOICE + SCREEN ASSISTANT", 86, 112, 15, "mono", t.accent, { track: 0.14 }) +
-    text("Juvo", 78, 262, 168, "display", t.text, { track: -0.035 }) +
-    text("Say it. Juvo does it.", 86, 322, 36, "heading", t.text, { track: -0.01 }) +
-    text("Runs your Mac or Windows PC by voice. Private by choice.", 86, 362, 20, "ui", t.soft) +
+    text("Juvo", 94, 236, 136, "name", t.text) +
+    text("Say it. Juvo does it.", 86, 334, 36, "heading", t.text) +
+    text("Runs your Mac or Windows PC by voice. Private by choice.", 86, 372, 20, "ui", t.soft) +
     bar;
   return frame(W, H, "Juvo: say it, Juvo does it", t, body);
 }
