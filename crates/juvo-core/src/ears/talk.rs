@@ -34,6 +34,10 @@ pub enum TalkEvent {
 
 enum Msg {
     Key(HotkeyState, Instant),
+    /// Fn: talks when held; a short press does nothing.
+    HoldOnly(HotkeyState, Instant),
+    /// Fn turned out to be part of a shortcut.
+    AbortHoldOnly,
     Mic(u64, MicEvent),
     Cancel,
     Quit,
@@ -67,6 +71,7 @@ impl PushToTalk {
             so_far_sent: 0,
             listening: false,
             problem: None,
+            hold_only: false,
         };
         let thread = std::thread::Builder::new()
             .name("juvo-push-to-talk".into())
@@ -102,6 +107,28 @@ impl PushToTalk {
     pub fn cancel(&self) {
         let _ = self.tx.send(Msg::Cancel);
     }
+
+    /// For a key that talks only while held (Fn): its press and release.
+    /// A short press does nothing, since the system has its own use for it.
+    pub fn hold_only(&self) -> HoldOnlyKey {
+        HoldOnlyKey(self.tx.clone())
+    }
+}
+
+/// See [`PushToTalk::hold_only`].
+#[derive(Clone)]
+pub struct HoldOnlyKey(Sender<Msg>);
+
+impl HoldOnlyKey {
+    pub fn key(&self, state: HotkeyState, at: Instant) {
+        let _ = self.0.send(Msg::HoldOnly(state, at));
+    }
+
+    /// The key was part of a shortcut after all: forget this press quietly
+    /// (or, if Juvo was already listening, stop as if cancelled).
+    pub fn abort(&self) {
+        let _ = self.0.send(Msg::AbortHoldOnly);
+    }
 }
 
 impl Drop for PushToTalk {
@@ -133,15 +160,41 @@ struct Worker {
     /// Why there is no microphone. Only reported for a hold: a tap opens the
     /// bar for typing, which needs none.
     problem: Option<PlatformError>,
+    /// The key now down is one that only talks when held (Fn).
+    hold_only: bool,
 }
 
 impl Worker {
     fn handle(&mut self, msg: Msg) {
         match msg {
             Msg::Key(HotkeyState::Pressed, at) => {
+                self.hold_only = false;
                 let step = self.hold.pressed(at);
                 self.act(step);
             }
+            Msg::HoldOnly(HotkeyState::Pressed, at) => {
+                // Never takes over from the talk key already held.
+                if self.hold.deadline().is_none() && !self.listening {
+                    self.hold_only = true;
+                    let step = self.hold.pressed(at);
+                    self.act(step);
+                }
+            }
+            Msg::HoldOnly(HotkeyState::Released, at) if self.hold_only => {
+                let step = self.hold.released(at);
+                self.act(step);
+            }
+            Msg::HoldOnly(HotkeyState::Released, _) => {}
+            Msg::AbortHoldOnly if self.hold_only => {
+                self.hold_only = false;
+                let step = self.hold.cancel();
+                if self.listening {
+                    self.act(step);
+                } else {
+                    self.discard();
+                }
+            }
+            Msg::AbortHoldOnly => {}
             Msg::Key(HotkeyState::Released, at) => {
                 let step = self.hold.released(at);
                 self.act(step);
@@ -172,6 +225,10 @@ impl Worker {
             Step::Listening => {
                 self.listening = true;
                 self.emit(TalkEvent::Listening);
+            }
+            Step::Tapped if self.hold_only => {
+                self.hold_only = false;
+                self.discard();
             }
             Step::Tapped => {
                 self.discard();

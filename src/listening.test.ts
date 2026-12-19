@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstView, nextView, type ListeningUpdate } from "./listening";
+import { firstView, invite, nextView, type ListeningUpdate } from "./listening";
 
 const start = firstView({ hotkey: "Ctrl+Space", problem: null });
 
@@ -81,5 +81,21 @@ describe("listening view", () => {
     const off = nextView(live, { state: "live_off" });
     expect(off.live).toBe(false);
     expect(off.message).toContain("Hold Ctrl+Space to talk");
+  });
+
+  it("names Fn and Right Option when Juvo watches them", () => {
+    const mac = { hold: "Fn", twice: "Right Option" };
+    expect(invite("Ctrl+Space", false, mac)).toBe(
+      "Hold Ctrl+Space or Fn to talk, or press Right Option twice and just speak. Tap Ctrl+Space to type.",
+    );
+    expect(invite("Ctrl+Space", true, { hold: null, twice: "Right Alt" })).toBe(
+      "Say “Hey Juvo”, hold Ctrl+Space to talk, or press Right Alt twice and just speak. Tap Ctrl+Space to type.",
+    );
+    // Not watched (no Input Monitoring yet): only the talk key.
+    expect(invite("Ctrl+Space", false)).toBe("Hold Ctrl+Space to talk, or tap it to type.");
+    const view = firstView({ hotkey: "Ctrl+Space", problem: null, talk_keys: mac });
+    expect(view.message).toContain("Fn");
+    // "Hey Juvo" becoming ready keeps the keys in the invitation.
+    expect(nextView(view, { state: "wake_ready" }).message).toBe(invite("Ctrl+Space", true, mac));
   });
 });

@@ -51,6 +51,8 @@ pub mod windows;
 pub use self::windows::WinApps as OsApps;
 #[cfg(target_os = "windows")]
 pub use self::windows::WinPermissions as OsPermissions;
+#[cfg(target_os = "windows")]
+pub use self::windows::{watch_talk_keys, TALK_KEYS};
 pub use apps::{AppControl, AppId, AppInfo, AppRef, WindowId, WindowInfo};
 pub use capture::{CaptureTarget, DisplayId, DisplayInfo, Frame, ScreenSource};
 pub use error::{PlatformError, PlatformResult};
@@ -66,6 +68,12 @@ pub use macos::MacApps as OsApps;
 pub use macos::MacPermissions as OsPermissions;
 #[cfg(target_os = "macos")]
 pub use macos::MacSpeech as OsSpeech;
+/// Fn and Right Option (Right Alt), for talking without the talk key.
+#[cfg(target_os = "macos")]
+pub use macos::{watch_talk_keys, TALK_KEYS};
+
+/// Hears the talk keys: what they did and when.
+pub type TalkKeyListener = Box<dyn Fn(crate::ears::TalkKeyEvent, std::time::Instant) + Send + Sync>;
 pub use microphone::{MicEvent, MicListener, MicSession, Microphone};
 #[cfg(not(target_os = "macos"))]
 pub use no_speech::NoSystemSpeech as OsSpeech;

@@ -211,3 +211,75 @@ fn what_was_said_so_far_goes_out_once_a_second() {
     r.key(HotkeyState::Released, 0);
     assert!(matches!(r.next(), TalkEvent::Heard(u) if u.samples().len() == 32_000));
 }
+
+impl Rig {
+    fn fn_key(&self, state: HotkeyState, ago_ms: u64) {
+        self.talk
+            .hold_only()
+            .key(state, Instant::now() - Duration::from_millis(ago_ms));
+    }
+}
+
+#[test]
+fn holding_fn_talks_like_the_talk_key() {
+    let r = rig();
+    r.fn_key(HotkeyState::Pressed, 1_000);
+    assert_eq!(r.next(), TalkEvent::Listening);
+    r.platform.simulate_sound(&[0.2; 400]);
+    r.fn_key(HotkeyState::Released, 0);
+    loop {
+        match r.next() {
+            TalkEvent::Level(_) => {}
+            TalkEvent::Heard(u) => {
+                assert_eq!(u.samples(), [0.2; 400]);
+                break;
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+    r.wait_for_mic(false);
+}
+
+#[test]
+fn a_short_press_of_fn_does_nothing() {
+    let r = rig();
+    r.fn_key(HotkeyState::Pressed, 50);
+    r.fn_key(HotkeyState::Released, 0);
+    r.wait_for_mic(false);
+    std::thread::sleep(Duration::from_millis(50));
+    assert!(
+        r.events.try_recv().is_err(),
+        "no Tapped: macOS uses Fn taps"
+    );
+}
+
+#[test]
+fn fn_in_a_shortcut_is_dropped_quietly() {
+    let r = rig();
+    // Fn+Delete before Juvo started listening: nothing is reported.
+    r.fn_key(HotkeyState::Pressed, 50);
+    r.talk.hold_only().abort();
+    r.wait_for_mic(false);
+    r.fn_key(HotkeyState::Released, 0);
+    std::thread::sleep(Duration::from_millis(50));
+    assert!(r.events.try_recv().is_err());
+}
+
+#[test]
+fn fn_never_takes_over_from_the_talk_key() {
+    let r = rig();
+    r.key(HotkeyState::Pressed, 1_000);
+    assert_eq!(r.next(), TalkEvent::Listening);
+    // Fn pressed and let go meanwhile: the talk key is still in charge.
+    r.fn_key(HotkeyState::Pressed, 500);
+    r.fn_key(HotkeyState::Released, 400);
+    r.platform.simulate_sound(&[0.1; 10]);
+    r.key(HotkeyState::Released, 0);
+    loop {
+        match r.next() {
+            TalkEvent::Level(_) => {}
+            TalkEvent::Heard(_) => break,
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+}

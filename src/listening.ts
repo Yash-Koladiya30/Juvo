@@ -20,13 +20,29 @@ export type ListeningUpdate =
   | { state: "cancelled" }
   | { state: "failed"; problem: Problem };
 
+/**
+ * The keys that talk besides the talk key, by their names on the keyboard;
+ * null where there is none or Juvo cannot watch it yet.
+ */
+export interface TalkKeyNames {
+  /** Held to talk (Fn on a Mac). */
+  hold: string | null;
+  /** Pressed twice to talk hands-free (Right Option, Right Alt). */
+  twice: string | null;
+}
+
+export const NO_TALK_KEYS: TalkKeyNames = { hold: null, twice: null };
+
 export interface ListeningStatus {
   hotkey: string;
   problem: Problem | null;
+  talk_keys?: TalkKeyNames;
 }
 
 export interface ListeningView {
   hotkey: string;
+  /** Fn and Right Option, when Juvo watches them. */
+  keys: TalkKeyNames;
   /** Juvo is also listening for "Hey Juvo". */
   wake: boolean;
   /** Live: anything said is taken as a request. */
@@ -53,23 +69,30 @@ function explain(problem: Problem, hotkey: string): string {
   }
 }
 
-function invite(hotkey: string, wake: boolean): string {
-  return wake
-    ? `Say “Hey Juvo”, hold ${hotkey} to talk, or tap it to type.`
-    : `Hold ${hotkey} to talk, or tap it to type.`;
+/** How to start talking, with every way this computer has. */
+export function invite(hotkey: string, wake: boolean, keys: TalkKeyNames = NO_TALK_KEYS): string {
+  const hold = keys.hold ? `${hotkey} or ${keys.hold}` : hotkey;
+  const start = wake ? `Say “Hey Juvo”, hold ${hold} to talk` : `Hold ${hold} to talk`;
+  return keys.twice
+    ? `${start}, or press ${keys.twice} twice and just speak. Tap ${hotkey} to type.`
+    : `${start}, or tap it to type.`;
 }
 
 /** Shown while Live is on and nothing is happening. */
 export const LIVE_INVITE = "Live: just speak. Juvo takes what it hears as a request.";
 
 export function firstView(status: ListeningStatus): ListeningView {
+  const keys = status.talk_keys ?? NO_TALK_KEYS;
   return {
     hotkey: status.hotkey,
+    keys,
     wake: false,
     live: false,
     listening: false,
     level: 0,
-    message: status.problem ? explain(status.problem, status.hotkey) : invite(status.hotkey, false),
+    message: status.problem
+      ? explain(status.problem, status.hotkey)
+      : invite(status.hotkey, false, keys),
   };
 }
 
@@ -82,12 +105,14 @@ export function nextView(view: ListeningView, update: ListeningUpdate): Listenin
         ...view,
         wake: true,
         message:
-          view.message === invite(view.hotkey, false) ? invite(view.hotkey, true) : view.message,
+          view.message === invite(view.hotkey, false, view.keys)
+            ? invite(view.hotkey, true, view.keys)
+            : view.message,
       };
     case "live_ready":
       return { ...view, live: true, message: LIVE_INVITE };
     case "live_off":
-      return { ...view, live: false, message: invite(view.hotkey, view.wake) };
+      return { ...view, live: false, message: invite(view.hotkey, view.wake, view.keys) };
     case "listening":
       return { ...view, listening: true, level: 0, message: "Listening…" };
     case "level":

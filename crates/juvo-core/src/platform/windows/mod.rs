@@ -9,6 +9,7 @@ mod input;
 mod monitor;
 mod permissions;
 mod system;
+mod talk_keys;
 mod uia;
 
 pub use apps::WinApps;
@@ -17,6 +18,7 @@ pub use input::WinInput;
 pub use monitor::WinInputMonitor;
 pub use permissions::WinPermissions;
 pub use system::WinSystem;
+pub use talk_keys::{watch_talk_keys, TALK_KEYS};
 pub use uia::WinAccessibility;
 
 /// Moves a COM interface pointer into shared state. UIA elements may be

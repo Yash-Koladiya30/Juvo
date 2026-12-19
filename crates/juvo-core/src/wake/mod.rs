@@ -53,6 +53,19 @@ impl WakeWord for AnySpeech {
     }
 }
 
+/// A "wake word" that is never heard: for a listener that only takes a
+/// request when asked to ([`WakeListener::listen_now`]).
+#[derive(Debug, Default, Clone, Copy)]
+pub struct OnRequestOnly;
+
+impl WakeWord for OnRequestOnly {
+    fn heard(&mut self, _: &[f32]) -> bool {
+        false
+    }
+
+    fn reset(&mut self) {}
+}
+
 /// Removes the wake phrase, or the tail of it, from the start of a
 /// transcript ("Hey Juvo, open Notes" → "open Notes"). Recording starts a
 /// moment before the phrase ends, so part of it can be heard again.

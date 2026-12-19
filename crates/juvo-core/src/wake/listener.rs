@@ -10,6 +10,7 @@ use crate::platform::{MicEvent, MicSession, Microphone, PlatformError, PlatformR
 
 enum Msg {
     Mic(MicEvent),
+    ListenNow,
     Cancel,
     Quit,
 }
@@ -54,6 +55,7 @@ impl WakeListener {
                             }
                             return;
                         }
+                        Msg::ListenNow => wake.listen_now().into_iter().for_each(&on_event),
                         Msg::Cancel => wake.cancel(),
                         Msg::Quit => return,
                     }
@@ -65,6 +67,12 @@ impl WakeListener {
             thread: Some(thread),
             _mic: session,
         })
+    }
+
+    /// Listens for a request now, without the wake phrase (Right Option
+    /// pressed twice).
+    pub fn listen_now(&self) {
+        let _ = self.tx.send(Msg::ListenNow);
     }
 
     /// Stops gathering a request (Esc, Stop) and waits for the phrase again.

@@ -185,3 +185,35 @@ fn odd_sized_pieces_lose_nothing() {
         .iter()
         .any(|e| matches!(e, WakeEvent::Level(l) if *l > 0.5)));
 }
+
+#[test]
+fn listening_now_takes_a_request_without_the_phrase() {
+    let mut s = WakeSession::new(Box::new(crate::wake::OnRequestOnly), WakeTiming::default());
+    // The phrase is never heard on its own.
+    assert!(feed(&mut s, &speech(SECOND)).is_empty());
+    assert_eq!(s.listen_now(), vec![WakeEvent::Woke]);
+    assert!(s.is_listening());
+    // Asking again while listening changes nothing.
+    assert!(s.listen_now().is_empty());
+    let mut events = feed(&mut s, &speech(SECOND));
+    events.extend(feed(&mut s, &quiet(SECOND)));
+    let heard: Vec<_> = events
+        .iter()
+        .filter_map(|e| match e {
+            WakeEvent::Heard(u) => Some(u.samples().len()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(heard.len(), 1, "{events:?}");
+    // Nothing from before the request was kept.
+    assert!(heard[0] < 2 * SECOND);
+    assert!(!s.is_listening());
+}
+
+#[test]
+fn listening_now_gives_up_when_nothing_is_said() {
+    let mut s = WakeSession::new(Box::new(crate::wake::OnRequestOnly), WakeTiming::default());
+    s.listen_now();
+    let events = feed(&mut s, &quiet(6 * SECOND));
+    assert!(events.contains(&WakeEvent::Cancelled), "{events:?}");
+}

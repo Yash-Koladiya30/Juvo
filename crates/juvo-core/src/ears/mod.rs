@@ -4,14 +4,16 @@
 
 mod audio;
 mod hold;
+mod keys;
 mod resample;
 mod speech;
 mod talk;
 
 pub use audio::{level, Utterance, SAMPLE_RATE};
 pub use hold::HoldTiming;
+pub use keys::{TalkKey, TalkKeyAction, TalkKeyEvent, TalkKeys};
 pub use resample::Resampler;
 pub use speech::{
     clean_transcript, Dictation, DictationEvent, ScriptedStt, SpeechToText, SttError, Transcript,
 };
-pub use talk::{PushToTalk, TalkEvent};
+pub use talk::{HoldOnlyKey, PushToTalk, TalkEvent};

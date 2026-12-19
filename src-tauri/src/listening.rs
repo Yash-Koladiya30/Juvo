@@ -7,12 +7,15 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use juvo_core::ears::{Dictation, DictationEvent, HoldTiming, PushToTalk, SpeechToText, TalkEvent};
+use juvo_core::ears::{
+    Dictation, DictationEvent, HoldOnlyKey, HoldTiming, PushToTalk, SpeechToText, TalkEvent,
+    TalkKey, TalkKeyAction, TalkKeys,
+};
 use juvo_core::hardware;
 use juvo_core::models::{Downloader, Manifest, ModelRole};
 use juvo_core::platform::{
-    GlobalHotkey, OsHotkey, OsMicrophone, OsPermissions, OsSpeech, Permission, Permissions,
-    PlatformError, PlatformResult,
+    watch_talk_keys, GlobalHotkey, HotkeyState, OsHotkey, OsMicrophone, OsPermissions, OsSpeech,
+    Permission, PermissionStatus, Permissions, PlatformError, PlatformResult, TALK_KEYS,
 };
 use juvo_core::providers::connect_speech;
 use juvo_core::settings::secrets::provider_key;
@@ -20,7 +23,7 @@ use juvo_core::settings::Hotkey;
 use juvo_core::settings::{SpeechLanguage, SYSTEM_SPEECH};
 use juvo_core::stop::StopToken;
 use juvo_core::wake::{
-    strip_wake_phrase, AnySpeech, WakeEvent, WakeListener, WakeTiming, WakeWord,
+    strip_wake_phrase, AnySpeech, OnRequestOnly, WakeEvent, WakeListener, WakeTiming, WakeWord,
 };
 use juvo_speech::{LocalStt, LocalWake, SpeechModelFiles, WakeModelFiles};
 use serde::Serialize;
@@ -82,6 +85,33 @@ pub enum Problem {
 pub struct Status {
     hotkey: String,
     problem: Option<Problem>,
+    talk_keys: TalkKeyNames,
+}
+
+/// The keys that talk besides the talk key, by the names on the keyboard;
+/// `None` where there is no such key or Juvo cannot watch it yet (macOS
+/// needs Input Monitoring for it).
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct TalkKeyNames {
+    /// Held to talk (Fn, macOS only).
+    hold: Option<&'static str>,
+    /// Pressed twice to talk hands-free.
+    twice: Option<&'static str>,
+}
+
+fn talk_key_names(watching: bool) -> TalkKeyNames {
+    if !watching {
+        return TalkKeyNames::default();
+    }
+    let has = |k| TALK_KEYS.contains(&k);
+    TalkKeyNames {
+        hold: has(TalkKey::Fn).then_some("Fn"),
+        twice: has(TalkKey::RightOption).then_some(if cfg!(target_os = "macos") {
+            "Right Option"
+        } else {
+            "Right Alt"
+        }),
+    }
 }
 
 /// Kept for the life of the app.
@@ -132,6 +162,11 @@ struct Hearing {
     live: AtomicBool,
     /// The "Hey Juvo" settings, to go back to when Live is switched off.
     wake_settings: Mutex<Option<WakeSettings>>,
+    /// Opened for one hands-free request (Right Option twice) when nothing
+    /// else keeps the microphone open; closed when the request ends.
+    once: Mutex<Option<WakeListener>>,
+    /// Fn and Right Option are being watched.
+    keys_watching: AtomicBool,
 }
 
 type Speech = Arc<Hearing>;
@@ -150,6 +185,121 @@ fn cancel_wake(speech: &Speech) {
     {
         w.cancel();
     }
+    // A hands-free request: closing its microphone ends it.
+    speech.once.lock().unwrap_or_else(|e| e.into_inner()).take();
+}
+
+/// Right Option twice: listen for one request now, and stop when the user
+/// stops speaking, as after "Hey Juvo".
+fn hands_free(app: &AppHandle, speech: &Speech) {
+    if speech.key_held.load(Ordering::SeqCst) {
+        return;
+    }
+    // Juvo stops talking when the user starts to.
+    if let Some(voice) = app.try_state::<crate::brain::Spoken>() {
+        voice.hush();
+    }
+    if let Some(w) = speech
+        .wake
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+    {
+        w.listen_now();
+        return;
+    }
+    let mut once = speech.once.lock().unwrap_or_else(|e| e.into_inner());
+    if once.is_some() {
+        return;
+    }
+    let permissions = OsPermissions::new();
+    let status = permissions
+        .permission_status(Permission::Microphone)
+        .unwrap_or(PermissionStatus::NotDetermined);
+    if !status.is_usable() {
+        if status == PermissionStatus::NotDetermined {
+            // The user asked to talk, so now is the moment to ask.
+            let _ = permissions.request_permission(Permission::Microphone);
+        }
+        let _ = app.emit(
+            EVENT,
+            Update::Failed {
+                problem: Problem::MicrophonePermission,
+            },
+        );
+        return;
+    }
+    let (ui, shared) = (app.clone(), speech.clone());
+    let started = WakeListener::start(
+        &OsMicrophone::new(),
+        Box::new(OnRequestOnly),
+        WakeTiming::default(),
+        move |e| {
+            let done = matches!(e, WakeEvent::Heard(_) | WakeEvent::Cancelled);
+            on_wake(&ui, &shared, e);
+            if done {
+                // Closes the microphone.
+                shared.once.lock().unwrap_or_else(|e| e.into_inner()).take();
+            }
+        },
+        |_| {},
+    );
+    match started {
+        Ok(listener) => {
+            listener.listen_now();
+            *once = Some(listener);
+        }
+        Err(e) => {
+            let _ = app.emit(
+                EVENT,
+                Update::Failed {
+                    problem: microphone_problem(&e),
+                },
+            );
+        }
+    }
+}
+
+/// Watches Fn and Right Option. macOS needs Input Monitoring for that; until
+/// the user allows it, Juvo looks again every few seconds.
+fn watch_keys(app: &AppHandle, speech: &Speech, hold_only: HoldOnlyKey) {
+    let (app, speech) = (app.clone(), speech.clone());
+    let _ = std::thread::Builder::new()
+        .name("juvo-talk-keys-start".into())
+        .spawn(move || loop {
+            let keys = Mutex::new(TalkKeys::new());
+            let (ui, shared, key) = (app.clone(), speech.clone(), hold_only.clone());
+            let watched = watch_talk_keys(Box::new(move |event, at| {
+                let action = keys
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .feed(event, at);
+                match action {
+                    Some(TalkKeyAction::Press(at)) => key.key(HotkeyState::Pressed, at),
+                    Some(TalkKeyAction::Release(at)) => key.key(HotkeyState::Released, at),
+                    Some(TalkKeyAction::Abort) => key.abort(),
+                    Some(TalkKeyAction::HandsFree) => {
+                        // Never on the keyboard's own thread: opening the
+                        // microphone takes a moment.
+                        let (ui, shared) = (ui.clone(), shared.clone());
+                        let _ = std::thread::Builder::new()
+                            .name("juvo-hands-free".into())
+                            .spawn(move || hands_free(&ui, &shared));
+                    }
+                    None => {}
+                }
+            }));
+            match watched {
+                Ok(()) => {
+                    speech.keys_watching.store(true, Ordering::SeqCst);
+                    return;
+                }
+                Err(PlatformError::PermissionDenied(_)) => {
+                    std::thread::sleep(std::time::Duration::from_secs(5));
+                }
+                Err(_) => return,
+            }
+        });
 }
 
 fn update(event: &TalkEvent, recognising: bool) -> Option<Update> {
@@ -446,6 +596,7 @@ impl Listening {
         let mut status = Status {
             hotkey: hotkey.to_string(),
             problem: None,
+            talk_keys: TalkKeyNames::default(),
         };
         let handle = app.clone();
         let Ok(talk) = PushToTalk::start(
@@ -462,6 +613,7 @@ impl Listening {
                 _hotkey: None,
             };
         };
+        watch_keys(app, &hearing, talk.hold_only());
         let taken = take_hotkey(hotkey, &talk);
         status.problem = taken.as_ref().err().map(hotkey_problem);
         Self {
@@ -487,7 +639,10 @@ pub fn live_set(app: AppHandle, listening: State<'_, Listening>, on: bool) -> Re
 
 #[tauri::command]
 pub fn listening_status(listening: State<'_, Listening>) -> Status {
-    listening.status.clone()
+    Status {
+        talk_keys: talk_key_names(listening.hearing.keys_watching.load(Ordering::SeqCst)),
+        ..listening.status.clone()
+    }
 }
 
 /// Esc in the window, or the Cancel button.

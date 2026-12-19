@@ -99,6 +99,24 @@ impl WakeSession {
         matches!(self.state, State::Request { .. })
     }
 
+    /// Starts gathering a request at once, as if the wake phrase had just
+    /// been heard (Right Option pressed twice). Nothing from before is kept.
+    pub fn listen_now(&mut self) -> Vec<WakeEvent> {
+        if self.is_listening() {
+            return Vec::new();
+        }
+        self.state = State::Request {
+            heard: Utterance::default(),
+            frames_total: 0,
+            speech_frames: 0,
+            quiet_run: 0,
+            so_far_sent: 0,
+            level_frames: Vec::new(),
+        };
+        self.recent.clear();
+        vec![WakeEvent::Woke]
+    }
+
     /// Stops gathering a request and goes back to waiting (Esc, Stop).
     pub fn cancel(&mut self) {
         self.back_to_waiting();

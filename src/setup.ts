@@ -117,7 +117,7 @@ const PERMISSION_TEXT: Record<Permission, { title: string; why: string }> = {
   },
   InputMonitoring: {
     title: "Input Monitoring",
-    why: "To stop when you press Esc twice, and pause when you take over.",
+    why: "To stop when you press Esc twice, pause when you take over, and talk with Fn or Right Option.",
   },
   ScreenRecording: {
     title: "Screen Recording",

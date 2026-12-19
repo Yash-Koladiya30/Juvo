@@ -96,6 +96,26 @@ WebSocket.
   to Codex, not a transcriber, so it is the only way to reach a ChatGPT plan with sound, but not
   a stable one.
 
+## Talk keys and the voice pipeline (studied 2026-12-19 at commit `67d3757`)
+
+- **Keys:** push to talk is holding Ctrl+Space, or Ctrl+Shift+Space when macOS keeps
+  Ctrl+Space for switching keyboard layouts (it reads the input-source settings to decide).
+  No Fn key and no double-tap; a listen-only event tap is used for Esc twice and pausing.
+  Juvo now has Fn (hold) and Right Option (twice) of its own design.
+- **Partial transcripts:** while the key is held, what was said so far is transcribed about once a
+  second; a partial that is clearly addressed to it can start the work before the key is
+  released, and the final transcript corrects course.
+- **Early transcription:** once the speaker has been quiet for a moment, the recording so far is
+  transcribed at once; if only quiet follows until the release (or the end of the utterance),
+  that transcript is used, so the release no longer adds a whole transcription to the wait. Talk
+  again and it is thrown away. On by default only when speech-to-text stays on the computer.
+- **End of speech:** an energy detector with a floor that follows the room and a hangover of
+  at least 500 ms (shorter cut off words after a pause). A steady hum close to the microphone
+  ends the utterance anyway once it stays level and well under the speech.
+- **Ideas for Juvo:** early transcription and the hum escape are worth designing for Juvo's own
+  `ears` and `wake` (added to the plan); acting on a partial needs care with Juvo's guard and is
+  left for later.
+
 ## Windows lessons (from their Rust client): pitfalls to design for
 
 - Per-monitor DPI awareness v2, so every coordinate is a physical pixel. Re-enumerate monitors
