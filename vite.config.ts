@@ -15,6 +15,7 @@ export default defineConfig({
         fixture: "fixture.html",
         overlay: "overlay.html",
         bar: "bar.html",
+        panel: "panel.html",
       },
     },
   },

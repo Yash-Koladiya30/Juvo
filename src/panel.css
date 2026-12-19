@@ -1,0 +1,293 @@
+/* Juvo's panel under its menu-bar icon: the window is the panel. Light
+   frosted glass from the system, a white fill over it, Night text, Sky for
+   what is chosen and Azure for links. */
+
+:root,
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
+  min-height: 0;
+}
+
+body {
+  display: block;
+  font-size: 13px;
+  line-height: 1.4;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+.juvo-panel {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 14px 10px;
+  background: rgb(255 255 255 / 74%);
+  border-radius: 16px;
+  color: var(--juvo-night);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .juvo-panel {
+    background: var(--juvo-white);
+  }
+}
+
+/* Who and how: the mascot, the name, what Juvo is doing, where requests go. */
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.panel-mascot {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  filter: drop-shadow(0 2px 4px rgb(11 18 32 / 18%));
+}
+
+.panel-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.panel-name {
+  font-family: var(--juvo-display);
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+
+.panel-status {
+  color: var(--juvo-fog);
+  font-size: 12px;
+}
+
+.juvo-panel[data-phase="idle"] .panel-status::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #1fa463;
+  vertical-align: 1px;
+}
+
+.panel-where {
+  flex: none;
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #eaf4fb;
+  color: var(--juvo-azure);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* A destination off this computer stands out. */
+.panel-where.is-cloud {
+  background: var(--juvo-night);
+  color: var(--juvo-white);
+}
+
+.panel-welcome {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #eaf4fb;
+  border: 1px solid rgb(62 182 255 / 45%);
+  color: var(--juvo-night);
+}
+
+/* What is going on now, with Stop, Resume or the answer to a question. */
+.panel-now {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 80%);
+  border: 1px solid var(--juvo-line);
+}
+
+.panel-detail {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.panel-detail:empty {
+  display: none;
+}
+
+.panel-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.panel-buttons:empty {
+  display: none;
+}
+
+.juvo-panel button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.juvo-panel button:focus-visible,
+.panel-field:focus-visible {
+  outline: 2px solid var(--juvo-azure);
+  outline-offset: 2px;
+}
+
+.panel-yes,
+.panel-go {
+  border: none;
+  border-radius: 8px;
+  padding: 6px 14px;
+  background: var(--juvo-sky);
+  color: var(--juvo-night);
+  font-weight: 600;
+}
+
+.panel-no {
+  border: 1px solid var(--juvo-line);
+  border-radius: 8px;
+  padding: 6px 14px;
+  background: var(--juvo-white);
+  color: var(--juvo-night);
+}
+
+.panel-stop {
+  border: none;
+  border-radius: 8px;
+  padding: 6px 16px;
+  background: var(--juvo-night);
+  color: var(--juvo-white);
+  font-weight: 600;
+}
+
+/* Asking. */
+.panel-ask {
+  display: flex;
+  gap: 6px;
+}
+
+.panel-field {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 0 11px;
+  border: 1px solid var(--juvo-line);
+  border-radius: 9px;
+  background: var(--juvo-white);
+  color: var(--juvo-night);
+  font: inherit;
+  font-size: 13.5px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.panel-field::placeholder {
+  color: #5a6578;
+}
+
+.panel-hint,
+.panel-mode-hint {
+  margin: -6px 2px 0;
+  color: var(--juvo-fog);
+  font-size: 12px;
+}
+
+/* The four modes, side by side; the one in use is Sky. */
+.panel-modes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgb(11 18 32 / 7%);
+}
+
+.panel-mode {
+  border: none;
+  border-radius: 7px;
+  padding: 6px 0;
+  background: transparent;
+  color: var(--juvo-night);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.panel-mode:hover {
+  background: rgb(255 255 255 / 70%);
+}
+
+.panel-mode[aria-pressed="true"] {
+  background: var(--juvo-sky);
+  color: var(--juvo-night);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(11 18 32 / 18%);
+}
+
+/* The way into the main window. */
+.panel-links {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--juvo-line);
+}
+
+.panel-link {
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 6px 0;
+  background: rgb(255 255 255 / 60%);
+  color: var(--juvo-link);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.panel-link:hover {
+  border-color: rgb(11 127 209 / 35%);
+  background: var(--juvo-white);
+}
+
+.panel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.panel-keys {
+  color: var(--juvo-fog);
+  font-size: 11px;
+}
+
+.panel-quit {
+  border: none;
+  background: transparent;
+  padding: 4px 2px;
+  color: var(--juvo-fog);
+  font-size: 12px;
+}
+
+.panel-quit:hover {
+  color: var(--juvo-night);
+  text-decoration: underline;
+}

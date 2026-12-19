@@ -78,7 +78,7 @@ Juvo must never act on elevated/admin windows without telling the user it cannot
 - **Wake word:** "Hey Juvo" (on-device, open-source engine, can be turned off).
 - **Push-to-talk / hotkey:** `Ctrl+Space` by default, configurable. Tap to open the Juvo Bar for typing; hold to talk.
 - **Typed input:** the Juvo Bar accepts text at any time.
-- **Tray / menu-bar icon:** opens the bar, settings, audit log, and Stop.
+- **Menu-bar / notification-area icon:** a click opens Juvo's own panel (in Juvo's light glass, not the system's menu): what Juvo is doing, a field to type a request, the mode, Stop, and the way to Setup, Skills, Activity and Settings. After Setup Juvo lives there: at start there is no window and no Dock icon unless Setup still needs something.
 
 ### 4.2 Modes
 

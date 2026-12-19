@@ -105,13 +105,7 @@ pub fn open_for_typing(app: &AppHandle) {
             let _ = bar.set_focus();
             let _ = app.emit_to(LABEL, TYPE_EVENT, ());
         }
-        None => {
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.show();
-                let _ = w.unminimize();
-                let _ = w.set_focus();
-            }
-        }
+        None => crate::panel::show_main(app, None),
     }
 }
 
@@ -177,11 +171,7 @@ pub fn bar_remember(app: AppHandle) {
 /// Opens Juvo's main window (activity, settings, setup).
 #[tauri::command]
 pub fn bar_open_main(app: AppHandle) {
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.show();
-        let _ = w.unminimize();
-        let _ = w.set_focus();
-    }
+    crate::panel::show_main(&app, None);
 }
 
 #[cfg(test)]

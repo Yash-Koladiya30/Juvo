@@ -25,7 +25,8 @@ export async function startBar(
   onView: (view: BarView) => void = () => undefined,
   ownWindow = false,
 ): Promise<void> {
-  let view = firstBar(await invoke<ListeningStatus>("listening_status"));
+  const mode = await invoke<Mode | null>("current_mode").catch(() => null);
+  let view = firstBar(await invoke<ListeningStatus>("listening_status"), mode ?? undefined);
   const actions: BarActions = {
     answer: (yes) => {
       ask("answer_confirm", { yes });

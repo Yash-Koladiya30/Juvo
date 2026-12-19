@@ -285,6 +285,12 @@ pub fn set_mode(brain: State<'_, Brain>, mode: Mode) {
     }
 }
 
+/// The mode Juvo is in now, for a page that has just opened.
+#[tauri::command]
+pub fn current_mode(brain: State<'_, Brain>) -> Option<Mode> {
+    brain.0.as_ref().map(Conductor::mode)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -637,9 +637,18 @@ async function boot(): Promise<void> {
   };
   setupDone = () => {
     select("Juvo");
+    // From now on Juvo lives in the menu bar: the window goes, the panel opens.
+    ask("setup_done");
   };
   // A new install starts on Setup; after that, on the bar.
   select(needed.needed ? "Setup" : "Juvo");
+  // The window shows itself only while Setup needs something.
+  ask("main_ready", { show: needed.needed });
+  // The menu-bar panel opens the window on one of its tabs.
+  await listen<string>("main_tab", (event) => {
+    const tab = TABS.find((t) => t === event.payload);
+    if (tab) select(tab);
+  });
   // Setup's "Try it" follows the same updates as the bar.
   await startBar(bar, (view) => {
     renderTryout(parts.tryout, view, {

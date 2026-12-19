@@ -17,6 +17,7 @@
         "title": "Juvo",
         "width": 820,
         "height": 680,
+        "visible": false,
         "theme": "Light"
       }
     ],

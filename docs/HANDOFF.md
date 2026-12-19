@@ -188,7 +188,11 @@ field has the keyboard: once a keystroke went to a macOS password dialog instead
 2. Esc twice to stop a running task; holding Ctrl+Space and speaking (needs the owner's
    voice); the ChatGPT sign-in again (the owner clicks Allow; read the `Juvo, ChatGPT
 sign-in:` lines in the dev output).
-3. Juvo in the menu bar only once Setup is done (no main window, no Dock icon at start).
+3. Built (2026-12-19), not yet clicked for real: a click on the menu-bar icon opens Juvo's
+   own panel (`src-tauri/src/panel.rs`, `src/panel.ts`), and after Setup Juvo starts with
+   no window and no Dock icon. Check: the panel opens right under the icon and goes when
+   clicking elsewhere, a second click on the icon closes it, typing a request works, "Done"
+   on the last Setup step hides the window and opens the panel with its welcome line.
    3a. "ChatGPT through Codex" (`providers::codex`) has only met a stand-in: install Codex
    (`brew install codex` or `npm i -g @openai/codex`), sign in from Setup, use a model, and
    check that the plan streams and that Codex never runs anything.
@@ -213,8 +217,7 @@ press buttons and type. Check first with `screencapture -x` that the permission 
 3. ChatGPT sign-in: the owner clicks "Allow" on OpenAI's page themselves. Its first real try
    ended "Juvo was not connected"; each failing step now prints one line starting
    `Juvo, ChatGPT sign-in:` in the `pnpm tauri dev` output. Read it and fix that step.
-4. The owner wants Juvo to live in the menu bar after Setup: start without the main window and
-   without a Dock icon once Setup is done ("Open Juvo" brings both back). Not built yet.
+4. Juvo lives in the menu bar after Setup: built 2026-12-19 (see item 3 above).
 
 Never type the owner's passwords or approve account access for them.
 

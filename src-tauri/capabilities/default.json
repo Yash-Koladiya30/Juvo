@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Default capabilities for Juvo's own windows.",
-  "windows": ["main", "fixture", "overlay", "bar"],
+  "windows": ["main", "fixture", "overlay", "bar", "panel"],
   "permissions": ["core:default", "core:window:allow-start-dragging"]
 }
