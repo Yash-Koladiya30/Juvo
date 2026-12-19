@@ -85,6 +85,16 @@ WebSocket.
 - **Why this does not settle it for Juvo:** Freefall is MIT-licensed and free. OpenAI allows the
   Codex route only for local or open-source apps and recommends "Sign in with ChatGPT" instead,
   which is what Juvo uses (`providers::chatgpt`).
+- **Speech with a ChatGPT plan: no** (checked 2026-12-19 at commit `67d3757`). Its cloud
+  speech-to-text needs a key: OpenAI (`gpt-4o-mini-transcribe`, the default), Groq, DeepSeek,
+  Gemini or any OpenAI-style address. Without a key, or when that fails, it tries a downloaded
+  local model, then Apple's own speech recognizer with on-device recognition forced on (a
+  language the Mac cannot do on device is never sent to Apple).
+- **Codex's realtime voice (checked 2026-12-19 in openai/codex at `8aedba0`):** the app-server
+  has `thread/realtime/start`, `appendAudio`, transcript notifications and spoken output, all
+  marked experimental and full of rollout switches. It is a voice conversation that hands work
+  to Codex, not a transcriber, so it is the only way to reach a ChatGPT plan with sound, but not
+  a stable one.
 
 ## Windows lessons (from their Rust client): pitfalls to design for
 
