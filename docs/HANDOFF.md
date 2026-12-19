@@ -188,9 +188,9 @@ sign-in:` lines in the dev output).
    3a. "ChatGPT through Codex" (`providers::codex`) has only met a stand-in: install Codex
    (`brew install codex` or `npm i -g @openai/codex`), sign in from Setup, use a model, and
    check that the plan streams and that Codex never runs anything.
-4. Every development rebuild makes macOS ask for the login keychain password again, which
-   the owner has to type each time. Offer a stable self-signed signing identity for
-   development builds so the keychain's "Always Allow" lasts.
+4. Done (2026-12-19): development builds are signed with a free, self-signed "Juvo
+   Development" certificate on this Mac, so the keychain's "Always Allow" lasts across
+   rebuilds. On another Mac, set it up once as `docs/TESTING.md` says (`tools/dev-sign/`).
 
 **Test the running app by hand, with computer use (2026-12-19).** The owner asked Claude to take
 control of the Mac and test the whole app. Either a session inside the Claude desktop app

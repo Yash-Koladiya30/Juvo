@@ -94,9 +94,28 @@ keyboard; `say.sh` types a request only when Juvo is in front and its own field 
 keyboard, so keystrokes never land in another app or a password dialog. They are for checking
 by hand with the owner's permission, never for automated tests.
 
-Every rebuild of a development build is a new program to macOS, so the first keychain read
-after it (the account list in Setup) asks for the login keychain password again. Only the
-person at the Mac answers it; never type it from a script.
+Without a signing certificate every rebuild of a development build is a new program to
+macOS, so the first keychain read after it asks for the login keychain password again. Only
+the person at the Mac answers it; never type it from a script.
+
+To stop that, give the Mac a free, self-signed development certificate (no Apple account
+needed, once per Mac):
+
+1. `tools/dev-sign/make-cert.sh` makes "Juvo Development" in the login keychain. The private
+   key never leaves the keychain.
+2. Add the runner to the local, untracked `.cargo/config.toml` (use this checkout's path):
+
+   ```toml
+   [target.'cfg(target_os = "macos")']
+   runner = ["/path/to/Juvo/tools/dev-sign/run.sh"]
+   ```
+
+`run.sh` signs `juvo-app` with that certificate before `cargo run` (and so `pnpm tauri dev`)
+starts it; other programs, and Macs without the certificate, run as before. The first signing
+asks once for the login keychain password ("codesign wants to access key"): choose "Always
+Allow". The first keychain read by the newly signed app asks once more; "Always Allow" there
+lasts across rebuilds. This is for development only: release builds are still ad-hoc signed
+until there is a Developer ID.
 
 ## Windows compile check without CI
 
