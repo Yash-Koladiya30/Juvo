@@ -1,3 +1,5 @@
+import "@fontsource/jost/500.css";
+import "@fontsource/jost/600.css";
 import { listen } from "@tauri-apps/api/event";
 import type { TaskUpdate } from "./bar";
 import type { ListeningUpdate } from "./listening";

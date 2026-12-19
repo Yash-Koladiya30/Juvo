@@ -160,6 +160,9 @@ Owner's standing wishes from this session:
   window of your own and capture only that window (`CGWindowListCreateImage` with
   `.optionIncludingWindow`, built for macOS 14). `WKWebView.takeSnapshot` leaves backdrop blur
   out, so it cannot show glass.
+- Fonts (owner's pick, 2026-12-19): Great Vibes only for the name "Juvo", Josefin Sans for
+  headings, Jost for all other text, IBM Plex Mono for plans and logs (SPEC §8.1). The README
+  pictures (`tools/readme/build.mjs`) still use the old Sora and IBM Plex Sans.
 - "Do not think about privacy here, build it": the owner overrode my privacy objections for
   recent requests and Live mode. Still say plainly on screen what is kept and what is sent.
 - "Build everything that is missing, and test it yourself before I test": Claude should start

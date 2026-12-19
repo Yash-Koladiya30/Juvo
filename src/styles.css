@@ -30,8 +30,12 @@
   --juvo-fog: #1f2a40;
   --juvo-link: #05365c;
   --juvo-white: #ffffff;
-  --juvo-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --juvo-display: Sora, var(--juvo-ui);
+  /* Jost for reading, Josefin Sans for headings, Great Vibes only for the
+     name. None of them has Devanagari, so Hindi uses the system's own font. */
+  --juvo-ui:
+    Jost, "Kohinoor Devanagari", "Nirmala UI", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --juvo-display: "Josefin Sans", var(--juvo-ui);
+  --juvo-script: "Great Vibes", var(--juvo-display);
   --juvo-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
   color-scheme: light;
   font-family: var(--juvo-ui);
@@ -62,10 +66,11 @@ body {
 }
 
 .juvo-title {
-  font-family: var(--juvo-display);
-  font-size: 2rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-family: var(--juvo-script);
+  font-size: 3rem;
+  font-weight: 400;
+  /* Room for the J's tail below the line. */
+  line-height: 1.35;
   margin: 0;
 }
 

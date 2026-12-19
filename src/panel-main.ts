@@ -1,9 +1,10 @@
 // Juvo's panel under its menu-bar icon, in its own window.
 
-import "@fontsource/sora/600.css";
-import "@fontsource/ibm-plex-sans/400.css";
-import "@fontsource/ibm-plex-sans/500.css";
-import "@fontsource/ibm-plex-sans/600.css";
+import "@fontsource/great-vibes/400.css";
+import "@fontsource/josefin-sans/600.css";
+import "@fontsource/jost/400.css";
+import "@fontsource/jost/500.css";
+import "@fontsource/jost/600.css";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { AccountsStatus } from "./accounts";

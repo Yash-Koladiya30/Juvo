@@ -1,7 +1,9 @@
 // The Juvo Bar's own window: a frosted strip at the top of the screen.
 
-import "@fontsource/ibm-plex-sans/400.css";
-import "@fontsource/ibm-plex-sans/500.css";
+import "@fontsource/josefin-sans/600.css";
+import "@fontsource/jost/400.css";
+import "@fontsource/jost/500.css";
+import "@fontsource/jost/600.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";

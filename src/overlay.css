@@ -14,7 +14,9 @@ body {
   background: transparent;
   pointer-events: none;
   font-family:
-    "IBM Plex Sans",
+    Jost,
+    "Kohinoor Devanagari",
+    "Nirmala UI",
     system-ui,
     -apple-system,
     "Segoe UI",
