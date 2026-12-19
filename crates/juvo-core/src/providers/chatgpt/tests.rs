@@ -271,6 +271,23 @@ fn first_sign_in() {
 }
 
 #[test]
+fn the_account_is_known_without_the_keychain_only_once_read() {
+    let r = rig();
+    // Nothing read yet: unknown, and asking does not read.
+    assert_eq!(r.gpt.known_account(), None);
+    let (_, result) = r.sign_in();
+    result.unwrap();
+    // A sign-in this run is known.
+    let known = r.gpt.known_account().unwrap().unwrap();
+    assert!(known.signed_in);
+    // A new run knows nothing until the keychain is read on purpose.
+    let again = r.restarted();
+    assert_eq!(again.known_account(), None);
+    assert!(again.account().unwrap().unwrap().signed_in);
+    assert!(again.known_account().unwrap().unwrap().signed_in);
+}
+
+#[test]
 fn every_attempt_uses_fresh_secrets() {
     let r = rig();
     let a = params(r.gpt.begin_sign_in(false).unwrap().url());

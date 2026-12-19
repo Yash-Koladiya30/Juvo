@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use juvo_core::platform::keychain::KeychainSecretStore;
 use juvo_core::platform::{Secret, SecretStore};
-use juvo_core::providers::chatgpt::ChatGpt;
+use juvo_core::providers::chatgpt::{Account as ChatGptAccount, ChatGpt};
 use juvo_core::providers::codex::{self, Codex, CodexAccount};
 use juvo_core::providers::discover::{find_local_servers, Found};
 use juvo_core::providers::openrouter;
@@ -219,7 +219,11 @@ fn codex_account(accounts: &Accounts, path: &std::path::Path) -> CodexAccount {
     }
 }
 
-fn rows(settings: &Settings, accounts: &Accounts) -> Vec<AccountRow> {
+fn rows(
+    settings: &Settings,
+    accounts: &Accounts,
+    chatgpt: Option<ChatGptAccount>,
+) -> Vec<AccountRow> {
     let saved = |p: &CloudProvider| {
         settings
             .cloud
@@ -228,7 +232,6 @@ fn rows(settings: &Settings, accounts: &Accounts) -> Vec<AccountRow> {
             .find(|s| s.id() == p.id())
             .cloned()
     };
-    let chatgpt = accounts.chatgpt.account().ok().flatten();
     // Codex is asked only when it is on this computer.
     let codex_account = codex::find_codex().map(|path| codex_account(accounts, &path));
     let mut out: Vec<AccountRow> = services()
@@ -302,6 +305,64 @@ fn rows(settings: &Settings, accounts: &Accounts) -> Vec<AccountRow> {
     out
 }
 
+/// What the account list shows for ChatGPT, without reading the keychain
+/// (each read can make macOS ask for the user's password). Once the
+/// keychain was read or a sign-in finished this run, that answer is used
+/// and remembered in a plain file; before that, the remembered one. The
+/// file holds only whether the user is signed in and their email, never a
+/// token.
+fn chatgpt_account(app: &AppHandle, accounts: &Accounts) -> Option<ChatGptAccount> {
+    let path = app
+        .path()
+        .app_data_dir()
+        .ok()
+        .map(|d| d.join(CHATGPT_HINT_FILE));
+    match accounts.chatgpt.known_account() {
+        Some(known) => {
+            if let Some(path) = &path {
+                let hint = ChatGptHint::from(known.as_ref());
+                if let Ok(text) = serde_json::to_string(&hint) {
+                    let _ = std::fs::write(path, text);
+                }
+            }
+            known
+        }
+        None => path
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|text| serde_json::from_str::<ChatGptHint>(&text).ok())
+            .and_then(ChatGptHint::account),
+    }
+}
+
+const CHATGPT_HINT_FILE: &str = "chatgpt-account.json";
+
+/// See [`chatgpt_account`].
+#[derive(Debug, Clone, Default, PartialEq, Serialize, serde::Deserialize)]
+struct ChatGptHint {
+    known: bool,
+    signed_in: bool,
+    email: Option<String>,
+}
+
+impl From<Option<&ChatGptAccount>> for ChatGptHint {
+    fn from(account: Option<&ChatGptAccount>) -> Self {
+        account.map_or_else(Self::default, |a| Self {
+            known: true,
+            signed_in: a.signed_in,
+            email: a.email.clone(),
+        })
+    }
+}
+
+impl ChatGptHint {
+    fn account(self) -> Option<ChatGptAccount> {
+        self.known.then_some(ChatGptAccount {
+            email: self.email,
+            signed_in: self.signed_in,
+        })
+    }
+}
+
 fn status(app: &AppHandle, accounts: &Accounts) -> AccountsStatus {
     let settings = load_settings(app);
     let using = settings.models.planner.clone().filter(|id| {
@@ -316,7 +377,7 @@ fn status(app: &AppHandle, accounts: &Accounts) -> AccountsStatus {
         using,
         voice,
         speaks: settings.voice.tts_enabled,
-        accounts: rows(&settings, accounts),
+        accounts: rows(&settings, accounts, chatgpt_account(app, accounts)),
     }
 }
 
@@ -631,6 +692,24 @@ pub fn accounts_set_screenshots(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_chatgpt_hint_keeps_no_token_and_round_trips() {
+        let signed_in = ChatGptAccount {
+            email: Some("asha@example.com".into()),
+            signed_in: true,
+        };
+        let hint = ChatGptHint::from(Some(&signed_in));
+        let json = serde_json::to_string(&hint).unwrap();
+        assert_eq!(
+            json,
+            r#"{"known":true,"signed_in":true,"email":"asha@example.com"}"#
+        );
+        let back: ChatGptHint = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.account(), Some(signed_in));
+        // Never signed in: nothing to show.
+        assert_eq!(ChatGptHint::from(None).account(), None);
+    }
 
     fn local() -> CloudProvider {
         CloudProvider {

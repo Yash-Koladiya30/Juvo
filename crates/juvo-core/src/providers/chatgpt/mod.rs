@@ -85,6 +85,15 @@ pub struct Account {
     pub signed_in: bool,
 }
 
+fn account_of(record: Option<&Record>) -> Option<Account> {
+    let r = record?;
+    r.client_id.as_ref()?;
+    Some(Account {
+        email: r.email.clone(),
+        signed_in: r.refresh_token.is_some(),
+    })
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SignedOut {
     /// When false, OpenAI could not be told. The user can disconnect Juvo in
@@ -157,14 +166,17 @@ impl ChatGpt {
     }
 
     /// The account Juvo knows, signed in or not. `None` before first use.
+    /// Reads the keychain the first time.
     pub fn account(&self) -> PlatformResult<Option<Account>> {
-        Ok(self.loaded()?.record.as_ref().and_then(|r| {
-            r.client_id.as_ref()?;
-            Some(Account {
-                email: r.email.clone(),
-                signed_in: r.refresh_token.is_some(),
-            })
-        }))
+        Ok(account_of(self.loaded()?.record.as_ref()))
+    }
+
+    /// The account, if the keychain was read (or a sign-in finished) this
+    /// run; `None` if not yet. Never reads the keychain, so listing accounts
+    /// never makes macOS ask for the user's password.
+    pub fn known_account(&self) -> Option<Option<Account>> {
+        let s = self.state();
+        (s.record.is_some() || s.asked).then(|| account_of(s.record.as_ref()))
     }
 
     /// Ends the sign-in here and at OpenAI. The registration is kept, so
