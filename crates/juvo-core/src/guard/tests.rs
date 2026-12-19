@@ -179,6 +179,10 @@ fn private_window_scope() {
         check(r#"{"act":"open","app":"Terminal"}"#, &c),
         Verdict::Deny(DenyReason::OutsidePrivateWindow)
     );
+    assert_eq!(
+        check(r#"{"act":"quit","app":"Terminal"}"#, &c),
+        Verdict::Deny(DenyReason::OutsidePrivateWindow)
+    );
 }
 
 #[test]

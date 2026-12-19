@@ -124,6 +124,7 @@ pub fn teach_caption(action: &Action, target: Option<&NumberedElement>) -> Strin
             format!("{} {way}", on("Scroll"))
         }
         Action::Open { app, .. } => format!("Open {app}"),
+        Action::Quit { app, .. } => format!("Quit {app}"),
         Action::Wait { .. } => "Wait a moment".into(),
         Action::Say { text } => text.clone(),
         Action::Done { summary } => summary.clone(),
@@ -175,6 +176,7 @@ fn verb(a: &Action) -> &'static str {
         Action::Type { .. } => "typing",
         Action::Key { .. } => "pressing keys",
         Action::Open { .. } => "opening the app",
+        Action::Quit { .. } => "quitting the app",
         _ => "that step",
     }
 }
@@ -210,6 +212,7 @@ fn describe(a: &Action, target: Option<&NumberedElement>) -> String {
             )
         }
         Action::Open { app, .. } => format!("Opened {app}"),
+        Action::Quit { app, .. } => format!("Asked {app} to quit"),
         Action::Wait { .. } => "Waited".into(),
         Action::Say { text } => format!("Told the user: {text}"),
         Action::Done { .. } => "Finished".into(),
@@ -548,7 +551,7 @@ impl Session<'_> {
                     );
                     // No such app: "go to the Reports tab" was about
                     // something on screen, so let the planner look.
-                    let not_an_app = matches!(action, Action::Open { .. })
+                    let not_an_app = matches!(action, Action::Open { .. } | Action::Quit { .. })
                         && matches!(e, HandsError::Platform(PlatformError::NotFound(_)));
                     if not_an_app && step == 0 {
                         return None;
@@ -916,6 +919,7 @@ fn would_summary(done: &str) -> String {
 fn instant_summary(actions: &[Action]) -> String {
     match actions {
         [Action::Open { app, .. }] => format!("Opened {app}."),
+        [Action::Quit { app, .. }] => format!("Asked {app} to quit."),
         [Action::Scroll { direction, .. }] => {
             format!("Scrolled {}.", format!("{direction:?}").to_lowercase())
         }

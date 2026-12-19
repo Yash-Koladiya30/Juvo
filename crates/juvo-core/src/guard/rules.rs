@@ -269,6 +269,8 @@ pub fn evaluate(action: &Action, target: Option<&NumberedElement>) -> Option<Rul
                 return Some(RuleVerdict::Deny(why));
             }
         }
+        // Unsaved work may be lost: always asks, unless the user named it.
+        Action::Quit { .. } => return Some(RuleVerdict::Confirm("quitting an app".into())),
         _ => {}
     }
     if matches!(
@@ -366,6 +368,10 @@ mod tests {
         }
         assert!(matches!(
             eval(&typed("line one\nline two"), None),
+            Some(RuleVerdict::Confirm(_))
+        ));
+        assert!(matches!(
+            eval(r#"{"act":"quit","app":"Notes"}"#, None),
             Some(RuleVerdict::Confirm(_))
         ));
         for label in [

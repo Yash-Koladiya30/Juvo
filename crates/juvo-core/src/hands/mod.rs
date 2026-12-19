@@ -170,6 +170,10 @@ impl<'p> Hands<'p> {
                 self.platform.launch(&AppRef::Name(app.clone()))?;
                 Ok(Outcome::Acted(Via::AppControl))
             }
+            Action::Quit { app, .. } => {
+                self.platform.quit(&AppRef::Name(app.clone()))?;
+                Ok(Outcome::Acted(Via::AppControl))
+            }
             Action::Click { target: t, .. } => self.halo_then(target, || match (t, target) {
                 (_, Some(el)) if el.click_action().is_some() => {
                     let action = el.click_action().unwrap_or(ElementAction::Press);

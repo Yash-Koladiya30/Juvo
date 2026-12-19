@@ -45,6 +45,10 @@ pub trait AppControl: Send + Sync {
     fn launch(&self, app: &AppRef) -> PlatformResult<AppInfo>;
     /// Brings the app to the front.
     fn activate(&self, app: &AppId) -> PlatformResult<()>;
+    /// Asks a running app to quit, as its own Quit command would: it may
+    /// ask to save first, and nothing is forced. `NotFound` when no running
+    /// app has that name; Juvo itself is never one of them.
+    fn quit(&self, app: &AppRef) -> PlatformResult<AppInfo>;
     fn running_apps(&self) -> PlatformResult<Vec<AppInfo>>;
     /// On-screen windows, front to back.
     fn windows(&self) -> PlatformResult<Vec<WindowInfo>>;

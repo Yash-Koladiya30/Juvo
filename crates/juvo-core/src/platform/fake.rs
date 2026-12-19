@@ -47,6 +47,8 @@ pub enum RecordedAction {
     ReleaseAll,
     Launch(AppRef),
     Activate(AppId),
+    /// An app was asked to quit.
+    Quit(AppId),
     ShowOverlay(OverlayScene),
     ClearOverlay,
     /// Input sent only to one process.
@@ -738,6 +740,24 @@ impl AppControl for FakePlatform {
         }
         s.actions.push(RecordedAction::Activate(app.clone()));
         Ok(())
+    }
+
+    fn quit(&self, app: &AppRef) -> PlatformResult<AppInfo> {
+        let mut s = self.lock();
+        Self::take_failure(&mut s, FakeOp::Launch)?;
+        let found = s
+            .apps
+            .iter()
+            .filter(|a| s.running.contains(&a.id))
+            .find(|a| match app {
+                AppRef::Id(id) => &a.id == id,
+                AppRef::Name(n) => a.name.eq_ignore_ascii_case(n),
+            })
+            .cloned()
+            .ok_or_else(|| PlatformError::NotFound("app not running".into()))?;
+        s.running.retain(|id| id != &found.id);
+        s.actions.push(RecordedAction::Quit(found.id.clone()));
+        Ok(found)
     }
 
     fn running_apps(&self) -> PlatformResult<Vec<AppInfo>> {

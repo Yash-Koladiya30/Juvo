@@ -210,6 +210,28 @@ impl AppControl for MacApps {
         bring_forward(a)
     }
 
+    fn quit(&self, app: &AppRef) -> PlatformResult<AppInfo> {
+        let me = std::process::id();
+        let running: Vec<_> = regular_apps()
+            .into_iter()
+            .filter(|(_, i)| i.pid != me)
+            .collect();
+        let found = match app {
+            AppRef::Id(id) => running.iter().position(|(_, i)| &i.id == id),
+            AppRef::Name(name) => {
+                let names: Vec<&str> = running.iter().map(|(_, i)| i.name.as_str()).collect();
+                best_match(&names, name)
+            }
+        };
+        let (a, i) = &running[found.ok_or_else(|| PlatformError::NotFound("app".into()))?];
+        // The same as the app's own Quit: it may ask to save, or refuse.
+        if a.terminate() {
+            Ok(i.clone())
+        } else {
+            Err(PlatformError::Os("the app did not quit".into()))
+        }
+    }
+
     fn running_apps(&self) -> PlatformResult<Vec<AppInfo>> {
         Ok(regular_apps().into_iter().map(|(_, i)| i).collect())
     }

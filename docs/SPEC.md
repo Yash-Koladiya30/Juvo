@@ -190,6 +190,7 @@ The planner emits Juvo's own JSON action objects, one per line, so each can be e
 {"act":"key","keys":["ctrl","s"]}
 {"act":"scroll","target":{"id":7},"direction":"down","amount":3}
 {"act":"open","app":"Calculator"}
+{"act":"quit","app":"Calculator"}
 {"act":"wait","until":{"element":"button \"Done\""},"timeout_ms":5000}
 {"act":"say","text":"I couldn't find an invoice from March."}
 {"act":"done","summary":"Replied to Priya with invoice_0412.pdf attached."}
@@ -201,6 +202,7 @@ Rules:
 - `key` uses platform-neutral names; `ctrl` maps to `cmd` on macOS where the shortcut convention requires it (handled by `hands/`, not the model).
 - Unknown fields are rejected; malformed lines trigger one repair attempt, then a re-plan.
 - Every action carries a short `why` shown in the bar (optional for `say`/`done`).
+- `quit` asks a running app to quit the way its own Quit command does (it may ask to save; nothing is forced). It comes from the user's own words ("quit Chrome", "close the calculator", "Chrome बंद करो") or a Skill; the planner is not offered it yet. "Close" followed by something on screen ("close window", "close this") is not an app and goes to the planner.
 - Hard limits: max steps per task (default 40), max re-plans (default 5), overall timeout (default 5 min). On limit, Juvo stops and explains.
 
 #### 5.5.3 Verify loop

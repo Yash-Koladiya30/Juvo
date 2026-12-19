@@ -46,11 +46,11 @@ pub struct AuditEntry {
     pub at_ms: u64,
     pub app: Option<String>,
     pub mode: Mode,
-    /// click, type, key, scroll, open, wait, say or done.
+    /// click, type, key, scroll, open, quit, wait, say or done.
     pub action: String,
     /// Only chords with a modifier (e.g. `ctrl+s`); never single characters.
     pub shortcut: Option<String>,
-    /// App opened, for `open`.
+    /// The app opened or asked to quit, for `open` and `quit`.
     pub opened: Option<String>,
     pub target_role: Option<String>,
     /// Control label, capped. Never a field's value.
@@ -103,6 +103,7 @@ impl AuditEntry {
             }
             Action::Scroll { .. } => ("scroll", None, None),
             Action::Open { app, .. } => ("open", None, Some(cap(app))),
+            Action::Quit { app, .. } => ("quit", None, Some(cap(app))),
             Action::Wait { .. } => ("wait", None, None),
             Action::Say { .. } => ("say", None, None),
             Action::Done { .. } => ("done", None, None),

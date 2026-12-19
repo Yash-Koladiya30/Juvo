@@ -316,8 +316,11 @@ impl Guard {
             return Verdict::Deny(DenyReason::TimeLimit);
         }
         if let Some(private) = &ctx.private_app {
-            let opens_other =
-                matches!(action, Action::Open { app, .. } if !app.eq_ignore_ascii_case(&private.0));
+            let opens_other = matches!(
+                action,
+                Action::Open { app, .. } | Action::Quit { app, .. }
+                    if !app.eq_ignore_ascii_case(&private.0)
+            );
             if ctx.target_app.as_ref() != Some(private) || opens_other {
                 return Verdict::Deny(DenyReason::OutsidePrivateWindow);
             }

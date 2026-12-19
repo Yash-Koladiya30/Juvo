@@ -65,6 +65,57 @@ fn opens_apps_in_english_and_hindi() {
 }
 
 #[test]
+fn quits_apps_by_name() {
+    let quit = |app: &str| {
+        vec![Action::Quit {
+            app: app.into(),
+            why: None,
+        }]
+    };
+    for said in [
+        "quit chrome",
+        "close Chrome",
+        "Juvo, close the chrome app please",
+        "exit chrome",
+    ] {
+        assert_eq!(actions(said), quit("Chrome"), "{said}");
+    }
+    assert_eq!(actions("close the calculator"), quit("Calculator"));
+    assert_eq!(actions("chrome बंद करो"), quit("Chrome"));
+    assert_eq!(actions("क्रोम बंद कर दो"), quit("क्रोम"));
+}
+
+#[test]
+fn closing_things_on_screen_is_not_quitting_an_app() {
+    // The tab chord, as before.
+    assert_eq!(keys("close tab"), vec!["ctrl", "w"]);
+    assert_eq!(keys("टैब बंद करो"), vec!["ctrl", "w"]);
+    // Things on screen go to the planner; never guessed as an app name.
+    for said in [
+        "close window",
+        "close this window",
+        "close the window",
+        "close this",
+        "close it",
+        "close all tabs",
+        "exit full screen",
+        "quit this app",
+        "close the app",
+        "close the dialog",
+        "close chrome and open safari",
+        "close",
+    ] {
+        assert!(
+            !matches!(
+                recognize(said),
+                Some(InstantIntent::Actions(ref a)) if matches!(a[..], [Action::Quit { .. }])
+            ),
+            "{said}"
+        );
+    }
+}
+
+#[test]
 fn scrolling_with_amounts() {
     assert_eq!(
         actions("scroll down"),

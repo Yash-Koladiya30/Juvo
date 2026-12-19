@@ -148,6 +148,7 @@ pub fn confirm_question(pending: &PendingConfirmation) -> String {
         Action::Key { keys, .. } => format!("Press {}", keys_as_pressed(keys, Os::current())),
         Action::Scroll { .. } => on("Scroll"),
         Action::Open { app, .. } => format!("Open {}", clip(app, 60)),
+        Action::Quit { app, .. } => format!("Quit {}", clip(app, 60)),
         Action::Wait { .. } | Action::Say { .. } | Action::Done { .. } => "Continue".to_owned(),
     };
     match &pending.reason {

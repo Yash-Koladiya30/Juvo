@@ -10,7 +10,7 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 use ::windows::core::{w, BOOL, HSTRING};
-use ::windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, RECT};
+use ::windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, RECT, WPARAM};
 use ::windows::Win32::Security::{
     GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY,
 };
@@ -20,8 +20,8 @@ use ::windows::Win32::System::Threading::{
 use ::windows::Win32::UI::Shell::ShellExecuteW;
 use ::windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetForegroundWindow, GetWindowLongW, GetWindowRect, GetWindowTextW,
-    GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow,
-    GWL_EXSTYLE, SW_RESTORE, SW_SHOWNORMAL, WS_EX_TOOLWINDOW,
+    GetWindowThreadProcessId, IsIconic, IsWindowVisible, PostMessageW, SetForegroundWindow,
+    ShowWindow, GWL_EXSTYLE, SW_RESTORE, SW_SHOWNORMAL, WM_CLOSE, WS_EX_TOOLWINDOW,
 };
 
 use super::uia::{is_cloaked, process_path};
@@ -278,6 +278,37 @@ impl AppControl for WinApps {
             .find(|t| same_app(&t.path, app))
             .ok_or_else(|| PlatformError::NotFound("app not running".into()))?;
         bring_forward(t.hwnd)
+    }
+
+    fn quit(&self, app: &AppRef) -> PlatformResult<AppInfo> {
+        let me = std::process::id();
+        let tops: Vec<Top> = top_windows().into_iter().filter(|t| t.pid != me).collect();
+        let found = match app {
+            AppRef::Id(id) => tops.iter().position(|t| same_app(&t.path, id)),
+            AppRef::Name(name) => {
+                let names: Vec<String> = tops.iter().map(|t| exe_name(&t.path)).collect();
+                best_match(&names, name)
+            }
+        };
+        let pid = tops[found.ok_or_else(not_found)?].pid;
+        if is_elevated(pid) {
+            return Err(PlatformError::Os(
+                "that app runs as administrator; Juvo cannot close it".into(),
+            ));
+        }
+        // Like pressing each window's close button: the app may ask to save.
+        let mut asked = 0;
+        for t in tops.iter().filter(|t| t.pid == pid) {
+            // SAFETY: a valid top-level window; WM_CLOSE takes no arguments.
+            if unsafe { PostMessageW(Some(t.hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)) }.is_ok() {
+                asked += 1;
+            }
+        }
+        if asked == 0 {
+            return Err(PlatformError::Os("the app did not close".into()));
+        }
+        let first = tops.iter().find(|t| t.pid == pid).ok_or_else(not_found)?;
+        Ok(app_info(first))
     }
 
     fn running_apps(&self) -> PlatformResult<Vec<AppInfo>> {

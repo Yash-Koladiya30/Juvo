@@ -64,6 +64,8 @@ export function describe(entry: ActivityEntry): string {
       return on("Scrolled", "Scrolled");
     case "open":
       return entry.opened ? `Opened ${entry.opened}` : "Opened an app";
+    case "quit":
+      return entry.opened ? `Asked ${entry.opened} to quit` : "Asked an app to quit";
     case "wait":
       return "Waited";
     case "say":

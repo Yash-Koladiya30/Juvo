@@ -111,6 +111,12 @@ pub enum Action {
         #[serde(default)]
         why: Option<String>,
     },
+    /// Asks a running app to quit, as its own Quit command would.
+    Quit {
+        app: String,
+        #[serde(default)]
+        why: Option<String>,
+    },
     Wait {
         until: WaitUntil,
         #[serde(default = "default_wait_timeout")]
@@ -273,7 +279,7 @@ impl Action {
                 }
                 why
             }
-            Action::Open { app, why } => {
+            Action::Open { app, why } | Action::Quit { app, why } => {
                 if app.trim().is_empty() {
                     return Err(invalid("app", "is empty"));
                 }
@@ -318,7 +324,11 @@ impl Action {
     pub fn is_mutating(&self) -> bool {
         matches!(
             self,
-            Action::Click { .. } | Action::Type { .. } | Action::Key { .. } | Action::Open { .. }
+            Action::Click { .. }
+                | Action::Type { .. }
+                | Action::Key { .. }
+                | Action::Open { .. }
+                | Action::Quit { .. }
         )
     }
 
@@ -330,6 +340,7 @@ impl Action {
             Action::Key { .. } => "key",
             Action::Scroll { .. } => "scroll",
             Action::Open { .. } => "open",
+            Action::Quit { .. } => "quit",
             Action::Wait { .. } => "wait",
             Action::Say { .. } => "say",
             Action::Done { .. } => "done",
@@ -352,6 +363,7 @@ impl Action {
             | Action::Key { why, .. }
             | Action::Scroll { why, .. }
             | Action::Open { why, .. }
+            | Action::Quit { why, .. }
             | Action::Wait { why, .. } => why.as_deref(),
             Action::Say { .. } | Action::Done { .. } => None,
         }
@@ -468,6 +480,11 @@ mod tests {
             ok(r#"{"act":"open","app":"Calculator"}"#),
             Action::Open { .. }
         ));
+        assert!(matches!(
+            ok(r#"{"act":"quit","app":"Calculator"}"#),
+            Action::Quit { .. }
+        ));
+        assert!(parse_action_line(r#"{"act":"quit","app":" "}"#).is_err());
         assert!(matches!(
             ok(r#"{"act":"wait","until":{"element":"button \"Done\""},"timeout_ms":5000}"#),
             Action::Wait {

@@ -170,6 +170,7 @@ impl SkillStep {
                 }
             }
             (Action::Open { app, .. }, _) => format!("Open {app}"),
+            (Action::Quit { app, .. }, _) => format!("Quit {app}"),
             (Action::Wait { .. }, _) => "Wait".into(),
             _ => "Step".into(),
         }

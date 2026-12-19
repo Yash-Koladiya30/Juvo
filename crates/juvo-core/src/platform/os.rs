@@ -171,6 +171,10 @@ impl AppControl for OsPlatform {
         self.apps.activate(app)
     }
 
+    fn quit(&self, app: &AppRef) -> PlatformResult<AppInfo> {
+        self.apps.quit(app)
+    }
+
     fn running_apps(&self) -> PlatformResult<Vec<AppInfo>> {
         self.apps.running_apps()
     }

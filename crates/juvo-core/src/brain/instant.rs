@@ -282,6 +282,12 @@ pub fn recognize(text: &str) -> Option<InstantIntent> {
             InstantIntent::System(SystemCommand::Screenshot)
         }
         _ => {
+            if let Some(app) = app_to_quit(&t) {
+                return Some(InstantIntent::Actions(vec![Action::Quit {
+                    app: title_case(app),
+                    why: None,
+                }]));
+            }
             if (has("volume") || has("आवाज़")) && (has("to") || has("at")) {
                 let n = words.iter().find_map(|w| w.parse::<u8>().ok())?;
                 return Some(InstantIntent::System(SystemCommand::VolumeSet(n.min(100))));
@@ -310,6 +316,53 @@ pub fn recognize(text: &str) -> Option<InstantIntent> {
         }
     };
     Some(intent)
+}
+
+/// Words after "close" that name something on screen, not an app. Left to
+/// the planner, and never matched loosely against app names ("close window"
+/// must not quit an app called "Windows App").
+const NOT_APPS: &[&str] = &[
+    "window",
+    "windows",
+    "this window",
+    "tab",
+    "tabs",
+    "all tabs",
+    "this tab",
+    "this",
+    "it",
+    "that",
+    "all",
+    "everything",
+    "dialog",
+    "popup",
+    "menu",
+    "sidebar",
+    "panel",
+    "file",
+    "document",
+    "folder",
+    "full screen",
+    "fullscreen",
+    "this app",
+    "app",
+    "application",
+];
+
+/// The app in "quit Chrome", "close the calculator", "exit Notes" or
+/// "Chrome बंद करो".
+fn app_to_quit(t: &str) -> Option<&str> {
+    let said = ["quit ", "close ", "exit "]
+        .iter()
+        .find_map(|p| t.strip_prefix(p))
+        .or_else(|| {
+            ["बंद करो", "बंद कर दो", "बंद करें"]
+                .iter()
+                .find_map(|s| t.strip_suffix(s))
+        })?;
+    let app = app_name(said);
+    let ok = !app.is_empty() && app.split(' ').count() <= 4 && !NOT_APPS.contains(&app);
+    ok.then_some(app)
 }
 
 /// The app's own name in "open the calculator app": people say "the", "my"

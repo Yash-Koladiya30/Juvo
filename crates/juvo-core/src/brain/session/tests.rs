@@ -588,3 +588,65 @@ fn what_the_user_said_runs_without_asking_but_a_skill_step_asks() {
     assert_eq!(*c.1.borrow(), 1, "the skill step asked");
     assert_eq!(closes(&p), 1, "and was not done");
 }
+
+#[test]
+fn quitting_an_app_the_user_named_runs_at_once_but_a_skill_step_asks() {
+    use crate::brain::instant::recognize;
+    use crate::platform::fake::RecordedAction;
+    use crate::platform::{AppControl, AppId, AppInfo, AppRef};
+    use crate::skills::SkillStep;
+    let p = fixture::platform();
+    p.add_app(AppInfo {
+        id: AppId("com.example.calculator".into()),
+        name: "Calculator".into(),
+        pid: 77,
+    });
+    let m = ScriptedModel::new(Vec::<String>::new());
+    let c = Answer(false, RefCell::new(0));
+    let s = session(&p, &m, &c, None, switch());
+    let mut gctx = ctx(Mode::Assist);
+    let quits = |p: &FakePlatform| {
+        p.actions()
+            .iter()
+            .filter(|a| matches!(a, RecordedAction::Quit(_)))
+            .count()
+    };
+
+    // Not running: nothing to quit, so the planner gets the request.
+    assert_eq!(
+        s.run_instant(
+            recognize("quit calculator").unwrap(),
+            &mut gctx,
+            &mut |_| {}
+        ),
+        None
+    );
+
+    p.launch(&AppRef::Name("Calculator".into())).unwrap();
+    let r = s.run_instant(
+        recognize("quit the calculator").unwrap(),
+        &mut gctx,
+        &mut |_| {},
+    );
+    assert_eq!(
+        r,
+        Some(TurnResult::Done("Asked Calculator to quit.".into()))
+    );
+    assert_eq!(*c.1.borrow(), 0, "no card for what the user said");
+    assert_eq!(quits(&p), 1);
+    assert!(p.running_apps().unwrap().is_empty());
+
+    // Inside a saved skill the user did not name it: it asks first.
+    p.launch(&AppRef::Name("Calculator".into())).unwrap();
+    let step = SkillStep {
+        action: Action::Quit {
+            app: "Calculator".into(),
+            why: None,
+        },
+        target: None,
+    };
+    let r = s.run_skill(&[step], &mut gctx, &mut |_| {});
+    assert!(matches!(r, TurnResult::NeedsReplan(_)), "{r:?}");
+    assert_eq!(*c.1.borrow(), 1, "the skill step asked");
+    assert_eq!(quits(&p), 1, "and was not done");
+}

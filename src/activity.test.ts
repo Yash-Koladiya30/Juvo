@@ -61,6 +61,9 @@ suite("activity entries", () => {
       "Clicked",
     ]);
     expect(describe(entry({ action: "key", shortcut: null }))).toBe("Pressed a key");
+    expect(describe(entry({ action: "quit", opened: "Calculator" }))).toBe(
+      "Asked Calculator to quit",
+    );
   });
 
   it("are filtered by result, app and text", () => {
