@@ -9,6 +9,11 @@ pub fn provider_key(store: &dyn SecretStore, p: &CloudProvider) -> PlatformResul
     store.get_secret(&p.secret_key())
 }
 
+/// Whether a key is stored for the provider, without reading it.
+pub fn has_provider_key(store: &dyn SecretStore, p: &CloudProvider) -> PlatformResult<bool> {
+    store.has_secret(&p.secret_key())
+}
+
 /// Stores (or with an empty value, removes) a cloud provider's API key.
 pub fn set_provider_key(
     store: &dyn SecretStore,

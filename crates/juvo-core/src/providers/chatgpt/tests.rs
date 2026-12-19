@@ -593,3 +593,34 @@ fn limits_are_explained() {
     );
     assert!(!e("something_new").to_string().contains("secret"));
 }
+
+#[test]
+fn a_refused_keychain_read_is_not_asked_again_at_every_look() {
+    use crate::platform::{PlatformError, PlatformResult, Secret, SecretStore};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    /// A keychain that refuses, as macOS does when the user says no.
+    struct Refusing(AtomicUsize);
+    impl SecretStore for Refusing {
+        fn get_secret(&self, _: &str) -> PlatformResult<Option<Secret>> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Err(PlatformError::Os("keychain error".into()))
+        }
+        fn set_secret(&self, _: &str, _: &Secret) -> PlatformResult<()> {
+            Ok(())
+        }
+        fn delete_secret(&self, _: &str) -> PlatformResult<()> {
+            Ok(())
+        }
+    }
+    let store = Arc::new(Refusing(AtomicUsize::new(0)));
+    let gpt = ChatGpt::new(store.clone());
+    assert!(gpt.account().is_err(), "the first look says what happened");
+    for _ in 0..5 {
+        assert_eq!(gpt.account().unwrap(), None);
+    }
+    assert_eq!(
+        store.0.load(Ordering::SeqCst),
+        1,
+        "asked once, not at every look"
+    );
+}

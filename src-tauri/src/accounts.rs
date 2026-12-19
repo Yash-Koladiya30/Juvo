@@ -14,7 +14,7 @@ use juvo_core::providers::codex::{self, Codex, CodexAccount};
 use juvo_core::providers::discover::{find_local_servers, Found};
 use juvo_core::providers::openrouter;
 use juvo_core::providers::{can_transcribe, list_chatgpt_models, list_codex_models, list_models};
-use juvo_core::settings::secrets::{provider_key, set_provider_key};
+use juvo_core::settings::secrets::{has_provider_key, provider_key, set_provider_key};
 use juvo_core::settings::{CloudProvider, CloudProviderKind as Kind, Settings, SettingsStore};
 use juvo_core::stop::StopToken;
 use serde::Serialize;
@@ -245,8 +245,9 @@ fn rows(settings: &Settings, accounts: &Accounts) -> Vec<AccountRow> {
                     _ => (false, None),
                 }
             } else {
-                let key = provider_key(accounts.secrets.as_ref(), &p).ok().flatten();
-                (key.is_some(), None)
+                // Only whether a key is stored: reading it would make macOS ask.
+                let stored = has_provider_key(accounts.secrets.as_ref(), &p).unwrap_or(false);
+                (stored, None)
             };
             AccountRow {
                 id: p.id(),

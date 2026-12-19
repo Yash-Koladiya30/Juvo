@@ -31,6 +31,12 @@ pub trait SecretStore: Send + Sync {
     fn set_secret(&self, key: &str, value: &Secret) -> PlatformResult<()>;
     /// Deleting a missing key is not an error.
     fn delete_secret(&self, key: &str) -> PlatformResult<()>;
+    /// Whether a secret is stored, for showing "connected". Stores that can
+    /// tell without reading the secret do so: on macOS, reading one makes
+    /// the system ask the user, looking it up does not.
+    fn has_secret(&self, key: &str) -> PlatformResult<bool> {
+        Ok(self.get_secret(key)?.is_some())
+    }
 }
 
 #[cfg(test)]

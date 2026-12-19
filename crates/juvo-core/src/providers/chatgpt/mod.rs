@@ -102,6 +102,10 @@ struct Access {
 struct State {
     record: Option<Record>,
     access: Option<Access>,
+    /// The keychain was asked this run. If reading failed (on macOS, the
+    /// user said no to the system's question), it is not asked again at
+    /// every look, which would bring the question back each time.
+    asked: bool,
 }
 
 /// The user's ChatGPT sign-in. Keep one for the whole app: tokens change at
@@ -139,7 +143,8 @@ impl ChatGpt {
     /// Reads the keychain once, on first use.
     fn loaded(&self) -> PlatformResult<MutexGuard<'_, State>> {
         let mut s = self.state();
-        if s.record.is_none() {
+        if s.record.is_none() && !s.asked {
+            s.asked = true;
             s.record = vault::load(self.store.as_ref(), ENTRY)?
                 .and_then(|text| serde_json::from_str(text.expose()).ok());
         }
@@ -207,6 +212,7 @@ impl ChatGpt {
                 *s = State {
                     record: Some(ended),
                     access: None,
+                    asked: true,
                 };
                 return Err(ModelError::SignedOut);
             }

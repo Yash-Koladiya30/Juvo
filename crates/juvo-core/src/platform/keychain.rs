@@ -82,6 +82,28 @@ impl SecretStore for KeychainSecretStore {
             Err(e) => Err(map_error(e)),
         }
     }
+
+    /// Looks the item up by its attributes and never loads the secret, so
+    /// macOS has nothing to ask the user about.
+    #[cfg(target_os = "macos")]
+    fn has_secret(&self, key: &str) -> PlatformResult<bool> {
+        use security_framework::item::{ItemClass, ItemSearchOptions, Limit};
+        /// `errSecItemNotFound`.
+        const NOT_FOUND: i32 = -25300;
+        validate_key(key)?;
+        let found = ItemSearchOptions::new()
+            .class(ItemClass::generic_password())
+            .service(&self.service)
+            .account(key)
+            .load_attributes(true)
+            .limit(Limit::Max(1))
+            .search();
+        match found {
+            Ok(items) => Ok(!items.is_empty()),
+            Err(e) if e.code() == NOT_FOUND => Ok(false),
+            Err(_) => Err(PlatformError::Os("keychain error".into())),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -131,7 +153,9 @@ mod tests {
         let key = "smoke.test_key";
         store.delete_secret(key).unwrap();
         assert_eq!(store.get_secret(key).unwrap(), None);
+        assert!(!store.has_secret(key).unwrap());
         store.set_secret(key, &Secret::new("smoke-value")).unwrap();
+        assert!(store.has_secret(key).unwrap());
         assert_eq!(
             store.get_secret(key).unwrap().unwrap().expose(),
             "smoke-value"
@@ -146,5 +170,6 @@ mod tests {
         store.delete_secret(key).unwrap();
         store.delete_secret(key).unwrap();
         assert_eq!(store.get_secret(key).unwrap(), None);
+        assert!(!store.has_secret(key).unwrap());
     }
 }
