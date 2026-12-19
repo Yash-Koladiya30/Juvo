@@ -394,7 +394,13 @@ function startNotes(root: HTMLElement): () => void {
 /** "What is sent, and to whom", kept in step with the chosen accounts. */
 async function startSharing(root: HTMLElement): Promise<(accounts: AccountsStatus) => void> {
   let sharing = await invoke<Sharing>("sharing_status");
-  let accounts: AccountsStatus = { using: null, voice: null, speaks: false, accounts: [] };
+  let accounts: AccountsStatus = {
+    using: null,
+    voice: null,
+    system_speech: [],
+    speaks: false,
+    accounts: [],
+  };
   const show = (): void => {
     renderSharing(root, accounts, sharing, {
       setOnly: (only) => {

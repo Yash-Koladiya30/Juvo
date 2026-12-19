@@ -4,6 +4,11 @@
  * this computer). API keys are sent to the app once and never come back.
  */
 
+export type SpeechLanguage = "english" | "hindi";
+
+/** `voice` when the computer's own recogniser hears. */
+export const SYSTEM_SPEECH = "system";
+
 export type AccountKind =
   | "chat_gpt"
   | "codex"
@@ -35,8 +40,13 @@ export interface AccountRow {
 export interface AccountsStatus {
   /** The account that plans, or null for Juvo's own model. */
   using: string | null;
-  /** The account that turns speech into text, or null for this computer. */
+  /**
+   * Who turns speech into text: an account, "system" for the computer's
+   * own recogniser, or null for Juvo's model on this computer.
+   */
   voice: string | null;
+  /** The user's languages the computer's own recogniser knows on device. */
+  system_speech: SpeechLanguage[];
   /** Results and questions are also said out loud. */
   speaks: boolean;
   accounts: AccountRow[];
@@ -289,23 +299,53 @@ function accountRow(
   return item;
 }
 
-/** Who hears: the model on this computer, or an account that can. */
+const LANGUAGE_NAMES: Record<SpeechLanguage, string> = { english: "English", hindi: "Hindi" };
+
+/** "English", "English and Hindi". */
+export function languageList(languages: readonly SpeechLanguage[]): string {
+  return languages.map((l) => LANGUAGE_NAMES[l]).join(" and ");
+}
+
+/**
+ * Who hears: the computer's own recogniser, Juvo's model on this computer,
+ * or an account that can.
+ */
 function voiceSection(view: AccountsView, actions: AccountsActions): HTMLElement {
   const section = el("section", "juvo-setup-section");
   section.append(el("h2", "juvo-setup-heading", "Who hears you"));
   const list = el("ul", "juvo-setup-list");
   const { voice, accounts } = view.status;
+  const systemLanguages = view.status.system_speech;
+  if (systemLanguages.length > 0 || voice === SYSTEM_SPEECH) {
+    const inUse = voice === SYSTEM_SPEECH;
+    const mac = row(
+      "This Mac's own speech",
+      `No download, stays on this Mac. Hears ${languageList(systemLanguages) || "no language you speak"}.`,
+      inUse ? "In use" : "",
+      inUse,
+    );
+    if (!inUse && systemLanguages.length > 0) {
+      const buttons = el("div", "juvo-setup-buttons");
+      buttons.append(
+        button("Hear with this Mac", () => {
+          actions.setVoice(SYSTEM_SPEECH);
+        }),
+      );
+      mac.append(buttons);
+    }
+    list.append(mac);
+  }
   const local = voice === null;
   const own = row(
-    "On this computer",
-    "Private, works offline. Needs a 360 MB download.",
+    "Juvo's speech model",
+    "Private, works offline, also hears Hindi. Needs a 360 MB download.",
     local ? "In use" : "",
     local,
   );
   if (!local) {
     const buttons = el("div", "juvo-setup-buttons");
     buttons.append(
-      button("Hear on this computer", () => {
+      button("Hear with Juvo's model", () => {
         actions.setVoice(null);
       }),
     );

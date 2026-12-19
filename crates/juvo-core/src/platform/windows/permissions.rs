@@ -94,6 +94,7 @@ mod tests {
             Permission::ScreenRecording,
             Permission::Accessibility,
             Permission::InputMonitoring,
+            Permission::SpeechRecognition,
         ] {
             assert_eq!(
                 p.permission_status(x).unwrap(),

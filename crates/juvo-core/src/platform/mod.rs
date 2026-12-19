@@ -24,6 +24,8 @@ pub mod keychain;
 #[cfg(target_os = "macos")]
 pub mod macos;
 mod microphone;
+#[cfg(not(target_os = "macos"))]
+mod no_speech;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod os;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -62,7 +64,11 @@ pub use input::{
 pub use macos::MacApps as OsApps;
 #[cfg(target_os = "macos")]
 pub use macos::MacPermissions as OsPermissions;
+#[cfg(target_os = "macos")]
+pub use macos::MacSpeech as OsSpeech;
 pub use microphone::{MicEvent, MicListener, MicSession, Microphone};
+#[cfg(not(target_os = "macos"))]
+pub use no_speech::NoSystemSpeech as OsSpeech;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub use os::{NoOverlay, OsPlatform};
 #[cfg(any(target_os = "macos", target_os = "windows"))]

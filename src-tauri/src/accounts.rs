@@ -8,14 +8,17 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use juvo_core::platform::keychain::KeychainSecretStore;
-use juvo_core::platform::{Secret, SecretStore};
+use juvo_core::platform::{OsSpeech, Secret, SecretStore};
 use juvo_core::providers::chatgpt::{Account as ChatGptAccount, ChatGpt};
 use juvo_core::providers::codex::{self, Codex, CodexAccount};
 use juvo_core::providers::discover::{find_local_servers, Found};
 use juvo_core::providers::openrouter;
 use juvo_core::providers::{can_transcribe, list_chatgpt_models, list_codex_models, list_models};
 use juvo_core::settings::secrets::{has_provider_key, provider_key, set_provider_key};
-use juvo_core::settings::{CloudProvider, CloudProviderKind as Kind, Settings, SettingsStore};
+use juvo_core::settings::{
+    CloudProvider, CloudProviderKind as Kind, Settings, SettingsStore, SpeechLanguage,
+    SYSTEM_SPEECH,
+};
 use juvo_core::stop::StopToken;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -113,9 +116,13 @@ pub struct AccountRow {
 pub struct AccountsStatus {
     /// The provider that plans, or `None` for Juvo's own model.
     using: Option<String>,
-    /// The provider that turns speech into text, or `None` for the model
-    /// on this computer.
+    /// The provider that turns speech into text, `"system"` for the
+    /// computer's own recogniser, or `None` for Juvo's model on this
+    /// computer.
     voice: Option<String>,
+    /// The user's languages the computer's own recogniser knows without the
+    /// network. Empty where there is none Juvo can use (Windows).
+    system_speech: Vec<SpeechLanguage>,
     /// Results and questions are also said out loud.
     speaks: bool,
     accounts: Vec<AccountRow>,
@@ -376,6 +383,7 @@ fn status(app: &AppHandle, accounts: &Accounts) -> AccountsStatus {
     AccountsStatus {
         using,
         voice,
+        system_speech: OsSpeech::new().languages(&settings.general.speech_languages),
         speaks: settings.voice.tts_enabled,
         accounts: rows(&settings, accounts, chatgpt_account(app, accounts)),
     }
@@ -626,9 +634,9 @@ pub fn accounts_use(
     Ok(status(&app, &accounts))
 }
 
-/// Chooses who turns speech into text: a connected provider that can, or
-/// `None` for the model on this computer. Juvo uses the change after a
-/// restart.
+/// Chooses who turns speech into text: a connected provider that can,
+/// `"system"` for the computer's own recogniser, or `None` for Juvo's model
+/// on this computer. Juvo uses the change after a restart.
 #[tauri::command]
 pub fn accounts_voice(
     app: AppHandle,
@@ -638,6 +646,16 @@ pub fn accounts_voice(
     let mut settings = load_settings(&app);
     match id {
         None => settings.models.speech = None,
+        // Stays on this computer: the cloud switch is not touched.
+        Some(id) if id == SYSTEM_SPEECH => {
+            if OsSpeech::new()
+                .languages(&settings.general.speech_languages)
+                .is_empty()
+            {
+                return Err("This computer cannot turn speech into text by itself.".into());
+            }
+            settings.models.speech = Some(id);
+        }
         Some(id) => {
             let found = accounts
                 .found

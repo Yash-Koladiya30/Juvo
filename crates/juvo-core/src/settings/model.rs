@@ -160,10 +160,15 @@ pub struct Models {
     pub idle_unload_secs: u32,
     /// Which model plans: a [`CloudProvider::id`], or `None` for Juvo's own.
     pub planner: Option<String>,
-    /// Who turns speech into text: a [`CloudProvider::id`], or `None` for
-    /// the model on this computer.
+    /// Who turns speech into text: a [`CloudProvider::id`], [`SYSTEM_SPEECH`]
+    /// for the computer's own recogniser, or `None` for Juvo's model on this
+    /// computer.
     pub speech: Option<String>,
 }
+
+/// [`Models::speech`] for the computer's own recogniser (Apple's, on this
+/// Mac only). No provider id has this form.
+pub const SYSTEM_SPEECH: &str = "system";
 
 impl Default for Models {
     fn default() -> Self {

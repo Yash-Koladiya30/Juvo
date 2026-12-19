@@ -4,5 +4,7 @@
 <dict>
   <key>NSMicrophoneUsageDescription</key>
   <string>Juvo listens while you hold its hotkey. What you say is turned into text on this Mac and is never saved.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>Juvo can use this Mac's own speech recognition to turn what you say into text. It runs on this Mac only and nothing is saved.</string>
 </dict>
 </plist>

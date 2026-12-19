@@ -3,7 +3,7 @@
 use std::ops::RangeInclusive;
 
 use super::hotkey::Hotkey;
-use super::model::{CloudProviderKind, Settings};
+use super::model::{CloudProviderKind, Settings, SYSTEM_SPEECH};
 use crate::mode::Mode;
 use crate::providers::BaseUrl;
 
@@ -125,7 +125,7 @@ impl Settings {
             }
         }
         if let Some(id) = &self.models.speech {
-            if !self.cloud.providers.iter().any(|p| p.id() == *id) {
+            if id != SYSTEM_SPEECH && !self.cloud.providers.iter().any(|p| p.id() == *id) {
                 issue(&mut out, "models.speech", "no such provider");
             }
         }
@@ -275,6 +275,18 @@ mod tests {
         s.models.planner = Some("ollama".into());
         assert!(s.repair().is_empty());
         assert_eq!(s.models.planner.as_deref(), Some("ollama"));
+    }
+
+    #[test]
+    fn the_computers_own_recogniser_is_a_valid_voice() {
+        let mut s = Settings::default();
+        s.models.speech = Some(SYSTEM_SPEECH.into());
+        assert!(s.repair().is_empty());
+        assert_eq!(s.models.speech.as_deref(), Some(SYSTEM_SPEECH));
+        // Any other unknown name is still reset.
+        s.models.speech = Some("nobody".into());
+        assert_eq!(s.repair().len(), 1);
+        assert_eq!(s.models.speech, None);
     }
 
     #[test]

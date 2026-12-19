@@ -61,7 +61,7 @@ function row(over: Partial<AccountRow>): AccountRow {
 }
 
 function accounts(using: string | null, rows: AccountRow[]): AccountsStatus {
-  return { using, voice: null, speaks: false, accounts: rows };
+  return { using, voice: null, system_speech: [], speaks: false, accounts: rows };
 }
 
 describe("what the panel says", () => {

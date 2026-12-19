@@ -9,6 +9,7 @@ mod keys;
 mod monitor;
 mod permissions;
 mod shortcuts;
+mod speech;
 mod system;
 
 pub use apps::MacApps;
@@ -18,6 +19,7 @@ pub use input::MacInput;
 pub use monitor::MacInputMonitor;
 pub use permissions::MacPermissions;
 pub use shortcuts::system_uses_hotkey;
+pub use speech::{ask_speech_permission, speech_permission, MacSpeech};
 pub use system::MacSystem;
 
 /// Moves a non-`Send` Objective-C object out of a completion handler.

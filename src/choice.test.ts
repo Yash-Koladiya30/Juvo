@@ -6,6 +6,7 @@ import type { SetupStatus } from "./setup";
 const accounts = (using: string | null): AccountsStatus => ({
   using,
   voice: null,
+  system_speech: [],
   speaks: false,
   accounts: [],
 });

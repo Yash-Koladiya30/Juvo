@@ -57,6 +57,7 @@ impl Permissions for MacPermissions {
                 // SAFETY: a valid media type constant.
                 microphone(unsafe { AVCaptureDevice::authorizationStatusForMediaType(audio()?) })
             }
+            Permission::SpeechRecognition => super::speech_permission(),
         })
     }
 
@@ -83,6 +84,7 @@ impl Permissions for MacPermissions {
                     AVCaptureDevice::requestAccessForMediaType_completionHandler(audio()?, &done)
                 };
             }
+            Permission::SpeechRecognition => super::ask_speech_permission(),
         }
         Ok(())
     }
@@ -119,6 +121,7 @@ mod tests {
             Permission::Accessibility,
             Permission::InputMonitoring,
             Permission::Microphone,
+            Permission::SpeechRecognition,
         ] {
             assert!(p.permission_status(x).is_ok(), "{x:?}");
         }

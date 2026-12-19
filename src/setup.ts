@@ -4,7 +4,8 @@
  */
 
 export type ModelRole = "planner" | "speech_to_text" | "wake_word";
-export type Permission = "Microphone" | "Accessibility" | "InputMonitoring" | "ScreenRecording";
+export type Permission =
+  "Microphone" | "Accessibility" | "InputMonitoring" | "ScreenRecording" | "SpeechRecognition";
 export type PermissionStatus = "Granted" | "Denied" | "NotDetermined" | "NotRequired";
 
 export interface ModelRow {
@@ -121,6 +122,10 @@ const PERMISSION_TEXT: Record<Permission, { title: string; why: string }> = {
   ScreenRecording: {
     title: "Screen Recording",
     why: "To see the screen while working on a request.",
+  },
+  SpeechRecognition: {
+    title: "Speech Recognition",
+    why: "To turn what you say into text with this Mac's own recogniser, on this Mac only.",
   },
 };
 

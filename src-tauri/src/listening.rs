@@ -11,13 +11,13 @@ use juvo_core::ears::{Dictation, DictationEvent, HoldTiming, PushToTalk, SpeechT
 use juvo_core::hardware;
 use juvo_core::models::{Downloader, Manifest, ModelRole};
 use juvo_core::platform::{
-    GlobalHotkey, OsHotkey, OsMicrophone, OsPermissions, Permission, Permissions, PlatformError,
-    PlatformResult,
+    GlobalHotkey, OsHotkey, OsMicrophone, OsPermissions, OsSpeech, Permission, Permissions,
+    PlatformError, PlatformResult,
 };
 use juvo_core::providers::connect_speech;
 use juvo_core::settings::secrets::provider_key;
 use juvo_core::settings::Hotkey;
-use juvo_core::settings::SpeechLanguage;
+use juvo_core::settings::{SpeechLanguage, SYSTEM_SPEECH};
 use juvo_core::stop::StopToken;
 use juvo_core::wake::{
     strip_wake_phrase, AnySpeech, WakeEvent, WakeListener, WakeTiming, WakeWord,
@@ -314,11 +314,18 @@ fn set_live(app: &AppHandle, speech: &Speech, on: bool) -> Result<bool, &'static
     Ok(false)
 }
 
-/// What turns speech into text: the service the user chose, or the model
-/// on this computer. Never one in place of the other: if the chosen one
-/// cannot be used, there is no speech until the user changes it in Setup.
+/// What turns speech into text: the service the user chose, the computer's
+/// own recogniser, or Juvo's model on this computer. A service is never
+/// replaced by something else, nor something else by a service: if the
+/// chosen one cannot be used, there is no speech until the user changes it
+/// in Setup. Before Juvo's model is downloaded, the computer's own
+/// recogniser hears instead, since it stays on this computer too.
 fn recogniser(app: &AppHandle, speech: &Speech) -> Option<Arc<dyn SpeechToText>> {
     let settings = crate::accounts::load_settings(app);
+    let languages = &settings.general.speech_languages;
+    if settings.models.speech.as_deref() == Some(SYSTEM_SPEECH) {
+        return system_speech(languages);
+    }
     if let Some(id) = &settings.models.speech {
         let provider = settings.cloud.providers.iter().find(|p| p.id() == *id)?;
         let accounts = app.try_state::<crate::accounts::Accounts>()?;
@@ -327,8 +334,23 @@ fn recogniser(app: &AppHandle, speech: &Speech) -> Option<Arc<dyn SpeechToText>>
         speech.remote.store(true, Ordering::SeqCst);
         return Some(Arc::new(stt));
     }
-    let (id, files) = models_dir(app).and_then(|root| speech_model(&root))?;
-    Some(Arc::new(LocalStt::load(id, files).ok()?))
+    let local = models_dir(app)
+        .and_then(|root| speech_model(&root))
+        .and_then(|(id, files)| LocalStt::load(id, files).ok());
+    match local {
+        Some(stt) => Some(Arc::new(stt)),
+        None => system_speech(languages),
+    }
+}
+
+/// The computer's own recogniser, when it knows one of the user's languages
+/// without the network.
+fn system_speech(languages: &[SpeechLanguage]) -> Option<Arc<dyn SpeechToText>> {
+    let os = OsSpeech::new();
+    if os.languages(languages).is_empty() {
+        return None;
+    }
+    Some(Arc::new(os))
 }
 
 /// Loads the speech models in the background, so the app opens at once.

@@ -109,15 +109,19 @@ pub fn speech_installed(app: &AppHandle) -> bool {
         .is_some()
 }
 
-fn permissions() -> Vec<PermissionRow> {
+/// The permissions to show. Speech Recognition only matters when the
+/// computer's own recogniser was chosen to hear.
+fn permissions(system_speech: bool) -> Vec<PermissionRow> {
     let os = OsPermissions::new();
     [
         Permission::Microphone,
         Permission::Accessibility,
         Permission::InputMonitoring,
         Permission::ScreenRecording,
+        Permission::SpeechRecognition,
     ]
     .into_iter()
+    .filter(|p| system_speech || *p != Permission::SpeechRecognition)
     .map(|permission| PermissionRow {
         permission,
         // A status that cannot be read is shown as not yet allowed.
@@ -150,7 +154,13 @@ pub fn setup_status(app: AppHandle, setup: State<'_, Setup>) -> SetupStatus {
     let downloading = setup.0.lock().unwrap_or_else(|e| e.into_inner()).is_some();
     SetupStatus {
         models,
-        permissions: permissions(),
+        permissions: permissions(
+            crate::accounts::load_settings(&app)
+                .models
+                .speech
+                .as_deref()
+                == Some(juvo_core::settings::SYSTEM_SPEECH),
+        ),
         downloading,
     }
 }
@@ -251,6 +261,9 @@ fn settings_link(permission: Permission) -> &'static str {
             Permission::ScreenRecording => {
                 "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
             }
+            Permission::SpeechRecognition => {
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_SpeechRecognition"
+            }
         }
     } else {
         match permission {
@@ -349,6 +362,7 @@ mod tests {
             Permission::Accessibility,
             Permission::InputMonitoring,
             Permission::ScreenRecording,
+            Permission::SpeechRecognition,
         ] {
             assert!(settings_link(p).contains(':'));
         }

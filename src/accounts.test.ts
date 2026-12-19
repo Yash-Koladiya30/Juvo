@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   firstAccounts,
+  languageList,
   renderAccounts,
   shownModel,
+  SYSTEM_SPEECH,
   type AccountRow,
   type AccountsActions,
   type AccountsStatus,
@@ -27,6 +29,7 @@ function status(over: Partial<AccountsStatus> = {}): AccountsStatus {
   return {
     using: null,
     voice: null,
+    system_speech: [],
     speaks: false,
     accounts: [
       account({ id: "chatgpt", kind: "chat_gpt" }),
@@ -229,10 +232,34 @@ describe("accounts", () => {
     };
     const { actions, press, labels } = draw(view);
     expect(labels()).not.toContain("Hear through OpenAI");
-    press("Hear on this computer");
+    press("Hear with Juvo's model");
     expect(actions.setVoice).toHaveBeenCalledWith(null);
     press("Restart Juvo to use this");
     expect(actions.restart).toHaveBeenCalledOnce();
+  });
+
+  it("offers this Mac's own speech where the Mac knows a language on device", () => {
+    const mac = draw(firstAccounts(status({ system_speech: ["english"] })));
+    expect(mac.root.textContent).toContain("This Mac's own speech");
+    expect(mac.root.textContent).toContain("No download, stays on this Mac. Hears English.");
+    mac.press("Hear with this Mac");
+    expect(mac.actions.setVoice).toHaveBeenCalledWith(SYSTEM_SPEECH);
+
+    // In use: no button for it, and the way back to Juvo's model.
+    const using = draw(firstAccounts(status({ voice: SYSTEM_SPEECH, system_speech: ["english"] })));
+    expect(using.labels()).not.toContain("Hear with this Mac");
+    using.press("Hear with Juvo's model");
+    expect(using.actions.setVoice).toHaveBeenCalledWith(null);
+
+    // Windows, or a Mac without such languages: not offered.
+    const none = draw(firstAccounts(status()));
+    expect(none.root.textContent).not.toContain("This Mac's own speech");
+  });
+
+  it("names the languages", () => {
+    expect(languageList(["english"])).toBe("English");
+    expect(languageList(["english", "hindi"])).toBe("English and Hindi");
+    expect(languageList([])).toBe("");
   });
 
   it("offers Codex: to get it, to sign in to it, and never a key or a sign-out", () => {

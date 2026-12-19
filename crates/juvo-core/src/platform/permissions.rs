@@ -10,6 +10,8 @@ pub enum Permission {
     Microphone,
     /// Listening for real user input (macOS Input Monitoring).
     InputMonitoring,
+    /// The computer's own speech recogniser (macOS Speech Recognition).
+    SpeechRecognition,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
