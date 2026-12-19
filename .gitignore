@@ -8,3 +8,6 @@ coverage/
 src-tauri/gen/schemas/
 bench/models/
 bench/timings/
+
+# Built hand-testing helper (tools/handtest/ui.swift)
+tools/handtest/ui

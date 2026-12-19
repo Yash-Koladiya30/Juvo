@@ -87,6 +87,13 @@ JUVO_SHOW_IN_CAPTURE=1 pnpm tauri dev
 Release builds ignore the variable. Capturing another app's windows needs Screen Recording
 permission for the terminal or IDE taking the screenshot.
 
+To check the running app by hand from a terminal or IDE that has Accessibility permission,
+`tools/handtest` has two helpers (build `ui` with the command at the top of `ui.swift`):
+`ui` lists Juvo's windows and elements, presses a button by its label and says who has the
+keyboard; `say.sh` types a request only when Juvo is in front and its own field has the
+keyboard, so keystrokes never land in another app or a password dialog. They are for checking
+by hand with the owner's permission, never for automated tests.
+
 Every rebuild of a development build is a new program to macOS, so the first keychain read
 after it (the account list in Setup) asks for the login keychain password again. Only the
 person at the Mac answers it; never type it from a script.
