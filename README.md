@@ -58,7 +58,34 @@ pnpm install
 pnpm tauri dev
 ```
 
-On a Mac, `tools/release/build-mac.sh` makes `Juvo.app` and a `.dmg`. The first time you open it, macOS asks you to allow it under System Settings → Privacy & Security.
+On a Mac, `tools/release/build-mac.sh` makes `Juvo.app` and a `.dmg`. Open the `.dmg` and drag Juvo to Applications.
+
+### Opening Juvo the first time (Mac)
+
+Juvo is not notarized by Apple yet, so macOS stops it once. Allow it like this:
+
+1. Open Juvo from Applications. macOS says it was not opened. Press **Done**.
+2. Open **System Settings → Privacy & Security** and scroll down to **Security**.
+3. Next to "Juvo was blocked to protect your Mac", press **Open Anyway**.
+4. In the question that follows, press **Open Anyway** again and confirm with your password or Touch ID.
+
+You do this once. After that Juvo opens like any other app.
+
+### Switching Juvo on in Privacy & Security
+
+Juvo's Setup shows which permissions are missing and has an **Allow** button for each. If macOS does not ask, or you said no earlier, switch them on yourself:
+
+1. Open **System Settings → Privacy & Security**.
+2. Open each of these in turn and switch **Juvo** on:
+   - **Microphone**
+   - **Accessibility**
+   - **Input Monitoring**
+   - **Screen & System Audio Recording** (called Screen Recording on older macOS)
+   - **Speech Recognition**, only if your Mac's own recogniser hears for Juvo
+3. If Juvo is not in a list, press **Allow** for that permission in Juvo's Setup first: that puts it there. In Accessibility and Input Monitoring you can also press **+** and choose Juvo from Applications.
+4. Back in Juvo, press **Restart Juvo**. Screen Recording and Input Monitoring only work after a restart.
+
+You can switch any of them off again in the same place; Setup then lists it as missing.
 
 ## Set up in five steps
 
@@ -97,7 +124,7 @@ Choose who turns your speech into text: your Mac's own recogniser (no download),
 
 ### 3. Downloads and permissions
 
-Juvo lists what it still needs and why. Press **Allow** next to a permission, then **Restart Juvo** if it asks.
+Juvo lists what it still needs and why. Press **Allow** next to a permission, then **Restart Juvo** if it asks. If one stays "Not allowed yet", [switch it on in Privacy & Security](#switching-juvo-on-in-privacy--security).
 
 | Permission         | Why Juvo needs it                                            |
 | ------------------ | ------------------------------------------------------------ |

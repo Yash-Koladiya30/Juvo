@@ -263,6 +263,14 @@ captures over `assets/readme/shots/{listening,working,confirm,done,teach,panel}.
 screen's look or wording changes, take its picture again. After `git pull`, run
 `pnpm install` first (the fonts changed on 2026-12-19).
 
+**A `.dmg` to download on GitHub (asked 2026-12-21, not published yet).** On the Mac that has
+the "Juvo Development" certificate (or after importing its `.p12` backup): run
+`tools/release/publish-mac.sh`. It builds, makes GitHub release `v<version>` and attaches the
+`.dmg`. Then add a "Download" line to the README's Install section pointing at
+`https://github.com/Yash-Koladiya30/Juvo/releases/latest`. The first Mac (16 GB M1, internal
+disk) has no such certificate; a release signed any other way makes every later version a
+different app to macOS.
+
 ### Before that
 
 **First: run the app for real** (owner, see the top of this file) and fix what shows up. All
