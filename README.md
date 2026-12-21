@@ -19,7 +19,7 @@
   <a href="#skills">Skills</a>
 </p>
 
-<p align="center"><img src="assets/readme/shots/working.jpg" width="820" alt="Juvo at work: its bar at the top of the screen lists the steps, and a blue halo with Juvo's pointer marks the Save button it is about to press."></p>
+<p align="center"><img src="assets/readme/shots/working.jpg" width="820" alt="Juvo at work on a Mac: its bar at the top of the screen lists the steps, and a blue halo with Juvo's pointer marks the Search button it is about to press on Wikipedia."></p>
 
 ## What you can say
 
@@ -125,7 +125,7 @@ Start in **Preview**: Juvo shows what it would do and changes nothing. Hold the 
 
 After Setup, Juvo lives in the menu bar (the notification area on Windows). A click on its icon opens its panel:
 
-<p align="center"><img src="assets/readme/shots/panel.jpg" width="760" alt="Juvo's panel under its menu-bar icon: Ready, a field to ask, the Live switch, the four modes, and Skills, Activity, Settings and Setup."></p>
+<p align="center"><img src="assets/readme/shots/panel.jpg" width="760" alt="Juvo's panel under its menu-bar icon, over a browser window: Ready, a field to ask, the Live switch, the four modes, and Skills, Activity, Settings and Setup."></p>
 
 ## Ask Juvo
 
@@ -155,7 +155,7 @@ The **Juvo Bar** slides in at the top of the screen. It shows what Juvo hears, t
 
 Change the mode in the bar or the panel, or say "Juvo, teach me".
 
-<p align="center"><img src="assets/readme/shots/teach.jpg" width="820" alt="Teach mode: a halo around the Name field, a numbered badge and a caption that says what to type. Juvo does not type it."></p>
+<p align="center"><img src="assets/readme/shots/teach.jpg" width="820" alt="Teach mode: a halo around Wikipedia's search field, a numbered badge and a caption that says what to type. Juvo does not type it."></p>
 
 ## The Spark, Juvo's pointer
 
@@ -184,7 +184,7 @@ Right before each step, a blue **Focus Halo** breathes once around the button or
 - **What you ask for by name runs at once.** "Close tab" closes the tab; the question is for steps Juvo chose itself.
 - **Password fields are never read**, and are blacked out in anything a model sees.
 
-<p align="center"><img src="assets/readme/shots/confirm.jpg" width="820" alt="Juvo asks first: Click Delete account? with the buttons Do it and Cancel. The halo marks the button, and the Spark shows a ring while it waits."></p>
+<p align="center"><img src="assets/readme/shots/confirm.jpg" width="820" alt="Juvo asks first: Click Publish changes? with the buttons Do it and Cancel. The halo marks the button on the page, and the Spark shows a ring while it waits."></p>
 
 Everything Juvo does is kept in a local **Activity** log: what it did and where, never what was on the screen, typed or said. You can search, export and delete it.
 
@@ -194,7 +194,7 @@ Everything Juvo does is kept in a local **Activity** log: what it did and where,
 
 When Juvo finishes a task of several steps, the bar offers **Save as Skill**. Ask the same way next time and Juvo does it again without working it out. Risky steps still ask first.
 
-<p align="center"><img src="assets/readme/shots/done.jpg" width="820" alt="A finished task in the bar: Filled in your name and saved the profile, its two steps, and a Save as Skill button."></p>
+<p align="center"><img src="assets/readme/shots/done.jpg" width="820" alt="A finished task in the bar: Searched Wikipedia for coconut, its two steps, and a Save as Skill button. The browser shows the Coconut article."></p>
 
 In the **Skills** tab you can rename a skill, change the words that start it, read every step, run, export or delete it, and add a skill someone gave you after reading what it does.
 
