@@ -95,6 +95,8 @@ exFAT has no symlinks. Git, ESLint and Vitest ignore those files. Two things nee
 - M6 Ship: providers and sign-ins, and test builds signed with the "Juvo Development"
   certificate. No notarization, no Windows installer, no auto-update.
 - Windows: only compiled and tested by CI, never run on a real screen.
+- README (2026-12-21): a guide for users with pictures of the screens. GitHub's About has a
+  description and topics.
 
 ## What happened on 2026-12-18 (one long session on the 16 GB M1)
 
@@ -170,6 +172,10 @@ Owner's standing wishes from this session:
 - Fonts (owner's pick, 2026-12-19): Great Vibes only for the name "Juvo", Josefin Sans for
   headings, Jost for all other text, IBM Plex Mono for plans and logs (SPEC §8.1), in the app
   and in the README pictures (`node tools/readme/build.mjs`).
+- The README is for users (2026-12-21): how to install, set up and use Juvo, with pictures.
+  No developer caveats there ("not tried on Windows", status tables); those stay in this file
+  and in the PLAN. Pictures of Juvo at work must show a Mac desktop with a real app or website
+  behind the bar, never Juvo's own test page.
 - "Do not think about privacy here, build it": the owner overrode my privacy objections for
   recent requests and Live mode. Still say plainly on screen what is kept and what is sent.
 - "Build everything that is missing, and test it yourself before I test": Claude should start
@@ -247,6 +253,16 @@ press buttons and type. Check first with `screencapture -x` that the permission 
 
 Never type the owner's passwords or approve account access for them.
 
+**README screenshots (2026-12-21).** `tools/shots/build.sh` takes them all; one again with
+`tools/shots/build.sh <name>`. They are the app's real pages with made-up data, not captures
+of Juvo running: this Mac's IDE has no Screen Recording permission. The six desktop pictures
+use a browser window of the tool's own on Wikipedia, and scripted steps. To replace them with
+real captures: give the IDE Screen Recording, install a planner (or connect an account), run
+`JUVO_SHOW_IN_CAPTURE=1 pnpm tauri dev`, ask Juvo for the same task over Chrome, and save the
+captures over `assets/readme/shots/{listening,working,confirm,done,teach,panel}.jpg`. When a
+screen's look or wording changes, take its picture again. After `git pull`, run
+`pnpm install` first (the fonts changed on 2026-12-19).
+
 ### Before that
 
 **First: run the app for real** (owner, see the top of this file) and fix what shows up. All
@@ -319,7 +335,8 @@ Other crates:
   `bar-window.ts` (its own window), `overlay.ts` + `spark.ts` (drawings over other apps),
   `choice.ts`, `accounts.ts`, `setup.ts`, `tryout.ts` (the Setup tab), `sky.ts` (the scene),
   `activity.ts`, `settings.ts`. Pages: `index.html`, `bar.html`, `overlay.html`, `fixture.html`.
-- `tools/readme/build.mjs` (README pictures), `tools/mascot/build.mjs` (3D mascot).
+- `tools/readme/build.mjs` (README drawings), `tools/shots/build.sh` (README screenshots, see
+  `tools/shots/README.md`), `tools/mascot/build.mjs` (3D mascot).
 
 ## Things not yet verified at runtime
 

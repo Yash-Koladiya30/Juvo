@@ -11,6 +11,14 @@
 </p>
 
 <p align="center">
+  <img src="https://img.shields.io/badge/licence-MIT-3EB6FF" alt="Licence: MIT">
+  <img src="https://img.shields.io/badge/macOS-13%2B-0B7FD1" alt="macOS 13 or later">
+  <img src="https://img.shields.io/badge/Windows-10%20%C2%B7%2011-0B7FD1" alt="Windows 10 and 11">
+  <img src="https://img.shields.io/badge/speaks-English%20%C2%B7%20%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80-0B1220" alt="Speaks English and Hindi">
+  <img src="https://img.shields.io/badge/runs-on%20your%20computer-0B1220" alt="Runs on your computer">
+</p>
+
+<p align="center">
   <a href="#install">Install</a> ·
   <a href="#set-up-in-five-steps">Set up</a> ·
   <a href="#ask-juvo">Ask</a> ·
