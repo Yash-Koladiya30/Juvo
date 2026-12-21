@@ -3,18 +3,18 @@
 Read this first when resuming on any machine. If the owner just says "continue", follow
 "How to resume" below and then the work loop in `CLAUDE.md`.
 
-Last updated: 2026-12-20 (night).
+Last updated: 2026-12-21.
 
 ## Owner: start here on the next computer (Hinglish)
 
 1. Naye computer par project lijiye: `git clone https://github.com/Yash-Koladiya30/Juvo.git`
    (pehle se hai to us folder mein `git pull`).
 2. Claude Code kholiye aur likhiye: **continue**. Baaki setup Claude is file se dekh lega.
-3. Is din kya-kya hua, woh neeche "What happened on 2026-12-18" mein hai. Pehle woh padh lijiye.
+3. Abhi kya try karna hai, woh neeche "Next step" mein sabse upar hai.
 4. Yeh cheezein sirf aap kar sakte hain:
-   - **App ko pehli baar chalana.** Ab tak app ek baar bhi asli screen par nahi chali. Mac par:
-     `tools/release/build-mac.sh`, phir `target/release/bundle/macos/Juvo.app` kholiye
-     (ya `pnpm tauri dev`). Setup screen aayegi. Jo galat dikhe woh Claude ko bataiye.
+   - **App chalana aur try karna.** Mac par Claude se kahiye "Juvo chala do", ya khud
+     `pnpm tauri dev`. Naye Mac par permissions (Microphone, Accessibility, Input Monitoring,
+     Screen Recording) dobara deni hongi: Setup → Permissions → Allow, phir "Restart Juvo".
    - **"Juvo Development" certificate ka backup:** Keychain Access → My Certificates →
      "Juvo Development" → Export. Password wali `.p12` file kisi safe jagah rakhiye (repo
      mein kabhi nahi). Iske bina yeh Mac kharab hua to testers ko har permission dobara
@@ -24,7 +24,8 @@ Last updated: 2026-12-20 (night).
      Windows wale tests chala kar result batayein.
    - **32 GB RAM wala computer ho to:** `bench/README.md` ke tests chalayein (T3).
 5. Jo GitHub par nahi hai, isliye naye computer par dobara karna hoga: AI models ka download
-   (app ke Setup se, ya `juvo-bench download ...`), sign in, aur API keys.
+   (app ke Setup se, ya `juvo-bench download ...`), sign in, API keys, aur Juvo ki apni
+   settings, notes aur Skills (yeh sirf usi computer par rehte hain).
 
 Poori kaam ki list: `docs/PLAN.md`.
 
@@ -55,6 +56,12 @@ exFAT has no symlinks. Git, ESLint and Vitest ignore those files. Two things nee
   `hdiutil detach /dev/diskN -force`, then attach it again. A local, untracked
   `.cargo/config.toml` points `build.target-dir` at `/Volumes/JuvoBuild/target`. The image
   only holds build output and can be deleted at any time.
+- That same local `.cargo/config.toml` also names `tools/dev-sign/run.sh` as the runner, by full
+  path. Neither it nor the build image is in Git. On a new Mac set the signing up as
+  `docs/TESTING.md` says; without it everything still builds, but macOS asks for permissions
+  and the keychain again after each rebuild. If this drive is plugged into a computer that has
+  no `JuvoBuild` image mounted, mount it or remove the `target-dir` line; on Windows delete
+  the file.
 - If a build says `capabilities/._default.json` is not valid UTF-8, run
   `find src-tauri -name '._*' -delete`.
 
@@ -75,19 +82,19 @@ exFAT has no symlinks. Git, ESLint and Vitest ignore those files. Two things nee
 
 ## Progress
 
-- M0 Foundation: done. CI green on macOS and Windows up to `674fe2f` (that includes the bar's
-  window, the menu-bar icon, the Spark, the sky scene and hearing through an account). The run
-  for `3454bbc` (the four items under "Next step") was still going when this was written, so
-  check the Actions page first.
-- M1 Eyes & Hands: done.
+- CI green on macOS and Windows at `79b9e63` (2026-12-20).
+- M0 Foundation, M1 Eyes & Hands: done.
 - M2 Brain: done except the bench suite on T3 hardware.
-- M3 Voice: push-to-talk, speech-to-text (on the computer, or through an OpenAI key or
-  OpenRouter), wake word done. Spoken replies (TTS) not built.
-- M4 UI: everything is built but nothing is ticked except Teach, the confirm card and the
-  activity viewer, because **the app has never been run on a real screen**.
-- M5 Skills: not started.
-- M6 Ship: providers, ChatGPT and OpenRouter sign-in, the account screen and an ad-hoc signed
-  test `.dmg` exist. No notarization, no Windows installer, no auto-update.
+- M3 Voice: push-to-talk (Ctrl+Space, Fn, Right Option twice), speech-to-text (Juvo's model,
+  the Mac's own recogniser, an OpenAI key or OpenRouter), wake word, Live mode and spoken
+  replies are built. Left: early transcription, and hearing the spoken replies once.
+- M4 UI: built and used on a real Mac since 2026-12-19. Tasks stay unticked until the owner has
+  walked through them.
+- M5 Skills: saving, matching, replay and the Skills tab are built; parameters and offering to
+  update a skill are not.
+- M6 Ship: providers and sign-ins, and test builds signed with the "Juvo Development"
+  certificate. No notarization, no Windows installer, no auto-update.
+- Windows: only compiled and tested by CI, never run on a real screen.
 
 ## What happened on 2026-12-18 (one long session on the 16 GB M1)
 
