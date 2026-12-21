@@ -11,3 +11,4 @@ bench/timings/
 
 # Built hand-testing helper (tools/handtest/ui.swift)
 tools/handtest/ui
+src-tauri/windows-dlls/

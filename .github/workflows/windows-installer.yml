@@ -1,0 +1,107 @@
+# Builds the Windows installer (.exe), installs it on the build machine and
+# checks that Juvo starts. Started by hand; it publishes nothing. The installer
+# is kept as the run's artifact, for tools/release/publish-mac.sh to put on the
+# release next to the .dmg. See docs/TESTING.md, "Publishing a release".
+name: Windows installer
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: installer
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Its build downloads the speech DLLs, which must exist before Tauri
+      # looks for the files to put in the installer.
+      - name: Build the speech library
+        run: cargo build --release -p juvo-speech
+
+      # Juvo needs the speech DLLs next to it, and Microsoft's C++ runtime,
+      # which a new Windows does not have.
+      - name: Collect the DLLs
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = 'src-tauri/windows-dlls'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item target/sherpa-onnx-prebuilt/*/lib/*.dll $dir
+          $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products * -property installationPath
+          $crt = Get-ChildItem "$vs/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT" -Directory |
+            Sort-Object FullName | Select-Object -Last 1
+          Copy-Item "$crt/msvcp140*.dll", "$crt/vcruntime140*.dll" $dir
+          foreach ($need in 'sherpa-onnx-c-api.dll', 'onnxruntime.dll', 'vcruntime140.dll', 'msvcp140.dll') {
+            if (-not (Test-Path "$dir/$need")) { throw "$need is missing" }
+          }
+          $resources = @{}
+          Get-ChildItem $dir -Filter *.dll | ForEach-Object { $resources["windows-dlls/$($_.Name)"] = $_.Name }
+          @{ bundle = @{ resources = $resources } } | ConvertTo-Json -Depth 5 |
+            Set-Content src-tauri/windows-dlls/bundle.json
+          Get-Content src-tauri/windows-dlls/bundle.json
+
+      - name: Build the installer
+        run: pnpm tauri build --bundles nsis --config src-tauri/windows-dlls/bundle.json
+
+      - name: Install it and start Juvo
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Get-ChildItem target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          $done = Start-Process $setup.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($done.ExitCode -ne 0) { throw "The installer ended with $($done.ExitCode)" }
+          $folder = "$env:LOCALAPPDATA/Juvo"
+          Get-ChildItem $folder | Format-Table Name, Length
+          foreach ($dll in Get-ChildItem src-tauri/windows-dlls/*.dll) {
+            if (-not (Test-Path "$folder/$($dll.Name)")) { throw "$($dll.Name) was not installed" }
+          }
+          # From another folder, so nothing in the build folder can help it.
+          $app = Start-Process "$folder/juvo-app.exe" -WorkingDirectory $env:TEMP -PassThru
+          Start-Sleep 25
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $shot = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+          [System.Drawing.Graphics]::FromImage($shot).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+          $shot.Save("$PWD/juvo-started.png")
+          if ($app.HasExited) { throw "Juvo ended by itself with $($app.ExitCode)" }
+          "Juvo runs: $([int]($app.WorkingSet64 / 1MB)) MB, window '$($app.MainWindowTitle)'"
+          Stop-Process $app
+          # One fixed name, so a link to the newest release never changes.
+          Copy-Item $setup.FullName Juvo-windows-x64-setup.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: Juvo-windows-x64-setup.exe
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: started
+          path: juvo-started.png
+          if-no-files-found: ignore
