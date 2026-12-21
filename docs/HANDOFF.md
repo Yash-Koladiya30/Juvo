@@ -264,8 +264,8 @@ captures over `assets/readme/shots/{listening,working,confirm,done,teach,panel}.
 screen's look or wording changes, take its picture again. After `git pull`, run
 `pnpm install` first (the fonts changed on 2026-12-19).
 
-**Downloads on GitHub (2026-12-21).** The README's Install section links to the `.dmg` and the
-Windows `.exe` of the newest release. How to publish the next one: `docs/TESTING.md`,
+**Downloads on GitHub (2026-12-21).** The README's buttons (under the title and in Download,
+drawn by `tools/readme/build.mjs`) link to the `.dmg` and the Windows `.exe` of the newest release. How to publish the next one: `docs/TESTING.md`,
 "Publishing a release". Mac builds must come from the Mac with the "Juvo Development"
 certificate (the second machine, on the exFAT drive; the first Mac does not have it): a release
 signed any other way makes every later version a different app to macOS. The `.dmg` is for Apple

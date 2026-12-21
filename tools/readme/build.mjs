@@ -245,10 +245,101 @@ const modes = (t) =>
     270,
   );
 
+const SYSTEMS = {
+  mac: {
+    name: "Mac",
+    needs: ["Apple silicon (M1 or later)", "macOS 13 or later"],
+    file: ".dmg",
+    // A laptop, in a square of 48.
+    icon: (c) =>
+      `<rect x="8" y="9" width="32" height="22" rx="3" fill="none" stroke="${c}" stroke-width="3.5"/>` +
+      `<rect x="2" y="35" width="44" height="5" rx="2.5" fill="${c}"/>`,
+  },
+  windows: {
+    name: "Windows",
+    needs: ["Windows 10 or 11", "64-bit PC"],
+    file: ".exe",
+    // A window with four panes.
+    icon: (c) =>
+      [6, 25.5]
+        .flatMap((x) => [6, 25.5].map((y) => [x, y]))
+        .map(([x, y]) => `<rect x="${x}" y="${y}" width="16.5" height="16.5" rx="2" fill="${c}"/>`)
+        .join(""),
+  },
+};
+
+const place = (drawing, x, y, size) =>
+  `<svg x="${num(x)}" y="${num(y)}" width="${size}" height="${size}" viewBox="0 0 48 48">${drawing}</svg>`;
+
+const arrow = (c) =>
+  `<path d="M24 7v23M13.5 20.5 24 31l10.5-10.5M9 40h30" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+/** A picture without the page behind it: these sit side by side as links. */
+function bare(w, h, title, body) {
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img">` +
+    `<title>${title}</title>${body}</svg>\n`
+  );
+}
+
+/** The button under the title. */
+const button = (system) => (t) => {
+  const { name, icon } = SYSTEMS[system];
+  const W = 340;
+  const H = 84;
+  const words = `Download for ${name}`;
+  const left = (W - (36 + 14 + width(words, 23, "strong"))) / 2;
+  return bare(
+    W,
+    H,
+    words,
+    `<rect width="${W}" height="${H}" rx="${H / 2}" fill="${t.accent}"/>` +
+      place(icon(t.onAccent), left, 24, 36) +
+      text(words, left + 50, 50, 23, "strong", t.onAccent),
+  );
+};
+
+/** The card in the Download section; all of it is the link. */
+const download = (system) => (t) => {
+  const { name, needs, file, icon } = SYSTEMS[system];
+  const W = 400;
+  const H = 330;
+  const c = W / 2;
+  const words = `Download ${file}`;
+  const left = (W - (30 + 14 + width(words, 24, "strong"))) / 2;
+  return bare(
+    W,
+    H,
+    `Download Juvo for ${name}`,
+    `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="26" fill="${t.page}" stroke="${t.line}" stroke-width="2"/>` +
+      `<circle cx="${c}" cy="66" r="38" fill="${t.raised}" stroke="${t.accent}" stroke-width="2"/>` +
+      place(icon(t.accent), c - 20, 46, 40) +
+      text(`Juvo for ${name}`, c, 146, 31, "heading", t.text, { anchor: "middle" }) +
+      text(needs[0], c, 178, 18, "ui", t.soft, { anchor: "middle" }) +
+      text(needs[1], c, 203, 18, "ui", t.soft, { anchor: "middle" }) +
+      `<rect x="28" y="230" width="${W - 56}" height="72" rx="36" fill="${t.accent}"/>` +
+      place(arrow(t.onAccent), left, 251, 30) +
+      text(words, left + 44, 274, 24, "strong", t.onAccent),
+  );
+};
+
+const PICTURES = {
+  hero,
+  flow,
+  choice,
+  modes,
+  "button-mac": button("mac"),
+  "button-windows": button("windows"),
+  "download-mac": download("mac"),
+  "download-windows": download("windows"),
+};
+
 mkdirSync(out, { recursive: true });
-for (const [name, draw] of Object.entries({ hero, flow, choice, modes })) {
+let count = 0;
+for (const [name, draw] of Object.entries(PICTURES)) {
   for (const [theme, t] of Object.entries(THEMES)) {
     writeFileSync(join(out, `${name}-${theme}.svg`), draw(t));
+    count += 1;
   }
 }
-console.log(`wrote 8 pictures to ${out}`);
+console.log(`wrote ${count} pictures to ${out}`);

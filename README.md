@@ -11,6 +11,11 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Yash-Koladiya30/Juvo/releases/latest/download/Juvo-mac-apple-silicon.dmg"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/button-mac-dark.svg"><img src="assets/readme/button-mac-light.svg" width="300" alt="Download Juvo for Mac"></picture></a>&nbsp;&nbsp;
+  <a href="https://github.com/Yash-Koladiya30/Juvo/releases/latest/download/Juvo-windows-x64-setup.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/button-windows-dark.svg"><img src="assets/readme/button-windows-light.svg" width="300" alt="Download Juvo for Windows"></picture></a>
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/licence-MIT-3EB6FF" alt="Licence: MIT">
   <img src="https://img.shields.io/badge/macOS-13%2B-0B7FD1" alt="macOS 13 or later">
   <img src="https://img.shields.io/badge/Windows-10%20%C2%B7%2011-0B7FD1" alt="Windows 10 and 11">
@@ -19,7 +24,7 @@
 </p>
 
 <p align="center">
-  <a href="#install">Download</a> ·
+  <a href="#download">Download</a> ·
   <a href="#set-up-in-five-steps">Set up</a> ·
   <a href="#ask-juvo">Ask</a> ·
   <a href="#the-spark-juvos-pointer">The Spark</a> ·
@@ -46,12 +51,14 @@
   <img src="assets/readme/flow-light.svg" width="100%" alt="How a request runs: 1 Listen, by voice or typing. 2 Understand, instantly or with a plan. 3 Plan, in steps you can read. 4 Act, with one halo per step. 5 Verify, by looking again. 6 Report, in one line.">
 </picture>
 
-## Install
+## Download
 
-| Your computer                                               | Download                                                                                                                   |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| **Mac** with Apple silicon (M1 or later), macOS 13 or later | [**Juvo for Mac** (.dmg)](https://github.com/Yash-Koladiya30/Juvo/releases/latest/download/Juvo-mac-apple-silicon.dmg)     |
-| **Windows** 10 or 11, 64-bit                                | [**Juvo for Windows** (.exe)](https://github.com/Yash-Koladiya30/Juvo/releases/latest/download/Juvo-windows-x64-setup.exe) |
+Free and open source. Pick your computer:
+
+<p align="center">
+  <a href="https://github.com/Yash-Koladiya30/Juvo/releases/latest/download/Juvo-mac-apple-silicon.dmg"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/download-mac-dark.svg"><img src="assets/readme/download-mac-light.svg" width="390" alt="Download Juvo for Mac (.dmg). Needs Apple silicon, M1 or later, and macOS 13 or later."></picture></a>&nbsp;&nbsp;
+  <a href="https://github.com/Yash-Koladiya30/Juvo/releases/latest/download/Juvo-windows-x64-setup.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/download-windows-dark.svg"><img src="assets/readme/download-windows-light.svg" width="390" alt="Download Juvo for Windows (.exe). Needs Windows 10 or 11, 64-bit."></picture></a>
+</p>
 
 - **Mac:** open the `.dmg` and drag Juvo to Applications. Then [open it the first time](#opening-juvo-the-first-time-mac).
 - **Windows:** open the `.exe` and follow the steps. Juvo is not signed yet, so if Windows says "Windows protected your PC", press **More info**, then **Run anyway**.
