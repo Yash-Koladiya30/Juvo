@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="#install">Install</a> ·
+  <a href="#install">Download</a> ·
   <a href="#set-up-in-five-steps">Set up</a> ·
   <a href="#ask-juvo">Ask</a> ·
   <a href="#the-spark-juvos-pointer">The Spark</a> ·
@@ -48,17 +48,15 @@
 
 ## Install
 
-There is no installer to download yet. Build Juvo from its source:
+| Your computer                                               | Download                                                                                                                   |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **Mac** with Apple silicon (M1 or later), macOS 13 or later | [**Juvo for Mac** (.dmg)](https://github.com/Yash-Koladiya30/Juvo/releases/latest/download/Juvo-mac-apple-silicon.dmg)     |
+| **Windows** 10 or 11, 64-bit                                | [**Juvo for Windows** (.exe)](https://github.com/Yash-Koladiya30/Juvo/releases/latest/download/Juvo-windows-x64-setup.exe) |
 
-```sh
-# Needs Rust (stable), Node 24, pnpm 10 and cmake.
-git clone https://github.com/Yash-Koladiya30/Juvo.git
-cd Juvo
-pnpm install
-pnpm tauri dev
-```
+- **Mac:** open the `.dmg` and drag Juvo to Applications. Then [open it the first time](#opening-juvo-the-first-time-mac).
+- **Windows:** open the `.exe` and follow the steps. Juvo is not signed yet, so if Windows says "Windows protected your PC", press **More info**, then **Run anyway**.
 
-On a Mac, `tools/release/build-mac.sh` makes `Juvo.app` and a `.dmg`. Open the `.dmg` and drag Juvo to Applications.
+Older versions are on the [releases page](https://github.com/Yash-Koladiya30/Juvo/releases).
 
 ### Opening Juvo the first time (Mac)
 
@@ -250,6 +248,17 @@ Both stay on your computer, are listed in Settings, and can be forgotten there. 
 ## For developers
 
 Tauri 2 shell, a Rust core, a TypeScript UI. Local models run on llama.cpp and sherpa-onnx.
+
+To build Juvo from its source you need Rust (stable), Node 24, pnpm 10 and cmake:
+
+```sh
+git clone https://github.com/Yash-Koladiya30/Juvo.git
+cd Juvo
+pnpm install
+pnpm tauri dev
+```
+
+The checks:
 
 ```sh
 cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test

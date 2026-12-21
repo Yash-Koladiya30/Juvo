@@ -132,6 +132,24 @@ back it up once (Keychain Access → My Certificates → "Juvo Development" → 
 password-protected `.p12` kept somewhere safe, never in the repo) and import that on any other
 Mac that builds releases.
 
+### Publishing a release
+
+The README's download links point at the newest release, so both files go up together:
+
+1. Set the new version in `src-tauri/tauri.conf.json` (and `Cargo.toml`, `package.json`), commit
+   and push.
+2. Build the Windows installer on GitHub. The run also installs it and checks that Juvo starts;
+   its `started` artifact is a picture of that screen.
+   ```sh
+   gh workflow run windows-installer.yml --ref main
+   gh run watch
+   gh run download <run id> -n windows-installer -D <folder>
+   ```
+3. On the Mac with the "Juvo Development" certificate:
+   `tools/release/publish-mac.sh <folder>/Juvo-windows-x64-setup.exe`
+
+The installer is not signed, so SmartScreen warns about it.
+
 ## Windows compile check without CI
 
 ```sh

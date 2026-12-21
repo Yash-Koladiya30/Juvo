@@ -93,7 +93,8 @@ exFAT has no symlinks. Git, ESLint and Vitest ignore those files. Two things nee
 - M5 Skills: saving, matching, replay and the Skills tab are built; parameters and offering to
   update a skill are not.
 - M6 Ship: providers and sign-ins, and test builds signed with the "Juvo Development"
-  certificate. No notarization, no Windows installer, no auto-update.
+  certificate, and a Windows installer built by GitHub Actions (not signed). No notarization, no
+  auto-update.
 - Windows: only compiled and tested by CI, never run on a real screen.
 - README (2026-12-21): a guide for users with pictures of the screens. GitHub's About has a
   description and topics.
@@ -263,13 +264,13 @@ captures over `assets/readme/shots/{listening,working,confirm,done,teach,panel}.
 screen's look or wording changes, take its picture again. After `git pull`, run
 `pnpm install` first (the fonts changed on 2026-12-19).
 
-**A `.dmg` to download on GitHub (asked 2026-12-21, not published yet).** On the Mac that has
-the "Juvo Development" certificate (or after importing its `.p12` backup): run
-`tools/release/publish-mac.sh`. It builds, makes GitHub release `v<version>` and attaches the
-`.dmg`. Then add a "Download" line to the README's Install section pointing at
-`https://github.com/Yash-Koladiya30/Juvo/releases/latest`. The first Mac (16 GB M1, internal
-disk) has no such certificate; a release signed any other way makes every later version a
-different app to macOS.
+**Downloads on GitHub (2026-12-21).** The README's Install section links to the `.dmg` and the
+Windows `.exe` of the newest release. How to publish the next one: `docs/TESTING.md`,
+"Publishing a release". Mac builds must come from the Mac with the "Juvo Development"
+certificate (the second machine, on the exFAT drive; the first Mac does not have it): a release
+signed any other way makes every later version a different app to macOS. The `.dmg` is for Apple
+silicon only. The `.exe` was installed and started on GitHub's build machine, not yet on a real
+PC.
 
 ### Before that
 
@@ -300,7 +301,7 @@ one commit each. Tick them off here as they land:
 4. [ ] Hearing through a Gemini key (their sound guide moved to a new API: read it first).
 5. [ ] MCP server; the phone remote (SPEC §1.2 must change first).
 6. [ ] Accessibility pass; user docs, privacy notice, Hindi UI text.
-7. [ ] Real auto-update and the Windows installer (both need a first release to test against).
+7. [ ] Real auto-update (needs a release to test against).
 
 Cannot be done from here, whoever asks: notarization (needs the owner's Apple Developer ID),
 the 32 GB benchmark (needs that machine), better Hindi and wake-word hearing (needs recordings
