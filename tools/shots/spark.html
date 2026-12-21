@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>The Spark</title>
+    <link rel="stylesheet" href="/src/overlay.css" />
+    <style>
+      html,
+      body {
+        background: linear-gradient(160deg, #cfe6f7 0%, #a9d2ef 100%);
+        pointer-events: auto;
+      }
+      #sheet {
+        height: 100%;
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        align-items: center;
+        justify-items: center;
+      }
+      figure {
+        margin: 0;
+        display: grid;
+        gap: 22px;
+        justify-items: center;
+        color: #0b1220;
+        font-size: 15px;
+        font-weight: 500;
+      }
+      /* In a row here, not flying over the screen. */
+      figure #spark {
+        position: relative;
+        left: auto !important;
+        top: auto !important;
+        margin: 0;
+        transition: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="sheet"></div>
+    <script type="module" src="./spark-sheet.ts"></script>
+  </body>
+</html>

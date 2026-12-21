@@ -11,25 +11,26 @@
 </p>
 
 <p align="center">
-  <a href="#try-it">Try it</a> ·
-  <a href="#you-choose-who-does-the-thinking">Your choice</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#set-up-in-five-steps">Set up</a> ·
+  <a href="#ask-juvo">Ask</a> ·
+  <a href="#the-spark-juvos-pointer">The Spark</a> ·
   <a href="#you-stay-in-charge">Safety</a> ·
-  <a href="#where-it-stands">Status</a> ·
-  <a href="docs/SPEC.md">Spec</a>
+  <a href="#skills">Skills</a>
 </p>
 
-> [!WARNING]
-> Juvo is in development. There is no release yet, and it has not been tried on a real Windows machine.
-> See [Where it stands](#where-it-stands).
+<p align="center"><img src="assets/readme/shots/working.jpg" width="820" alt="Juvo at work: its bar at the top of the screen lists the steps, and a blue halo with Juvo's pointer marks the Save button it is about to press."></p>
 
-## Say it
+## What you can say
 
 | You say                                                 | Juvo                                                   |
 | ------------------------------------------------------- | ------------------------------------------------------ |
 | "Mute." · "Volume to 30." · "Open Spotify."             | Does it at once. No model is asked.                    |
+| "Quit Chrome." · "Close the calculator."                | Asks the app to quit, the way its own Quit does.       |
 | "Open Settings and turn on dark mode."                  | Plans the steps, shows them, does them, checks them.   |
 | "Copy the totals from this sheet into an email to Sam." | Does the work, then **asks before sending**.           |
 | "Show me how to add a page number in Word."             | Points at each step and lets you do it (Teach mode).   |
+| "Remember that my manager is Sam."                      | Keeps it as a note for later requests.                 |
 | "स्क्रीनशॉट लो"                                           | Takes a screenshot. English and Hindi are both spoken. |
 
 <picture>
@@ -37,41 +38,9 @@
   <img src="assets/readme/flow-light.svg" width="100%" alt="How a request runs: 1 Listen, by voice or typing. 2 Understand, instantly or with a plan. 3 Plan, in steps you can read. 4 Act, with one halo per step. 5 Verify, by looking again. 6 Report, in one line.">
 </picture>
 
-## You choose who does the thinking
+## Install
 
-Juvo asks once, on first start. There is no hidden default, and Juvo has no servers of its own.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/choice-dark.svg">
-  <img src="assets/readme/choice-light.svg" width="100%" alt="Start fast: use your own account, a ChatGPT plan, OpenRouter or an API key. Ready in about two minutes; screen content goes to that company. Keep it private: run on this computer. Free, offline, no account, one 2.7 GB download; nothing leaves this computer.">
-</picture>
-
-| Way                         | How you connect                              | Who pays     |
-| --------------------------- | -------------------------------------------- | ------------ |
-| This computer               | One download                                 | Nobody       |
-| ChatGPT plan                | Sign in on OpenAI's page                     | Your plan    |
-| OpenRouter                  | Sign in on OpenRouter's page                 | Your credits |
-| Claude, OpenAI, Gemini      | Your API key, kept in the system keychain    | Your key     |
-| Ollama, LM Studio and alike | Found by itself when running on your machine | Nobody       |
-
-Your voice is turned into text on your computer, unless you pick an account to hear for you (an OpenAI key or OpenRouter can). The Juvo Bar always shows where a request goes.
-
-## You stay in charge
-
-- **Stop at once.** Press <kbd>Esc</kbd> twice, or say "Juvo, stop".
-- **Touch the mouse or keyboard and Juvo pauses.** You decide whether it carries on.
-- **It asks first** before sending, deleting, paying, signing in, or closing anything. No answer in 10 seconds means no.
-- **Password fields are never read**, and are blacked out in anything a model sees.
-- **A local activity log** records what Juvo did, never what was on the screen, typed or said. You can read, export and delete it.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/modes-dark.svg">
-  <img src="assets/readme/modes-light.svg" width="100%" alt="Four modes. Preview shows each target and changes nothing. Assist, the default, acts through the app and leaves your pointer alone. Autopilot, opt-in, uses the real mouse and keys when nothing else works. Teach points and explains while you do the clicking.">
-</picture>
-
-## Try it
-
-There is no installer to download yet. Build it from source:
+There is no installer to download yet. Build Juvo from its source:
 
 ```sh
 # Needs Rust (stable), Node 24, pnpm 10 and cmake.
@@ -81,25 +50,167 @@ pnpm install
 pnpm tauri dev
 ```
 
-Hold <kbd>Ctrl</kbd>+<kbd>Space</kbd> and speak, or type. Start in **Preview** mode: it shows what it would do and changes nothing.
+On a Mac, `tools/release/build-mac.sh` makes `Juvo.app` and a `.dmg`. The first time you open it, macOS asks you to allow it under System Settings → Privacy & Security.
 
-On macOS, Juvo asks for Microphone, Accessibility, Input Monitoring and Screen Recording. The Setup tab shows which are still missing.
+## Set up in five steps
 
-To build the app and a `.dmg` on a Mac: `tools/release/build-mac.sh` (signing is explained in [docs/TESTING.md](docs/TESTING.md)). It is not notarized, so macOS asks you to allow it under Privacy & Security.
+Juvo opens on Setup the first time. Each step is one screen, and you can go back to any of them later.
 
-## Where it stands
+### First, choose who does the thinking
 
-| Part                                                         | State                                               |
-| ------------------------------------------------------------ | --------------------------------------------------- |
-| Seeing the screen, acting, the safety guard                  | Built and tested                                    |
-| Planning on the computer                                     | Built; 21 of 22 test tasks on a 16 GB Mac           |
-| Push-to-talk, speech-to-text, "Hey Juvo"                     | Built; Hindi and Indian-English accents weak        |
-| Your own account (ChatGPT, OpenRouter, API key, local tools) | Built; not yet tried against the real services      |
-| The app on a real Mac screen                                 | Not yet tried end to end                            |
-| Windows                                                      | Compiles and passes tests in CI; never run for real |
-| Skills, spoken replies, signed installers, auto-update       | Not built yet                                       |
+Juvo asks once. There is no hidden default, and Juvo has no servers of its own.
 
-The full list is in [docs/PLAN.md](docs/PLAN.md).
+<p align="center"><img src="assets/readme/shots/choice.jpg" width="760" alt="How should Juvo think? Start fast: use your ChatGPT plan, an API key or an AI program you already run. Keep it private: run on this computer with one 2.7 GB download; nothing leaves this computer."></p>
+
+| Way                         | How you connect                              | Who pays     |
+| --------------------------- | -------------------------------------------- | ------------ |
+| This computer               | One download                                 | Nobody       |
+| ChatGPT plan                | Sign in on OpenAI's page                     | Your plan    |
+| OpenRouter                  | Sign in on OpenRouter's page                 | Your credits |
+| Claude, OpenAI, Gemini      | Your API key, kept in the system keychain    | Your key     |
+| Ollama, LM Studio and alike | Found by itself when running on your machine | Nobody       |
+
+### 1. Thinking
+
+Connect an account, or stay on this computer. One line per service; "Use" makes it the one that plans, from your next request on.
+
+<details>
+<summary>See the screen</summary>
+
+<p align="center"><img src="assets/readme/shots/thinking.jpg" width="760" alt="Setup step 1, Who does the thinking: this computer, ChatGPT plan, ChatGPT through Codex, Claude, OpenAI, Gemini, OpenRouter, DeepSeek and Ollama, each with its own button."></p>
+
+</details>
+
+### 2. Voice
+
+Choose who turns your speech into text: your Mac's own recogniser (no download), Juvo's speech model (also hears Hindi), or an OpenAI key or OpenRouter. Here you can also have results said out loud, and switch on **Live**.
+
+<p align="center"><img src="assets/readme/shots/voice.jpg" width="760" alt="Setup step 2, Who hears you: this Mac's own speech is in use; Juvo's speech model needs a 360 MB download; switches for spoken results and Live."></p>
+
+### 3. Downloads and permissions
+
+Juvo lists what it still needs and why. Press **Allow** next to a permission, then **Restart Juvo** if it asks.
+
+| Permission         | Why Juvo needs it                                            |
+| ------------------ | ------------------------------------------------------------ |
+| Microphone         | To hear your requests.                                       |
+| Accessibility      | To read buttons and fields, and press them for you.          |
+| Input Monitoring   | To stop on Esc twice, pause when you take over, and hear Fn. |
+| Screen Recording   | To see the screen while working on a request.                |
+| Speech Recognition | Only when your Mac's own recogniser hears for Juvo.          |
+
+<details>
+<summary>See the screen</summary>
+
+<p align="center"><img src="assets/readme/shots/permissions.jpg" width="760" alt="Setup step 3: the three models and whether each is installed, then each permission with its reason, Allow buttons, Check again and Restart Juvo."></p>
+
+</details>
+
+### 4. Privacy
+
+One sentence per thing that leaves your computer, or "Nothing is sent". You can also keep Juvo to a single app (**Private Window**): it then sees and acts only there.
+
+<p align="center"><img src="assets/readme/shots/privacy.jpg" width="760" alt="Setup step 4, What is sent, and to whom: Nothing is sent, Juvo thinks and hears on this computer. Below it, a choice between any app and only one app."></p>
+
+### 5. Try it
+
+Start in **Preview**: Juvo shows what it would do and changes nothing. Hold the talk key and say "Open the calculator".
+
+<details>
+<summary>See the screen</summary>
+
+<p align="center"><img src="assets/readme/shots/try.jpg" width="760" alt="Setup step 5, Try it: switch to Preview, hold Ctrl+Space and say Open the calculator, then pick a mode: Preview, Assist, Autopilot or Teach."></p>
+
+</details>
+
+After Setup, Juvo lives in the menu bar (the notification area on Windows). A click on its icon opens its panel:
+
+<p align="center"><img src="assets/readme/shots/panel.jpg" width="760" alt="Juvo's panel under its menu-bar icon: Ready, a field to ask, the Live switch, the four modes, and Skills, Activity, Settings and Setup."></p>
+
+## Ask Juvo
+
+| How                                                        | What happens                                                    |
+| ---------------------------------------------------------- | --------------------------------------------------------------- |
+| Hold <kbd>Ctrl</kbd>+<kbd>Space</kbd> and speak            | Juvo listens while you hold. Let go when you are done.          |
+| Hold <kbd>Fn</kbd> and speak (Mac)                         | The same, with one key.                                         |
+| Press <kbd>Right Option</kbd> twice (Right Alt)            | Hands-free: Juvo listens for one request and stops when you do. |
+| Say "Hey Juvo"                                             | Hands-free, no key. Can be switched off.                        |
+| Switch on **Live**                                         | Juvo keeps listening and takes anything said as a request.      |
+| Tap <kbd>Ctrl</kbd>+<kbd>Space</kbd>, or the menu-bar icon | Type the request.                                               |
+
+The **Juvo Bar** slides in at the top of the screen. It shows what Juvo hears, the steps it takes, the mode it is in, and where your request goes ("On this device", or the account you chose).
+
+<p align="center"><img src="assets/readme/shots/listening.jpg" width="820" alt="The Juvo Bar while listening: the words heard so far, a level line, the mode Assist and On this device. Juvo's pointer rests beside the mouse pointer."></p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/modes-dark.svg">
+  <img src="assets/readme/modes-light.svg" width="100%" alt="Four modes. Preview shows each target and changes nothing. Assist, the default, acts through the app and leaves your pointer alone. Autopilot, opt-in, uses the real mouse and keys when nothing else works. Teach points and explains while you do the clicking.">
+</picture>
+
+| Mode          | Use it when                                                              |
+| ------------- | ------------------------------------------------------------------------ |
+| **Preview**   | You want to see what Juvo would do first. Nothing is changed.            |
+| **Assist**    | Every day. Juvo presses buttons through the app; your mouse stays yours. |
+| **Autopilot** | An app gives Juvo nothing to press, so it needs the real mouse and keys. |
+| **Teach**     | You want to learn the steps. Juvo points; you click and type.            |
+
+Change the mode in the bar or the panel, or say "Juvo, teach me".
+
+<p align="center"><img src="assets/readme/shots/teach.jpg" width="820" alt="Teach mode: a halo around the Name field, a numbered badge and a caption that says what to type. Juvo does not type it."></p>
+
+## The Spark, Juvo's pointer
+
+The Spark is the glowing dot of the mascot's curl. It rests just beside your mouse pointer, flies to whatever Juvo is about to use, and comes back when the task is over. Its shape tells you what Juvo is doing:
+
+<p align="center"><img src="assets/readme/shots/spark.jpg" width="820" alt="The Spark's eight shapes: resting, listening, thinking, working, asking, paused, done and stuck."></p>
+
+| Shape         | Meaning                                              |
+| ------------- | ---------------------------------------------------- |
+| **Resting**   | Small and calm beside your pointer. Juvo is ready.   |
+| **Listening** | The dot swells with your voice.                      |
+| **Thinking**  | The curl winds round the dot.                        |
+| **Working**   | The dot is lit, on the thing Juvo is using.          |
+| **Asking**    | A ring round the dot. Juvo waits for your yes or no. |
+| **Paused**    | Pale, with two bars. You took over.                  |
+| **Done**      | A tick.                                              |
+| **Stuck**     | The dot empties and shakes once. The bar says why.   |
+
+Right before each step, a blue **Focus Halo** breathes once around the button or field Juvo is about to use. The Spark never takes your own pointer away, and you can switch it off under Settings → Display.
+
+## You stay in charge
+
+- **Stop at once.** Press <kbd>Esc</kbd> twice, or say "Juvo, stop".
+- **Touch the mouse or keyboard and Juvo pauses.** You decide whether it carries on.
+- **It asks first** before sending, deleting, paying, signing in, or closing anything. The card waits for you: there is no countdown. Answer with the buttons, <kbd>Enter</kbd> or <kbd>Esc</kbd>, or say "yes" or "no" ("haan", "nahi").
+- **What you ask for by name runs at once.** "Close tab" closes the tab; the question is for steps Juvo chose itself.
+- **Password fields are never read**, and are blacked out in anything a model sees.
+
+<p align="center"><img src="assets/readme/shots/confirm.jpg" width="820" alt="Juvo asks first: Click Delete account? with the buttons Do it and Cancel. The halo marks the button, and the Spark shows a ring while it waits."></p>
+
+Everything Juvo does is kept in a local **Activity** log: what it did and where, never what was on the screen, typed or said. You can search, export and delete it.
+
+<p align="center"><img src="assets/readme/shots/activity.jpg" width="760" alt="The Activity tab: a table of when, app, what Juvo did and the result, with search, filters, Export and Delete all."></p>
+
+## Skills
+
+When Juvo finishes a task of several steps, the bar offers **Save as Skill**. Ask the same way next time and Juvo does it again without working it out. Risky steps still ask first.
+
+<p align="center"><img src="assets/readme/shots/done.jpg" width="820" alt="A finished task in the bar: Filled in your name and saved the profile, its two steps, and a Save as Skill button."></p>
+
+In the **Skills** tab you can rename a skill, change the words that start it, read every step, run, export or delete it, and add a skill someone gave you after reading what it does.
+
+<details>
+<summary>See the screen</summary>
+
+<p align="center"><img src="assets/readme/shots/skills.jpg" width="760" alt="The Skills tab: two saved skills with their names, the phrases that start them, their steps, and Run, Export and Delete; below, a box to add a skill someone gave you."></p>
+
+</details>
+
+## What Juvo remembers
+
+- **Notes**: say "remember that …" and Juvo keeps the sentence for later requests.
+- **Recent requests**: the last 15, so "do that again for March" works. You can switch this off.
+
+Both stay on your computer, are listed in Settings, and can be forgotten there. If you chose an account to do the thinking, they go along with your requests, and the screen says so.
 
 ## For developers
 
@@ -110,13 +221,12 @@ cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 pnpm lint && pnpm typecheck && pnpm test
 ```
 
-Tests never touch the real mouse or keyboard: they run on an in-memory platform.
-
 - [docs/SPEC.md](docs/SPEC.md): what Juvo is and how it is built
 - [docs/PLAN.md](docs/PLAN.md): tasks, decisions and the work log
 - [docs/HANDOFF.md](docs/HANDOFF.md): setting up a machine
 - [docs/TESTING.md](docs/TESTING.md): checks to run by hand
 - [bench/README.md](bench/README.md): how models are measured and chosen
+- [tools/shots/](tools/shots/): how this page's screenshots are taken (`tools/shots/build.sh`)
 
 ## Licence
 
